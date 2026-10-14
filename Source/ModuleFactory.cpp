@@ -287,6 +287,21 @@
 #include "DiscontinuitySmoother.h"
 #include "ControlSurface.h"
 #include "FreqSplitter.h"
+#include "MacroOscillator.h"
+#include "TextureSynth.h"
+#include "ModalSynth.h"
+#include "Resonator.h"
+#include "CrossModulator.h"
+#include "ChiptuneOscillator.h"
+#include "DynamicsGate.h"
+#include "MultiSlopeGenerator.h"
+#include "SlopeGenerator.h"
+#include "SegmentGenerator.h"
+#include "RandomSampler.h"
+#include "TriggerConverter.h"
+#include "Keyframer.h"
+#include "PatternExplorer.h"
+#include "BernoulliGate.h"
 
 #include <juce_core/juce_core.h>
 
@@ -295,6 +310,10 @@
 #define REGISTER(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, false, false, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses());
 #define REGISTER_HIDDEN(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, true, false, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses());
 #define REGISTER_EXPERIMENTAL(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, false, true, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses());
+//for modules that are ports of open source eurorack modules (see libs/eurorack), which display an icon next to their names
+#define REGISTER_EURORACK_PORT(class, name, type) \
+   REGISTER(class, name, type)                    \
+   mFactoryMap[#name].mIsEurorackPort = true;
 
 ModuleFactory::ModuleFactory()
 {
@@ -528,6 +547,21 @@ ModuleFactory::ModuleFactory()
    REGISTER(DiscontinuitySmoother, discontinuitysmoother, kModuleCategory_Audio)
    REGISTER(ControlSurface, controlsurface, kModuleCategory_Other);
    REGISTER(FreqSplitter, freqsplitter, kModuleCategory_Audio);
+   REGISTER_EURORACK_PORT(MacroOscillator, macrooscillator, kModuleCategory_Synth);
+   REGISTER_EURORACK_PORT(TextureSynth, texturesynth, kModuleCategory_Audio);
+   REGISTER_EURORACK_PORT(ModalSynth, modalsynth, kModuleCategory_Synth);
+   REGISTER_EURORACK_PORT(Resonator, resonator, kModuleCategory_Synth);
+   REGISTER_EURORACK_PORT(CrossModulator, crossmodulator, kModuleCategory_Audio);
+   REGISTER_EURORACK_PORT(ChiptuneOscillator, chiptuneoscillator, kModuleCategory_Synth);
+   REGISTER_EURORACK_PORT(DynamicsGate, dynamicsgate, kModuleCategory_Audio);
+   REGISTER_EURORACK_PORT(MultiSlopeGenerator, multislopegenerator, kModuleCategory_Modulator);
+   REGISTER_EURORACK_PORT(SlopeGenerator, slopegenerator, kModuleCategory_Modulator);
+   REGISTER_EURORACK_PORT(SegmentGenerator, segmentgenerator, kModuleCategory_Modulator);
+   REGISTER_EURORACK_PORT(RandomSampler, randomsampler, kModuleCategory_Modulator);
+   REGISTER_EURORACK_PORT(TriggerConverter, triggerconverter, kModuleCategory_Modulator);
+   REGISTER_EURORACK_PORT(Keyframer, keyframer, kModuleCategory_Modulator);
+   REGISTER_EURORACK_PORT(PatternExplorer, patternexplorer, kModuleCategory_Instrument);
+   REGISTER_EURORACK_PORT(BernoulliGate, bernoulligate, kModuleCategory_Pulse);
 
    //REGISTER_EXPERIMENTAL(MidiPlayer, midiplayer, kModuleCategory_Instrument);
    REGISTER_HIDDEN(Autotalent, autotalent, kModuleCategory_Audio);
@@ -800,6 +834,14 @@ ModuleFactory::ModuleInfo ModuleFactory::GetModuleInfo(std::string typeName)
    if (mFactoryMap.find(typeName) != mFactoryMap.end())
       return mFactoryMap[typeName];
    return ModuleInfo();
+}
+
+bool ModuleFactory::IsEurorackPort(std::string typeName)
+{
+   auto moduleInfo = mFactoryMap.find(typeName);
+   if (moduleInfo != mFactoryMap.end())
+      return moduleInfo->second.mIsEurorackPort;
+   return false;
 }
 
 bool ModuleFactory::IsExperimental(std::string typeName)

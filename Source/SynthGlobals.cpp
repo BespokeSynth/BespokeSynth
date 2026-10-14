@@ -472,6 +472,25 @@ float GetStringWidth(std::string text, float size)
    return gFont.GetStringWidth(text, size);
 }
 
+float GetStringWidthBold(std::string text, float size)
+{
+   return gFontBold.GetStringWidth(text, size);
+}
+
+void DrawEurorackPortIcon(float x, float y, float size, float alpha)
+{
+   //magenta, silver, and turquoise, from the panel artwork of the original modules (converted from their print colors to srgb)
+   ofPushStyle();
+   ofFill();
+   ofSetColor(0xE5, 0xE5, 0xE0);
+   ofRect(x, y, size, size, 1);
+   ofSetColor(0xC8, 0x3D, 0x58);
+   ofCircle(x + size * .3f, y + size * .3f, size * .25f);
+   ofSetColor(0x00, 0x97, 0x97);
+   ofCircle(x + size * .7f, y + size * .7f, size * .25f);
+   ofPopStyle();
+}
+
 void AssertIfDenormal(float input)
 {
    assert(input == 0 || input != input || fabsf(input) > std::numeric_limits<float>::min());

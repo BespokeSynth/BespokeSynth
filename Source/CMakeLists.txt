@@ -218,6 +218,8 @@ target_sources(BespokeSynth PRIVATE
     BeatBloks.h
     Beats.cpp
     Beats.h
+    BernoulliGate.cpp
+    BernoulliGate.h
     BiquadFilter.cpp
     BiquadFilter.h
     BiquadFilterEffect.cpp
@@ -246,6 +248,8 @@ target_sources(BespokeSynth PRIVATE
     ChaosEngine.h
     Checkbox.cpp
     Checkbox.h
+    ChiptuneOscillator.cpp
+    ChiptuneOscillator.h
     Chord.cpp
     Chord.h
     ChordDatabase.cpp
@@ -289,6 +293,8 @@ target_sources(BespokeSynth PRIVATE
     ControlSurfaceDevicePush2.cpp
     ControllingSong.cpp
     ControllingSong.h
+    CrossModulator.cpp
+    CrossModulator.h
     Curve.cpp
     Curve.h
     CurveLooper.cpp
@@ -321,6 +327,8 @@ target_sources(BespokeSynth PRIVATE
     DrumPlayer.h
     DrumSynth.cpp
     DrumSynth.h
+    DynamicsGate.cpp
+    DynamicsGate.h
     EQEffect.cpp
     EQEffect.h
     EQModule.cpp
@@ -337,6 +345,8 @@ target_sources(BespokeSynth PRIVATE
     EnvelopeModulator.h
     EuclideanSequencer.cpp
     EuclideanSequencer.h
+    EurorackUtils.cpp
+    EurorackUtils.h
     EventCanvas.cpp
     EventCanvas.h
     FFT.cpp
@@ -436,6 +446,8 @@ target_sources(BespokeSynth PRIVATE
     KarplusStrongVoice.h
     KeyboardDisplay.cpp
     KeyboardDisplay.h
+    Keyframer.cpp
+    Keyframer.h
     Kicker.cpp
     Kicker.h
     LabelDisplay.cpp
@@ -476,6 +488,10 @@ target_sources(BespokeSynth PRIVATE
     LooperRecorder.h
     M185Sequencer.cpp
     M185Sequencer.h
+    MacroOscillator.cpp
+    MacroOscillator.h
+    ModalSynth.cpp
+    ModalSynth.h
     MPESmoother.cpp
     MPESmoother.h
     MPETweaker.cpp
@@ -560,6 +576,8 @@ target_sources(BespokeSynth PRIVATE
     MultiBandTracker.h
     MultibandCompressor.cpp
     MultibandCompressor.h
+    MultiSlopeGenerator.cpp
+    MultiSlopeGenerator.h
     MultitapDelay.cpp
     MultitapDelay.h
     MultitrackRecorder.cpp
@@ -661,6 +679,8 @@ target_sources(BespokeSynth PRIVATE
     Oscillator.h
     OutputChannel.cpp
     OutputChannel.h
+    PatternExplorer.cpp
+    PatternExplorer.h
     PSMoveController.cpp
     PSMoveController.h
     PSMoveMgr.cpp
@@ -773,8 +793,12 @@ target_sources(BespokeSynth PRIVATE
     Ramper.h
     RandomNoteGenerator.cpp
     RandomNoteGenerator.h
+    RandomSampler.cpp
+    RandomSampler.h
     Razor.cpp
     Razor.h
+    Resonator.cpp
+    Resonator.h
     Rewriter.cpp
     Rewriter.h
     RhythmSequencer.cpp
@@ -822,6 +846,8 @@ target_sources(BespokeSynth PRIVATE
     ScriptStatus.h
     SeaOfGrain.cpp
     SeaOfGrain.h
+    SegmentGenerator.cpp
+    SegmentGenerator.h
     SessionOrganizer.cpp
     SessionOrganizer.h
     Selector.cpp
@@ -839,6 +865,8 @@ target_sources(BespokeSynth PRIVATE
     Slider.h
     SliderSequencer.cpp
     SliderSequencer.h
+    SlopeGenerator.cpp
+    SlopeGenerator.h
     SlowLayers.cpp
     SlowLayers.h
     Snapshots.cpp
@@ -873,6 +901,8 @@ target_sources(BespokeSynth PRIVATE
     TapTempo.h
     TextEntry.cpp
     TextEntry.h
+    TextureSynth.cpp
+    TextureSynth.h
     TimelineControl.cpp
     TimelineControl.h
     TimerDisplay.cpp
@@ -889,6 +919,8 @@ target_sources(BespokeSynth PRIVATE
     TransposeFrom.h
     TremoloEffect.cpp
     TremoloEffect.h
+    TriggerConverter.cpp
+    TriggerConverter.h
     TriggerDetector.cpp
     TriggerDetector.h
     UIControlMacros.h
@@ -1112,6 +1144,7 @@ endif ()
 target_link_libraries(BespokeSynth PRIVATE
     exprtk::exprtk
     bespoke::abletonmove
+    bespoke::eurorack
     bespoke::freeverb
     $<IF:$<STREQUAL:${BESPOKE_SYSTEM_JSONCPP},OFF>,bespoke::json,jsoncpp>
     bespoke::leathers

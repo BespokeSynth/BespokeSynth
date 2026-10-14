@@ -228,6 +228,9 @@ void DrawTextNormal(std::string text, int x, int y, float size = 13);
 void DrawTextRightJustify(std::string text, int x, int y, float size = 13);
 void DrawTextBold(std::string text, int x, int y, float size = 13);
 float GetStringWidth(std::string text, float size = 13);
+float GetStringWidthBold(std::string text, float size = 13);
+//small square icon with three vertical stripes, marking modules that are ports of open source eurorack modules (see libs/eurorack)
+void DrawEurorackPortIcon(float x, float y, float size, float alpha = 255);
 void AssertIfDenormal(float input);
 float GetInterpolatedSample(double offset, const float* buffer, int bufferSize);
 float GetInterpolatedSample(double offset, ChannelBuffer* buffer, int bufferSize, float channelBlend);
