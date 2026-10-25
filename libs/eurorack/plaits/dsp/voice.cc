@@ -81,6 +81,7 @@ void Voice::Init(BufferAllocator* allocator) {
   decay_envelope_.Init();
   lpg_envelope_.Init();
   
+  lpg_bypass_ = true;  // Added for BespokeSynth
   trigger_state_ = false;
   previous_note_ = 0.0f;
   
@@ -229,6 +230,7 @@ void Voice::Render(
   
   bool lpg_bypass = already_enveloped || \
       (!modulations.level_patched && !modulations.trigger_patched);
+  lpg_bypass_ = lpg_bypass;  // Added for BespokeSynth
   
   // Compute LPG parameters.
   if (!lpg_bypass) {

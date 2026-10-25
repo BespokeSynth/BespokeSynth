@@ -287,12 +287,12 @@
 #include "DiscontinuitySmoother.h"
 #include "ControlSurface.h"
 #include "FreqSplitter.h"
-#include "MacroOscillator.h"
-#include "TextureSynth.h"
+#include "MacroSynth.h"
+#include "Texturizer.h"
 #include "ModalSynth.h"
 #include "Resonator.h"
 #include "CrossModulator.h"
-#include "ChiptuneOscillator.h"
+#include "Chiptune.h"
 #include "DynamicsGate.h"
 #include "MultiSlopeGenerator.h"
 #include "SlopeGenerator.h"
@@ -547,12 +547,12 @@ ModuleFactory::ModuleFactory()
    REGISTER(DiscontinuitySmoother, discontinuitysmoother, kModuleCategory_Audio)
    REGISTER(ControlSurface, controlsurface, kModuleCategory_Other);
    REGISTER(FreqSplitter, freqsplitter, kModuleCategory_Audio);
-   REGISTER_EURORACK_PORT(MacroOscillator, macrooscillator, kModuleCategory_Synth);
-   REGISTER_EURORACK_PORT(TextureSynth, texturesynth, kModuleCategory_Audio);
+   REGISTER_EURORACK_PORT(MacroSynth, macrosynth, kModuleCategory_Synth);
+   REGISTER_EURORACK_PORT(Texturizer, texturizer, kModuleCategory_Audio);
    REGISTER_EURORACK_PORT(ModalSynth, modalsynth, kModuleCategory_Synth);
    REGISTER_EURORACK_PORT(Resonator, resonator, kModuleCategory_Synth);
    REGISTER_EURORACK_PORT(CrossModulator, crossmodulator, kModuleCategory_Audio);
-   REGISTER_EURORACK_PORT(ChiptuneOscillator, chiptuneoscillator, kModuleCategory_Synth);
+   REGISTER_EURORACK_PORT(Chiptune, chiptune, kModuleCategory_Synth);
    REGISTER_EURORACK_PORT(DynamicsGate, dynamicsgate, kModuleCategory_Audio);
    REGISTER_EURORACK_PORT(MultiSlopeGenerator, multislopegenerator, kModuleCategory_Modulator);
    REGISTER_EURORACK_PORT(SlopeGenerator, slopegenerator, kModuleCategory_Modulator);

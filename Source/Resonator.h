@@ -113,7 +113,6 @@ private:
    float mBrightness{ .5f };
    float mDamping{ .5f };
    float mPosition{ .5f };
-   float mTune{ 0 };
    float mVolume{ 1 };
 
    DropdownList* mModelSelector{ nullptr };
@@ -124,6 +123,5 @@ private:
    FloatSlider* mBrightnessSlider{ nullptr };
    FloatSlider* mDampingSlider{ nullptr };
    FloatSlider* mPositionSlider{ nullptr };
-   FloatSlider* mTuneSlider{ nullptr };
    FloatSlider* mVolumeSlider{ nullptr };
 };

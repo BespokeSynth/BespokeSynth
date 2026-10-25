@@ -120,6 +120,10 @@ class Vocoder {
  private:
   float release_time_;
   float formant_shift_;
+
+  // Added for BespokeSynth: see Vocoder::Process().
+  float sample_rate_;
+  float freeze_warmup_;
   
   BandGain previous_gain_[kNumBands];
   BandGain gain_[kNumBands];

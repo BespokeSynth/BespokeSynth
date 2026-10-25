@@ -25,6 +25,9 @@
 // -----------------------------------------------------------------------------
 //
 // Vocoder.
+//
+// Modified for BespokeSynth: added output makeup gain, and a warm-up period so
+// that freezing never captures silence. See Vocoder::Process().
 
 #include "warps/dsp/vocoder.h"
 
@@ -45,6 +48,9 @@ void Vocoder::Init(float sample_rate) {
 
   release_time_ = 0.5f;
   formant_shift_ = 0.5f;
+
+  sample_rate_ = sample_rate;
+  freeze_warmup_ = 0.0f;
   
   BandGain zero;
   zero.carrier = 0.0f;
@@ -66,13 +72,38 @@ void Vocoder::Process(
   modulator_filter_bank_.Analyze(modulator, size);
   carrier_filter_bank_.Analyze(carrier, size);
   
+  // Modified for BespokeSynth: freezing while the envelopes are empty (for
+  // example, when a patch loads with the vocoder already frozen) would hold
+  // silence forever. Instead, keep following the modulator with a moderate
+  // release time until it has had signal for a moment, then freeze.
+  bool freeze = release_time_ > 0.995f;
+  float release_time = release_time_;
+  if (freeze) {
+    float max_peak = 0.0f;
+    for (int32_t i = 0; i < kNumBands; ++i) {
+      max_peak = max(max_peak, follower_[i].peak());
+    }
+    const float kSilenceThreshold = 0.001f;
+    const float kWarmupTime = 0.25f;
+    if (max_peak < kSilenceThreshold) {
+      freeze_warmup_ = kWarmupTime;
+    }
+    if (freeze_warmup_ > 0.0f) {
+      freeze_warmup_ -= static_cast<float>(size) / sample_rate_;
+      freeze = false;
+      release_time = 0.5f;
+    }
+  } else {
+    freeze_warmup_ = 0.0f;
+  }
+
   // Set the attack/release release_time of envelope followers.
-  float f = 80.0f * SemitonesToRatio(-72.0f * release_time_);
+  float f = 80.0f * SemitonesToRatio(-72.0f * release_time);
   for (int32_t i = 0; i < kNumBands; ++i) {
     float decay = f / modulator_filter_bank_.band(i).sample_rate;
     follower_[i].set_attack(decay * 2.0f);
     follower_[i].set_decay(decay * 0.5f);
-    follower_[i].set_freeze(release_time_ > 0.995f);
+    follower_[i].set_freeze(freeze);
     f *= 1.2599f;  // 2 ** (4/12.0), a third octave.
   }
   
@@ -124,7 +155,11 @@ void Vocoder::Process(
   }
 
   carrier_filter_bank_.Synthesize(out, size);
-  limiter_.Process(out, 1.4f, size);
+  // Modified for BespokeSynth: 4x (+12dB) makeup gain. The vocoder's output
+  // scales with the product of the carrier and modulator levels, so it's much
+  // quieter than the cross-modulation algorithms at typical levels. The
+  // limiter keeps hot signals in range.
+  limiter_.Process(out, 1.4f * 4.0f, size);
 }
 
 }  // namespace warps

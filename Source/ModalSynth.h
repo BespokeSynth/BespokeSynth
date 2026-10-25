@@ -97,20 +97,19 @@ private:
 
    int mModel{ 0 };
    float mContour{ .5f };
-   float mBowLevel{ 0 };
-   float mBlowLevel{ 0 };
+   float mBowLevel{ .5f };
+   float mBlowLevel{ .15f };
    float mStrikeLevel{ .8f };
    float mFlow{ .5f };
    float mMallet{ .5f };
    float mBowTimbre{ .5f };
    float mBlowTimbre{ .5f };
    float mStrikeTimbre{ .5f };
-   float mGeometry{ .4f };
+   float mGeometry{ .25f };
    float mBrightness{ .5f };
    float mDamping{ .5f };
    float mPosition{ .3f };
    float mSpace{ .3f };
-   float mTune{ 0 };
    float mVolume{ 1 };
    bool mLegato{ false };
    InputRouting mInputRouting{ kInput_Strike };
@@ -130,7 +129,6 @@ private:
    FloatSlider* mDampingSlider{ nullptr };
    FloatSlider* mPositionSlider{ nullptr };
    FloatSlider* mSpaceSlider{ nullptr };
-   FloatSlider* mTuneSlider{ nullptr };
    FloatSlider* mVolumeSlider{ nullptr };
    Checkbox* mLegatoCheckbox{ nullptr };
    DropdownList* mInputRoutingSelector{ nullptr };

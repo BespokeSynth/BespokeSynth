@@ -72,30 +72,53 @@ void ModalSynth::CreateUIControls()
 {
    IDrawableModule::CreateUIControls();
 
+   float width, height;
+
    UIBLOCK(3, 3, 120);
    DROPDOWN(mModelSelector, "model", &mModel, 70);
    UIBLOCK_SHIFTRIGHT();
+   FLOATSLIDER(mContourSlider, "contour", &mContour, 0, 1);
+   UIBLOCK_SHIFTRIGHT();
    CHECKBOX(mLegatoCheckbox, "legato", &mLegato);
    UIBLOCK_NEWLINE();
-   FLOATSLIDER(mContourSlider, "contour", &mContour, 0, 1);
    FLOATSLIDER(mBowLevelSlider, "bow", &mBowLevel, 0, 1);
+   UIBLOCK_SHIFTRIGHT();
    FLOATSLIDER(mBlowLevelSlider, "blow", &mBlowLevel, 0, 1);
+   UIBLOCK_SHIFTRIGHT();
    FLOATSLIDER(mStrikeLevelSlider, "strike", &mStrikeLevel, 0, 1);
-   FLOATSLIDER(mFlowSlider, "flow", &mFlow, 0, 1);
-   FLOATSLIDER(mMalletSlider, "mallet", &mMallet, 0, 1);
+   UIBLOCK_NEWLINE();
    FLOATSLIDER(mBowTimbreSlider, "bow timbre", &mBowTimbre, 0, 1);
+   UIBLOCK_SHIFTRIGHT();
    FLOATSLIDER(mBlowTimbreSlider, "blow timbre", &mBlowTimbre, 0, 1);
+   UIBLOCK_SHIFTRIGHT();
    FLOATSLIDER(mStrikeTimbreSlider, "strike timbre", &mStrikeTimbre, 0, 1);
-   UIBLOCK_NEWCOLUMN();
-   DROPDOWN(mInputRoutingSelector, "input", (int*)&mInputRouting, 50);
+   ENDUIBLOCK(width, height);
+   mWidth = MAX(width, mWidth);
+   mHeight = MAX(height, mHeight);
+
+   UIBLOCK(126, mHeight, 120);
+   FLOATSLIDER(mFlowSlider, "flow", &mFlow, 0, 1);
+   UIBLOCK_SHIFTRIGHT();
+   FLOATSLIDER(mMalletSlider, "mallet", &mMallet, 0, 1);
+   ENDUIBLOCK(width, height);
+   mWidth = MAX(width, mWidth);
+   mHeight = MAX(height, mHeight);
+
+   UIBLOCK(3, mHeight + 5, 120);
    FLOATSLIDER(mGeometrySlider, "geometry", &mGeometry, 0, 1);
    FLOATSLIDER(mBrightnessSlider, "brightness", &mBrightness, 0, 1);
    FLOATSLIDER(mDampingSlider, "damping", &mDamping, 0, 1);
+   UIBLOCK_NEWCOLUMN();
    FLOATSLIDER(mPositionSlider, "position", &mPosition, 0, 1);
    FLOATSLIDER(mSpaceSlider, "space", &mSpace, 0, 2);
-   FLOATSLIDER(mTuneSlider, "tune", &mTune, -24, 24);
    FLOATSLIDER(mVolumeSlider, "vol", &mVolume, 0, 2);
-   ENDUIBLOCK(mWidth, mHeight);
+   UIBLOCK_NEWCOLUMN();
+   DROPDOWN(mInputRoutingSelector, "input", (int*)&mInputRouting, 50);
+   ENDUIBLOCK(width, height);
+   mWidth = MAX(width, mWidth);
+   mHeight = MAX(height, mHeight);
+
+   mWidth += 5;
 
    mModelSelector->AddLabel("modal", elements::RESONATOR_MODEL_MODAL);
    mModelSelector->AddLabel("string", elements::RESONATOR_MODEL_STRING);
@@ -200,7 +223,7 @@ void ModalSynth::ProcessBlock(const float* const* input, float* const* output, i
 
    elements::PerformanceState state;
    state.gate = mNoteStack.HasNotes() && !mRetrigger;
-   state.note = mNoteStack.GetPitch() + mPitchBend + mTune;
+   state.note = mNoteStack.GetPitch() + mPitchBend;
    state.modulation = 0;
    state.strength = mNoteStack.GetVelocity();
    mRetrigger = false;
@@ -249,23 +272,23 @@ void ModalSynth::DrawModule()
    mDampingSlider->Draw();
    mPositionSlider->Draw();
    mSpaceSlider->Draw();
-   mTuneSlider->Draw();
    mVolumeSlider->Draw();
 
    //exciter and resonator level meters
    ofPushStyle();
    ofFill();
-   float meterX = mWidth - 10;
-   float meterH = 40;
-   float meterY = mHeight - meterH - 4;
+   float meterX = mWidth - 5;
+   float exciterMeterY = 21;
+   float resonatorMeterY = 77;
+   float meterH = 48;
    ofSetColor(80, 80, 80, gModuleDrawAlpha);
-   ofRect(meterX, meterY, 3, meterH, 0);
-   ofRect(meterX + 4, meterY, 3, meterH, 0);
+   ofRect(meterX, exciterMeterY, 3, meterH, 0);
+   ofRect(meterX, resonatorMeterY, 3, meterH, 0);
    ofSetColor(255, 200, 0, gModuleDrawAlpha);
    float exciter = std::clamp(mPart->exciter_level(), 0.0f, 1.0f);
-   ofRect(meterX, meterY + meterH * (1 - exciter), 3, meterH * exciter, 0);
+   ofRect(meterX, exciterMeterY + meterH * (1 - exciter), 3, meterH * exciter, 0);
    ofSetColor(0, 200, 255, gModuleDrawAlpha);
    float resonator = std::clamp(mPart->resonator_level(), 0.0f, 1.0f);
-   ofRect(meterX + 4, meterY + meterH * (1 - resonator), 3, meterH * resonator, 0);
+   ofRect(meterX, resonatorMeterY + meterH * (1 - resonator), 3, meterH * resonator, 0);
    ofPopStyle();
 }

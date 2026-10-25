@@ -20,17 +20,18 @@ bootloaders, calibration and settings storage are left out.
 "Mutable Instruments" is a registered trademark. The upstream repository asks
 that derivative works not use that name, and recommends against using the
 original module names. The BespokeSynth modules built on this code therefore
-have descriptive names, and the module names aren't used in the UI. Please keep
-it that way.
+have descriptive names. The original module names only appear in each module's
+tooltip, as attribution ("adapted from emilie gillet's ..."). Please don't use
+the "Mutable Instruments" name anywhere in the UI.
 
 ## Module mapping
 
 | Directory | BespokeSynth module | Source file |
 |---|---|---|
-| `plaits/` | `macrooscillator` (variant "p") | `Source/MacroOscillator.cpp` |
-| `braids/` | `macrooscillator` (variant "b") | `Source/MacroOscillator.cpp` |
-| `clouds/` | `texturesynth` (variant "c") | `Source/TextureSynth.cpp` |
-| `beads/` | `texturesynth` (variant "b") | `Source/TextureSynth.cpp` |
+| `plaits/` | `macrosynth` (variant "p") | `Source/MacroSynth.cpp` |
+| `braids/` | `macrosynth` (variant "b") | `Source/MacroSynth.cpp` |
+| `clouds/` | `texturizer` (variant "c") | `Source/Texturizer.cpp` |
+| `beads/` | `texturizer` (variant "b") | `Source/Texturizer.cpp` |
 | `elements/` | `modalsynth` | `Source/ModalSynth.cpp` |
 | `rings/` | `resonator` | `Source/Resonator.cpp` |
 | `warps/` | `crossmodulator` | `Source/CrossModulator.cpp` |
@@ -42,7 +43,7 @@ it that way.
 | `frames/` | `keyframer` | `Source/Keyframer.cpp` |
 | `streams/` | `dynamicsgate` | `Source/DynamicsGate.cpp` |
 | `grids/` | `patternexplorer` | `Source/PatternExplorer.cpp` |
-| `edges/` | `chiptuneoscillator` | `Source/ChiptuneOscillator.cpp` |
+| `edges/` | `chiptune` | `Source/Chiptune.cpp` |
 | (none) | `bernoulligate` | `Source/BernoulliGate.cpp` |
 
 `bernoulligate` reimplements the few lines of routing logic from the
@@ -78,6 +79,16 @@ upstream:
   containing only the pattern evaluation logic. The original is a hardware
   singleton driven by the clock inputs. `resources.*` had their AVR
   program-memory qualifiers removed.
+- `warps/dsp/modulator.h`: `SaturatingAmplifier` applies its post-gain to
+  the unclipped signal as well, so that the vocoder isn't much quieter than
+  the cross-modulation algorithms.
+- `warps/dsp/vocoder.*`: added 4x makeup gain before the output limiter, for
+  the same reason. Freezing waits until the envelopes have captured signal
+  for a moment, so that the vocoder doesn't freeze silence (for example, when
+  a patch loads with the algorithm at the end of its range).
+- `plaits/dsp/voice.*`: added `lpg_bypassed()` and `lpg_gain()` accessors,
+  so that the host can tell when the low pass gate has closed and a note has
+  finished.
 - `edges/`: `digital_oscillator.*` had its AVR assembly and avrlibx helpers
   replaced with portable C++, and renders into a caller-provided buffer.
   `timer_oscillator.*` keep only the computation of the timer settings, and

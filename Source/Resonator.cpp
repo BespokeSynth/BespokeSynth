@@ -81,7 +81,6 @@ void Resonator::CreateUIControls()
    FLOATSLIDER(mBrightnessSlider, "brightness", &mBrightness, 0, 1);
    FLOATSLIDER(mDampingSlider, "damping", &mDamping, 0, 1);
    FLOATSLIDER(mPositionSlider, "position", &mPosition, 0, 1);
-   FLOATSLIDER(mTuneSlider, "tune", &mTune, -24, 24);
    FLOATSLIDER(mVolumeSlider, "vol", &mVolume, 0, 2);
    ENDUIBLOCK(mWidth, mHeight);
 
@@ -187,7 +186,7 @@ void Resonator::ProcessBlock(const float* const* input, float* const* output, in
 
    rings::PerformanceState state;
    state.tonic = tonic;
-   state.note = mPitch + mTune - tonic;
+   state.note = mPitch - tonic;
    state.fm = mPitchBend;
    state.chord = std::clamp((int)(mStructure * (rings::kNumChords - 1) + .5f), 0, rings::kNumChords - 1);
    state.internal_exciter = mExciterMode == kExciter_Internal;
@@ -262,7 +261,6 @@ void Resonator::DrawModule()
    mBrightnessSlider->Draw();
    mDampingSlider->Draw();
    mPositionSlider->Draw();
-   mTuneSlider->Draw();
    mVolumeSlider->Draw();
 
    float strumFade = 1 - std::clamp((float)(gTime - mLastStrumTime) / 150.0f, 0.0f, 1.0f);

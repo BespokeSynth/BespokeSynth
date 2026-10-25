@@ -482,7 +482,7 @@ void DrawEurorackPortIcon(float x, float y, float size, float alpha)
    //magenta, silver, and turquoise, from the panel artwork of the original modules (converted from their print colors to srgb)
    ofPushStyle();
    ofFill();
-   ofSetColor(0xE5, 0xE5, 0xE0);
+   ofSetColor(0xBF, 0xBF, 0xBA);
    ofRect(x, y, size, size, 1);
    ofSetColor(0xC8, 0x3D, 0x58);
    ofCircle(x + size * .3f, y + size * .3f, size * .25f);

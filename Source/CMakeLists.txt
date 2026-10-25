@@ -248,8 +248,8 @@ target_sources(BespokeSynth PRIVATE
     ChaosEngine.h
     Checkbox.cpp
     Checkbox.h
-    ChiptuneOscillator.cpp
-    ChiptuneOscillator.h
+    Chiptune.cpp
+    Chiptune.h
     Chord.cpp
     Chord.h
     ChordDatabase.cpp
@@ -488,8 +488,8 @@ target_sources(BespokeSynth PRIVATE
     LooperRecorder.h
     M185Sequencer.cpp
     M185Sequencer.h
-    MacroOscillator.cpp
-    MacroOscillator.h
+    MacroSynth.cpp
+    MacroSynth.h
     ModalSynth.cpp
     ModalSynth.h
     MPESmoother.cpp
@@ -901,8 +901,8 @@ target_sources(BespokeSynth PRIVATE
     TapTempo.h
     TextEntry.cpp
     TextEntry.h
-    TextureSynth.cpp
-    TextureSynth.h
+    Texturizer.cpp
+    Texturizer.h
     TimelineControl.cpp
     TimelineControl.h
     TimerDisplay.cpp

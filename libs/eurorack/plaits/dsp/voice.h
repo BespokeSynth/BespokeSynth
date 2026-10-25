@@ -176,6 +176,12 @@ class Voice {
       Frame* frames,
       size_t size);
   inline int active_engine() const { return previous_engine_index_; }
+
+  // Added for BespokeSynth: whether the last Render() used the low pass gate,
+  // and its gain, so that the host knows when a note has finished. Engines
+  // that envelope themselves (drums, physical models) bypass the low pass gate.
+  inline bool lpg_bypassed() const { return lpg_bypass_; }
+  inline float lpg_gain() const { return lpg_envelope_.gain(); }
     
  private:
   void ComputeDecayParameters(const Patch& settings);
@@ -238,6 +244,7 @@ class Voice {
   
   DecayEnvelope decay_envelope_;
   LPGEnvelope lpg_envelope_;
+  bool lpg_bypass_;  // Added for BespokeSynth
   
   float trigger_delay_line_[kMaxTriggerDelay];
   DelayLine<float, kMaxTriggerDelay> trigger_delay_;

@@ -80,17 +80,27 @@ private:
    void DrawModule() override;
 
    void ProcessBlock(const float* const* input, float* const* output, int blockSize);
+   void UpdateCarrierLabels();
+
+   enum class CarrierType
+   {
+      External,
+      Sine,
+      Triangle,
+      Saw
+   };
 
    std::unique_ptr<warps::Modulator> mModulator;
    EurorackBlockProcessor mBlockProcessor;
    std::vector<float> mCarrierBuffer;
    bool mCarrierBufferSet{ false };
+   bool mShowingVocoderCarrierLabels{ false };
 
    float mAlgorithm{ 0 };
    float mTimbre{ .5f };
    float mCarrierLevel{ .5f };
    float mModulatorLevel{ .5f };
-   int mCarrierShape{ 0 };
+   int mCarrierType{ 0 };
    float mCarrierNote{ 48 };
    bool mFrequencyShifter{ false };
    float mVolume{ 1 };
@@ -99,7 +109,7 @@ private:
    FloatSlider* mTimbreSlider{ nullptr };
    FloatSlider* mCarrierLevelSlider{ nullptr };
    FloatSlider* mModulatorLevelSlider{ nullptr };
-   DropdownList* mCarrierShapeSelector{ nullptr };
+   DropdownList* mCarrierTypeSelector{ nullptr };
    FloatSlider* mCarrierNoteSlider{ nullptr };
    Checkbox* mFrequencyShifterCheckbox{ nullptr };
    FloatSlider* mVolumeSlider{ nullptr };

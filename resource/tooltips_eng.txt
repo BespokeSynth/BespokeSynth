@@ -2236,10 +2236,9 @@ velocitytoduration~use a note's velocity to set its duration
 
 zerocrossrate~measure the zero-cross rate of input audio
 
-macrooscillator~polyphonic macro oscillator with two variants. "p" has 24 synthesis models, from virtual analog and fm to physical models, speech, and drums. "b" has 48 synthesis models, from analog waveforms to physical models, formants, noise, and wavetables.
+macrosynth~polyphonic macro oscillator with two variants. "p" has 24 synthesis models, from virtual analog and fm to physical models, speech, and drums. "b" has 48 synthesis models, from analog waveforms to physical models, formants, noise, and wavetables. (adapted from emilie gillet's "plaits" and "braids")
 ~variant~which set of synthesis models to use
 ~vol~output volume
-~tune~transposition in semitones
 ~timbre~model-dependent parameter, typically brightness or cutoff
 ~decay~in "p", decay time of the internal envelope and lowpass gate. in "b", decay time of the ad envelope.
 ~release~release time in ms, in "gate" mode
@@ -2247,7 +2246,7 @@ macrooscillator~polyphonic macro oscillator with two variants. "p" has 24 synthe
 ~harmonics~model-dependent parameter, typically harmonic content or frequency ratio
 ~morph~model-dependent parameter, typically the waveform or a crossfade
 ~aux mix~crossfade between the main output and the auxiliary output, which carries a variant of the sound for each model
-~env~"ping" triggers the lowpass gate with each note, "lpg" opens the lowpass gate while notes are held, "gate" bypasses the lowpass gate and uses a simple gate instead
+~env~"ping" triggers the lowpass gate with each note, "lowpass gate" opens the lowpass gate while notes are held, "gate" bypasses the lowpass gate and uses a simple gate instead
 ~lpg colour~lowpass gate response, from vca to lowpass filter
 ~env>freq~amount of internal envelope applied to pitch
 ~env>timbre~amount of internal envelope applied to timbre
@@ -2264,7 +2263,7 @@ macrooscillator~polyphonic macro oscillator with two variants. "p" has 24 synthe
 ~ad>color~amount of ad envelope applied to color
 ~ad>pitch~amount of ad envelope applied to pitch
 
-texturesynth~granular texture processor with two variants. both record incoming audio into a buffer and play it back as grains. "b" can also act as a delay or as a wavetable synth. "c" can also time-stretch, act as a looping delay, or make spectral textures. pulses trigger grains.
+texturizer~granular texture processor with two variants. both record incoming audio into a buffer and play it back as grains. "b" can also act as a delay or as a wavetable synth. "c" can also time-stretch, act as a looping delay, or make spectral textures. pulses trigger grains. (adapted from emilie gillet's "beads" and "clouds")
 ~variant~which processor to use
 ~input gain~input level
 ~size~grain size. in "b", fully right gives a delay, and reversed grains on the left. in "c", the loop or window size in some modes.
@@ -2290,10 +2289,10 @@ texturesynth~granular texture processor with two variants. both record incoming 
 ~buffer~bit depth and channel count of the "c" variant's buffer. lower quality gives a longer buffer.
 ~spread~stereo spread of the grains
 
-modalsynth~monophonic modal synthesis voice. bow, blow, and strike exciters (and audio input) excite a modal or string resonator.
+modalsynth~monophonic modal synthesis voice. bow, blow, and strike exciters (and audio input) excite a modal or string resonator. (adapted from emilie gillet's "elements")
 ~model~resonator model. "ominous" replaces the resonator with a dark drone voice.
 ~legato~don't retrigger the exciter when playing legato
-~contour~envelope shape of the exciter
+~contour~envelope shape of the exciter for "bow" and "blow"
 ~bow~level of the bowing exciter
 ~blow~level of the blowing exciter
 ~strike~level of the striking exciter
@@ -2308,10 +2307,9 @@ modalsynth~monophonic modal synthesis voice. bow, blow, and strike exciters (and
 ~damping~how quickly the resonator decays
 ~position~position on the resonating object where it is excited
 ~space~stereo width and reverb amount. fully right freezes the reverb.
-~tune~transposition in semitones
 ~vol~output volume
 
-resonator~modal and sympathetic string resonator. notes pluck the resonator with an internal exciter, or input audio excites it.
+resonator~modal and sympathetic string resonator. notes pluck the resonator with an internal exciter, or input audio excites it. (adapted from emilie gillet's "rings")
 ~model~resonator model. "string synth" replaces the resonator with a polyphonic string synth.
 ~fx~effect for the string synth
 ~poly~number of voices. new notes go to the next voice, and let the previous ones ring.
@@ -2320,20 +2318,19 @@ resonator~modal and sympathetic string resonator. notes pluck the resonator with
 ~brightness~brightness of the resonator
 ~damping~how quickly the resonator decays
 ~position~position on the resonating object where it is excited
-~tune~transposition in semitones
 ~vol~output volume
 
-crossmodulator~cross-modulates a carrier with a modulator, with algorithms from crossfading and wavefolding to ring modulation, logic, and vocoding. the input audio is the modulator. connect a vocodercarrier module to provide an external carrier, or use the internal oscillator.
+crossmodulator~cross-modulates a carrier with a modulator, with algorithms from crossfading and wavefolding to ring modulation, logic, and vocoding. the input audio is the modulator. connect a vocodercarrier module to provide an external carrier, or use the internal oscillator. (adapted from emilie gillet's "warps")
 ~algorithm~modulation algorithm, morphing continuously between them
 ~timbre~algorithm-dependent parameter
 ~carrier level~level of the carrier
 ~modulator level~level of the modulator
-~carrier~carrier source: external (from a vocodercarrier module), or an internal oscillator waveform
-~freq shifter~replace the algorithms with a frequency shifter, with "algorithm" setting the shift
+~carrier~carrier source: external (from a vocodercarrier module), or an internal oscillator waveform. the vocoder uses saw, pulse and noise waveforms instead of sine, triangle and saw.
+~freq shift~replace the algorithms with a frequency shifter, with "algorithm" setting the shift
 ~carrier note~pitch of the internal oscillator. incoming notes set it too.
 ~vol~output volume
 
-chiptuneoscillator~four-channel chiptune oscillator, with three pulse waves and a digital triangle/noise/sine channel
+chiptune~four-channel chiptune oscillator, with three pulse waves and a digital triangle/noise/sine channel (adapted from emilie gillet's "edges")
 ~mode~"poly" plays one note per channel, "unison" plays every note on all channels
 ~sync~reset channel 2 with each cycle of channel 1
 ~vol~output volume
@@ -2343,7 +2340,7 @@ chiptuneoscillator~four-channel chiptune oscillator, with three pulse waves and 
 ~level*~level of the channel
 ~transpose*~transposition of the channel in semitones
 
-dynamicsgate~vca and lowpass gate, driven by an envelope, vactrol, envelope follower, compressor, filter controller, or random modulation
+dynamicsgate~vca and lowpass gate, driven by an envelope, vactrol, envelope follower, compressor, filter controller, or random modulation (adapted from emilie gillet's "streams")
 ~function~function controlling the vca and filter
 ~alt~alternate version of the function
 ~shape~function-dependent parameter, typically a time or response shape
@@ -2352,7 +2349,7 @@ dynamicsgate~vca and lowpass gate, driven by an envelope, vactrol, envelope foll
 ~filter~enable the lowpass filter
 ~vol~output volume
 
-multislopegenerator~slope generator with four related outputs: a shaped rise and fall that works as an envelope, lfo, or oscillator, with output modes that turn it into four-phase lfos, panned or polyrhythmic waveforms, and more. notes and pulses trigger it.
+multislopegenerator~slope generator with four related outputs: a shaped rise and fall that works as an envelope, lfo, or oscillator, with output modes that turn it into four-phase lfos, panned or polyrhythmic waveforms, and more. notes and pulses trigger it. (adapted from emilie gillet's "tides (2018)")
 ~ramp mode~"ad" plays an attack/decay with each trigger, "looping" cycles continuously, "ar" holds while notes are held
 ~range~frequency range
 ~output mode~how the four outputs relate: gates, amplitudes, phases, or frequencies
@@ -2365,7 +2362,7 @@ multislopegenerator~slope generator with four related outputs: a shaped rise and
 ~track notes~make the frequency follow incoming note pitches
 ~audio out~output(s) sent to the audio cable
 
-slopegenerator~slope generator: a shaped rise and fall that works as an envelope, lfo, or oscillator, with pulses at the end of the attack and release. notes and pulses trigger it.
+slopegenerator~slope generator: a shaped rise and fall that works as an envelope, lfo, or oscillator, with pulses at the end of the attack and release. notes and pulses trigger it. (adapted from emilie gillet's "tides")
 ~mode~"ad" plays an attack/decay with each trigger, "looping" cycles continuously, "ar" holds while notes are held
 ~range~frequency range
 ~frequency~frequency offset in semitones
@@ -2377,7 +2374,7 @@ slopegenerator~slope generator: a shaped rise and fall that works as an envelope
 ~freeze~freeze the output
 ~track notes~make the frequency follow incoming note pitches
 
-segmentgenerator~six segments (ramps, steps, and holds) that chain into envelopes, lfos, sequences, and more. a channel with "gate" checked starts a group of segments, which extends over the following channels without "gate" checked. notes route to channel gates by pitch class (c to f), and pulses go to the first channel with "gate" checked.
+segmentgenerator~six segments (ramps, steps, and holds) that chain into envelopes, lfos, sequences, and more. a channel with "gate" checked starts a group of segments, which extends over the following channels without "gate" checked. notes route to channel gates by pitch class (c to f), and pulses go to the first channel with "gate" checked. (adapted from emilie gillet's "stages")
 ~type*~segment type
 ~gate*~receive a gate on this channel, which starts a new group of segments
 ~loop*~loop this segment. checking several segments in a group loops between them.
@@ -2385,7 +2382,7 @@ segmentgenerator~six segments (ramps, steps, and holds) that chain into envelope
 ~pot*~curve or secondary parameter of the segment, depending on its type
 ~audio out~channel sent to the audio cable
 
-randomsampler~random gate and voltage generator. t1-t3 output random pulses, x1-x3 output random voltages (also played as notes on the note output, with velocity from y), and "deja vu" loops the random sequences.
+randomsampler~random gate and voltage generator. t1-t3 output random pulses, x1-x3 output random voltages (also played as notes on the note output, with velocity from y), and "deja vu" loops the random sequences. (adapted from emilie gillet's "marbles")
 ~t clock~clock source for the t section
 ~t rate~rate of the t section, in semitones
 ~t bias~probability bias between t1 and t3
@@ -2411,12 +2408,12 @@ randomsampler~random gate and voltage generator. t1-t3 output random pulses, x1-
 ~y divider~clock division of the y output
 ~y range~voltage range of the y output
 
-triggerconverter~two channels that turn notes and pulses into envelopes, lfos, drum sounds, sequences, and more. notes on c trigger channel 1, notes on c# trigger channel 2, and pulses trigger both.
+triggerconverter~two channels that turn notes and pulses into envelopes, lfos, drum sounds, sequences, and more. notes on c trigger channel 1, notes on c# trigger channel 2, and pulses trigger both. (adapted from emilie gillet's "peaks")
 ~function*~function of the channel
 ~knob*~function-dependent parameter
 ~audio vol~volume of the audio output, which carries both channels
 
-keyframer~four-channel keyframe interpolator. store the channel values at positions along the frame, and sweep the frame to morph between them.
+keyframer~four-channel keyframe interpolator. store the channel values at positions along the frame, and sweep the frame to morph between them. (adapted from emilie gillet's "frames")
 ~frame~position along the keyframes. lfo frequency in "poly lfo" mode.
 ~mode~"keyframer" interpolates between keyframes, "sequencer" steps through them with pulses, "poly lfo" turns the module into a four-phase lfo
 ~add~store the channel values as a keyframe at the current frame position
@@ -2426,7 +2423,7 @@ keyframer~four-channel keyframe interpolator. store the channel values at positi
 ~easing*~interpolation curve between keyframes
 ~response*~output response, from linear to exponential
 
-patternexplorer~three-part drum pattern generator that navigates a map of drum patterns, or generates euclidean patterns. outputs notes, with accents.
+patternexplorer~three-part drum pattern generator that navigates a map of drum patterns, or generates euclidean patterns. outputs notes, with accents. (adapted from emilie gillet's "grids")
 ~mode~"drums" uses the pattern map, "euclidean" generates euclidean rhythms
 ~resolution~step resolution
 ~x~x position on the pattern map
@@ -2438,6 +2435,6 @@ patternexplorer~three-part drum pattern generator that navigates a map of drum p
 ~* len~length of the euclidean pattern of the part
 ~* pitch~pitch of the notes of the part
 
-bernoulligate~routes each incoming pulse to output a or output b, with a weighted coin toss
+bernoulligate~routes each incoming pulse to output a or output b, with a weighted coin toss (adapted from emilie gillet's "branches")
 ~probability~probability of routing to output b
 ~toggle~make probability the chance of switching outputs, instead of the chance of output b

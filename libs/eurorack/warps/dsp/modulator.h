@@ -97,10 +97,16 @@ class SaturatingAmplifier {
         post_gain,
         size);
     
+    // Modified for BespokeSynth: the unclipped signal (used by the vocoder,
+    // where limit is 0) also gets the post-gain, so that it matches the
+    // small-signal level of the clipped signal. Otherwise the vocoder is up to
+    // ~12dB quieter per input than the cross-modulation algorithms.
     for (size_t i = 0; i < size; ++i) {
       float pre = pre_gain_modulation.Next() * out[i];
-      float post = stmlib::SoftClip(pre) * post_gain_modulation.Next();
-      out[i] = pre + (post - pre) * limit;
+      float gain = post_gain_modulation.Next();
+      float linear = pre * gain;
+      float post = stmlib::SoftClip(pre) * gain;
+      out[i] = linear + (post - linear) * limit;
     }
   }
 
