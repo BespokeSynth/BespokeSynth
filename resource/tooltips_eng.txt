@@ -2436,6 +2436,6 @@ patternexplorer~three-part drum pattern generator that navigates a map of drum p
 ~* len~length of the euclidean pattern of the part
 ~* pitch~pitch of the notes of the part
 
-bernoulligate~routes each incoming pulse to output a or output b, with a weighted coin toss (adapted from emilie gillet's "branches")
+pulsedecider~routes each incoming pulse to output a or output b, with a weighted coin toss (adapted from emilie gillet's "branches")
 ~probability~probability of routing to output b
 ~toggle~make probability the chance of switching outputs, instead of the chance of output b

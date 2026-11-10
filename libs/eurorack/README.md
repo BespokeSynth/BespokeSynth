@@ -44,9 +44,9 @@ the "Mutable Instruments" name anywhere in the UI.
 | `streams/` | `dynamicsgate` | `Source/DynamicsGate.cpp` |
 | `grids/` | `patternexplorer` | `Source/PatternExplorer.cpp` |
 | `edges/` | `chiptune` | `Source/Chiptune.cpp` |
-| (none) | `bernoulligate` | `Source/BernoulliGate.cpp` |
+| (none) | `pulsedecider` | `Source/PulseDecider.cpp` |
 
-`bernoulligate` reimplements the few lines of routing logic from the
+`pulsedecider` reimplements the few lines of routing logic from the
 `branches` firmware (GPLv3) inside BespokeSynth (also GPLv3), so no code for it
 lives here.
 

@@ -18,29 +18,29 @@
 /*
   ==============================================================================
 
-    BernoulliGate.cpp
+    PulseDecider.cpp
     Created: 12 Oct 2026
 
   ==============================================================================
 */
 
-#include "BernoulliGate.h"
+#include "PulseDecider.h"
 #include "SynthGlobals.h"
 #include "PatchCableSource.h"
 #include "UIControlMacros.h"
 
 #include <algorithm>
 
-BernoulliGate::BernoulliGate()
+PulseDecider::PulseDecider()
 {
    mRandomState = (uint32_t)gRandom() | 1;
 }
 
-BernoulliGate::~BernoulliGate()
+PulseDecider::~PulseDecider()
 {
 }
 
-void BernoulliGate::CreateUIControls()
+void PulseDecider::CreateUIControls()
 {
    IDrawableModule::CreateUIControls();
 
@@ -60,14 +60,14 @@ void BernoulliGate::CreateUIControls()
    }
 }
 
-uint32_t BernoulliGate::NextRandom()
+uint32_t PulseDecider::NextRandom()
 {
    //the same lfsr as the hardware
    mRandomState = (mRandomState >> 1) ^ (-(mRandomState & 1u) & 0xD0000001u);
    return mRandomState;
 }
 
-void BernoulliGate::OnPulse(double time, float velocity, int flags)
+void PulseDecider::OnPulse(double time, float velocity, int flags)
 {
    if (!mEnabled)
       return;
@@ -85,7 +85,7 @@ void BernoulliGate::OnPulse(double time, float velocity, int flags)
    mLastPulseTime[output] = time;
 }
 
-void BernoulliGate::DrawModule()
+void PulseDecider::DrawModule()
 {
    if (Minimized() || IsVisible() == false)
       return;

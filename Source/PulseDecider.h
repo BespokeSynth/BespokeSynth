@@ -18,7 +18,7 @@
 /*
   ==============================================================================
 
-    BernoulliGate.h
+    PulseDecider.h
     Created: 12 Oct 2026
 
     routes each incoming pulse to one of two outputs, with a weighted coin
@@ -35,12 +35,12 @@
 #include "Slider.h"
 #include "Checkbox.h"
 
-class BernoulliGate : public IDrawableModule, public IPulseSource, public IPulseReceiver, public IFloatSliderListener
+class PulseDecider : public IDrawableModule, public IPulseSource, public IPulseReceiver, public IFloatSliderListener
 {
 public:
-   BernoulliGate();
-   virtual ~BernoulliGate();
-   static IDrawableModule* Create() { return new BernoulliGate(); }
+   PulseDecider();
+   virtual ~PulseDecider();
+   static IDrawableModule* Create() { return new PulseDecider(); }
    static bool AcceptsAudio() { return false; }
    static bool AcceptsNotes() { return false; }
    static bool AcceptsPulses() { return true; }

@@ -301,7 +301,7 @@
 #include "TriggerConverter.h"
 #include "Keyframer.h"
 #include "PatternExplorer.h"
-#include "BernoulliGate.h"
+#include "PulseDecider.h"
 
 #include <juce_core/juce_core.h>
 
@@ -561,7 +561,7 @@ ModuleFactory::ModuleFactory()
    REGISTER_EURORACK_PORT(TriggerConverter, triggerconverter, kModuleCategory_Modulator);
    REGISTER_EURORACK_PORT(Keyframer, keyframer, kModuleCategory_Modulator);
    REGISTER_EURORACK_PORT(PatternExplorer, patternexplorer, kModuleCategory_Instrument);
-   REGISTER_EURORACK_PORT(BernoulliGate, bernoulligate, kModuleCategory_Pulse);
+   REGISTER_EURORACK_PORT(PulseDecider, pulsedecider, kModuleCategory_Pulse);
 
    //REGISTER_EXPERIMENTAL(MidiPlayer, midiplayer, kModuleCategory_Instrument);
    REGISTER_HIDDEN(Autotalent, autotalent, kModuleCategory_Audio);

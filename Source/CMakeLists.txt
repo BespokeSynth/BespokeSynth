@@ -218,8 +218,6 @@ target_sources(BespokeSynth PRIVATE
     BeatBloks.h
     Beats.cpp
     Beats.h
-    BernoulliGate.cpp
-    BernoulliGate.h
     BiquadFilter.cpp
     BiquadFilter.h
     BiquadFilterEffect.cpp
@@ -753,6 +751,8 @@ target_sources(BespokeSynth PRIVATE
     PulseButton.h
     PulseChance.cpp
     PulseChance.h
+    PulseDecider.cpp
+    PulseDecider.h
     PulseDelayer.cpp
     PulseDelayer.h
     PulseDisplayer.cpp
