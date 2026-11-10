@@ -92,7 +92,7 @@ private:
    bool IsGridPaged() const { return mGridVisibleRows < mGridRows; }
    ofRectangle GetGridPageButtonRect(bool up) const;
    void ChangeGridPage(int direction);
-   bool ShowsEurorackPortIcon(const ModuleFactory::Spawnable& element) const;
+   bool ShowsMutablePortIcon(const ModuleFactory::Spawnable& element) const;
 
    void OnClicked(float x, float y, bool right) override;
    bool MouseMoved(float x, float y) override;

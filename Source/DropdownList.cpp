@@ -73,12 +73,12 @@ void DropdownList::AddLabel(std::string label, int value)
    CalcSliderVal();
 }
 
-void DropdownList::SetShowEurorackPortIcon(int value, bool show)
+void DropdownList::SetShowMutablePortIcon(int value, bool show)
 {
    for (auto& element : mElements)
    {
       if (element.mValue == value)
-         element.mShowEurorackPortIcon = show;
+         element.mShowMutablePortIcon = show;
    }
    CalculateWidth();
 }
@@ -128,8 +128,8 @@ void DropdownList::CalculateWidth()
    for (int i = 0; i < mElements.size(); ++i)
    {
       int width = GetStringWidth(mElements[i].mLabel) + (mDrawTriangle ? 15 : 3);
-      if (mElements[i].mShowEurorackPortIcon)
-         width += kEurorackPortIconSize + 4;
+      if (mElements[i].mShowMutablePortIcon)
+         width += kMutablePortIconSize + 4;
       if (width > mMaxItemWidth)
          mMaxItemWidth = width;
    }
@@ -325,8 +325,8 @@ void DropdownList::DrawDropdown(int w, int h, bool isScrolling)
          ofSetColor(255, 255, 255);
 
       DrawTextNormal(mElements[i].mLabel, 1 + mMaxItemWidth * col, (i % maxPerColumn) * kItemSpacing + 12 + pageHeaderShift);
-      if (mElements[i].mShowEurorackPortIcon)
-         DrawEurorackPortIcon(1 + mMaxItemWidth * col + GetStringWidth(mElements[i].mLabel) + 4, (i % maxPerColumn) * kItemSpacing + 12 + pageHeaderShift - kEurorackPortIconSize, kEurorackPortIconSize);
+      if (mElements[i].mShowMutablePortIcon)
+         DrawMutablePortIcon(1 + mMaxItemWidth * col + GetStringWidth(mElements[i].mLabel) + 4, (i % maxPerColumn) * kItemSpacing + 12 + pageHeaderShift - kMutablePortIconSize, kMutablePortIconSize);
    }
    ofSetColor(255, 255, 255);
 

@@ -477,15 +477,15 @@ float GetStringWidthBold(std::string text, float size)
    return gFontBold.GetStringWidth(text, size);
 }
 
-void DrawEurorackPortIcon(float x, float y, float size, float alpha)
+void DrawMutablePortIcon(float x, float y, float size, float alpha)
 {
    ofPushStyle();
    ofFill();
-   ofSetColor(kEurorackPortSilver);
+   ofSetColor(kMutablePortSilver);
    ofRect(x, y, size, size, 1);
-   ofSetColor(kEurorackPortMagenta);
+   ofSetColor(kMutablePortMagenta);
    ofCircle(x + size * .3f, y + size * .3f, size * .25f);
-   ofSetColor(kEurorackPortCyan);
+   ofSetColor(kMutablePortCyan);
    ofCircle(x + size * .7f, y + size * .7f, size * .25f);
    ofPopStyle();
 }

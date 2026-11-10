@@ -40,7 +40,7 @@ QuickSpawnMenu* TheQuickSpawnMenu = nullptr;
 namespace
 {
    const int kItemSpacing = 15;
-   const float kEurorackPortIconSize = 8;
+   const float kMutablePortIconSize = 8;
    const int kRightClickShiftX = 11;
    //touch input mode lays categories and modules out as a grid of buttons, sized like the title bar's menu button
    const float kGridCellHeight = 32;
@@ -345,8 +345,8 @@ void QuickSpawnMenu::UpdateDisplay()
          for (auto& element : mElements)
          {
             float elementWidth = GetStringWidth(element.mLabel + " " + element.mDecorator) + 10 + (mMenuMode == MenuMode::SingleLetter ? 0 : kRightClickShiftX);
-            if (ShowsEurorackPortIcon(element))
-               elementWidth += kEurorackPortIconSize + 4;
+            if (ShowsMutablePortIcon(element))
+               elementWidth += kMutablePortIconSize + 4;
             if (elementWidth > width)
                width = elementWidth;
          }
@@ -559,11 +559,11 @@ void QuickSpawnMenu::MoveMouseToIndex(int index)
    TheSynth->SetMousePosition(GetOwningContainer(), mX + 5, mY + (index + .5f) * kItemSpacing);
 }
 
-bool QuickSpawnMenu::ShowsEurorackPortIcon(const ModuleFactory::Spawnable& element) const
+bool QuickSpawnMenu::ShowsMutablePortIcon(const ModuleFactory::Spawnable& element) const
 {
    return mMenuMode != MenuMode::ModuleCategories &&
           element.mSpawnMethod == ModuleFactory::SpawnMethod::Module &&
-          TheSynth->GetModuleFactory()->IsEurorackPort(element.mLabel);
+          ModuleFactory::IsMutablePort(element.mLabel);
 }
 
 void QuickSpawnMenu::DrawModule()
@@ -652,8 +652,8 @@ void QuickSpawnMenu::DrawModule()
       std::string label = mElements[i].mLabel + (showDecorator ? (" " + mElements[i].mDecorator) : "");
       float labelX = 1 + (mMenuMode == MenuMode::SingleLetter ? 0 : kRightClickShiftX);
       DrawTextNormal(label, labelX, i * kItemSpacing + 12);
-      if (ShowsEurorackPortIcon(mElements[i]))
-         DrawEurorackPortIcon(labelX + GetStringWidth(label) + 4, i * kItemSpacing + 12 - kEurorackPortIconSize, kEurorackPortIconSize);
+      if (ShowsMutablePortIcon(mElements[i]))
+         DrawMutablePortIcon(labelX + GetStringWidth(label) + 4, i * kItemSpacing + 12 - kMutablePortIconSize, kMutablePortIconSize);
    }
    if (mElements.size() == 0)
    {

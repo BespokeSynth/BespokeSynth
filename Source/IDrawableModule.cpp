@@ -195,7 +195,7 @@ void IDrawableModule::SetTypeName(std::string type, ModuleCategory category)
 {
    mTypeName = type;
    mModuleCategory = category;
-   mIsEurorackPort = TheSynth != nullptr && TheSynth->GetModuleFactory()->IsEurorackPort(type);
+   mIsMutablePort = ModuleFactory::IsMutablePort(type);
 }
 
 void IDrawableModule::DrawFrame(float w, float h, bool drawModule, float& titleBarHeight, float& highlight)
@@ -374,12 +374,12 @@ void IDrawableModule::DrawFrame(float w, float h, bool drawModule, float& titleB
       ofSetColor(color * (1 - GetBeaconAmount()) + ofColor::yellow * GetBeaconAmount(), gModuleDrawAlpha);
       DrawTextBold(GetTitleLabel(), 5 + enableToggleOffset, 10 - titleBarHeight, 14);
 
-      if (mIsEurorackPort)
+      if (mIsMutablePort)
       {
          const float kIconSize = 8;
          float iconX = 5 + enableToggleOffset + GetStringWidthBold(GetTitleLabel(), 14) + 4;
          if (iconX + kIconSize < w - 30) //don't overlap the title bar buttons on narrow modules
-            DrawEurorackPortIcon(iconX, 10 - titleBarHeight - kIconSize, kIconSize, gModuleDrawAlpha);
+            DrawMutablePortIcon(iconX, 10 - titleBarHeight - kIconSize, kIconSize, gModuleDrawAlpha);
       }
    }
 
@@ -1278,7 +1278,7 @@ void IDrawableModule::LoadBasics(const ofxJSONElement& moduleInfo, std::string t
       TheSynth->AddLissajousDrawer(this);
 
    mTypeName = typeName;
-   mIsEurorackPort = TheSynth->GetModuleFactory()->IsEurorackPort(typeName);
+   mIsMutablePort = ModuleFactory::IsMutablePort(typeName);
 }
 
 void IDrawableModule::LoadLayoutBase(const ofxJSONElement& moduleInfo)

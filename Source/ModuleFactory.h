@@ -84,7 +84,6 @@ public:
       bool mCanReceiveAudio{ false };
       bool mCanReceiveNotes{ false };
       bool mCanReceivePulses{ false };
-      bool mIsEurorackPort{ false };
    };
 
    IDrawableModule* MakeModule(std::string type);
@@ -94,7 +93,7 @@ public:
    ModuleCategory GetModuleCategory(Spawnable spawnable);
    ModuleInfo GetModuleInfo(std::string typeName);
    bool IsExperimental(std::string typeName);
-   bool IsEurorackPort(std::string typeName);
+   static bool IsMutablePort(const std::string& typeName);
    static void GetPrefabs(std::vector<Spawnable>& prefabs);
    static void GetPresets(std::vector<Spawnable>& presets);
    static std::string FixUpTypeName(std::string typeName);

@@ -268,7 +268,7 @@ private:
    std::vector<UIGrid*> mUIGrids;
    static const int mTitleBarHeight = 12;
    std::string mTypeName;
-   bool mIsEurorackPort{ false };
+   bool mIsMutablePort{ false };
    static const int sResizeCornerSize = 8;
    ModuleContainer* mOwningContainer{ nullptr };
 

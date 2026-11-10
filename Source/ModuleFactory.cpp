@@ -310,10 +310,6 @@
 #define REGISTER(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, false, false, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses());
 #define REGISTER_HIDDEN(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, true, false, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses());
 #define REGISTER_EXPERIMENTAL(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, false, true, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses());
-//for modules that are ports of open source eurorack modules (see libs/eurorack), which display an icon next to their names
-#define REGISTER_EURORACK_PORT(class, name, type) \
-   REGISTER(class, name, type)                    \
-   mFactoryMap[#name].mIsEurorackPort = true;
 
 ModuleFactory::ModuleFactory()
 {
@@ -547,21 +543,21 @@ ModuleFactory::ModuleFactory()
    REGISTER(DiscontinuitySmoother, discontinuitysmoother, kModuleCategory_Audio)
    REGISTER(ControlSurface, controlsurface, kModuleCategory_Other);
    REGISTER(FreqSplitter, freqsplitter, kModuleCategory_Audio);
-   REGISTER_EURORACK_PORT(MacroSynth, macrosynth, kModuleCategory_Synth);
-   REGISTER_EURORACK_PORT(Texturizer, texturizer, kModuleCategory_Audio);
-   REGISTER_EURORACK_PORT(ModalSynth, modalsynth, kModuleCategory_Synth);
-   REGISTER_EURORACK_PORT(Resonator, resonator, kModuleCategory_Synth);
-   REGISTER_EURORACK_PORT(CrossModulator, crossmodulator, kModuleCategory_Audio);
-   REGISTER_EURORACK_PORT(Chiptune, chiptune, kModuleCategory_Synth);
-   REGISTER_EURORACK_PORT(DynamicsGate, dynamicsgate, kModuleCategory_Audio);
-   REGISTER_EURORACK_PORT(MultiSlopeGenerator, multislopegenerator, kModuleCategory_Modulator);
-   REGISTER_EURORACK_PORT(SlopeGenerator, slopegenerator, kModuleCategory_Modulator);
-   REGISTER_EURORACK_PORT(SegmentGenerator, segmentgenerator, kModuleCategory_Modulator);
-   REGISTER_EURORACK_PORT(RandomSampler, randomsampler, kModuleCategory_Modulator);
-   REGISTER_EURORACK_PORT(TriggerConverter, triggerconverter, kModuleCategory_Modulator);
-   REGISTER_EURORACK_PORT(Keyframer, keyframer, kModuleCategory_Modulator);
-   REGISTER_EURORACK_PORT(PatternExplorer, patternexplorer, kModuleCategory_Instrument);
-   REGISTER_EURORACK_PORT(PulseDecider, pulsedecider, kModuleCategory_Pulse);
+   REGISTER(MacroSynth, macrosynth, kModuleCategory_Synth);
+   REGISTER(Texturizer, texturizer, kModuleCategory_Audio);
+   REGISTER(ModalSynth, modalsynth, kModuleCategory_Synth);
+   REGISTER(Resonator, resonator, kModuleCategory_Synth);
+   REGISTER(CrossModulator, crossmodulator, kModuleCategory_Audio);
+   REGISTER(Chiptune, chiptune, kModuleCategory_Synth);
+   REGISTER(DynamicsGate, dynamicsgate, kModuleCategory_Audio);
+   REGISTER(MultiSlopeGenerator, multislopegenerator, kModuleCategory_Modulator);
+   REGISTER(SlopeGenerator, slopegenerator, kModuleCategory_Modulator);
+   REGISTER(SegmentGenerator, segmentgenerator, kModuleCategory_Modulator);
+   REGISTER(RandomSampler, randomsampler, kModuleCategory_Modulator);
+   REGISTER(TriggerConverter, triggerconverter, kModuleCategory_Modulator);
+   REGISTER(Keyframer, keyframer, kModuleCategory_Modulator);
+   REGISTER(PatternExplorer, patternexplorer, kModuleCategory_Instrument);
+   REGISTER(PulseDecider, pulsedecider, kModuleCategory_Pulse);
 
    //REGISTER_EXPERIMENTAL(MidiPlayer, midiplayer, kModuleCategory_Instrument);
    REGISTER_HIDDEN(Autotalent, autotalent, kModuleCategory_Audio);
@@ -836,12 +832,28 @@ ModuleFactory::ModuleInfo ModuleFactory::GetModuleInfo(std::string typeName)
    return ModuleInfo();
 }
 
-bool ModuleFactory::IsEurorackPort(std::string typeName)
+//static
+bool ModuleFactory::IsMutablePort(const std::string& typeName)
 {
-   auto moduleInfo = mFactoryMap.find(typeName);
-   if (moduleInfo != mFactoryMap.end())
-      return moduleInfo->second.mIsEurorackPort;
-   return false;
+   //modules that are ports of open source Mutable Instruments modules (see libs/eurorack), which display an icon next to their names
+   static const std::array<std::string, 15> kMutablePorts = {
+      "macrosynth",
+      "texturizer",
+      "modalsynth",
+      "resonator",
+      "crossmodulator",
+      "chiptune",
+      "dynamicsgate",
+      "multislopegenerator",
+      "slopegenerator",
+      "segmentgenerator",
+      "randomsampler",
+      "triggerconverter",
+      "keyframer",
+      "patternexplorer",
+      "pulsedecider"
+   };
+   return std::find(kMutablePorts.begin(), kMutablePorts.end(), typeName) != kMutablePorts.end();
 }
 
 bool ModuleFactory::IsExperimental(std::string typeName)

@@ -80,8 +80,8 @@ void SpawnList::SetList(std::vector<ModuleFactory::Spawnable> spawnables)
       if (TheSynth->GetModuleFactory()->IsExperimental(name))
          name += " (exp.)";
       mSpawnList->AddLabel(name, i);
-      if (mSpawnables[i].mSpawnMethod == ModuleFactory::SpawnMethod::Module && TheSynth->GetModuleFactory()->IsEurorackPort(mSpawnables[i].mLabel))
-         mSpawnList->SetShowEurorackPortIcon(i, true);
+      if (mSpawnables[i].mSpawnMethod == ModuleFactory::SpawnMethod::Module && ModuleFactory::IsMutablePort(mSpawnables[i].mLabel))
+         mSpawnList->SetShowMutablePortIcon(i, true);
    }
 }
 

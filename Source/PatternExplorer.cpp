@@ -39,7 +39,7 @@ namespace
    const float kGridX = 3;
    const float kGridHeight = 36;
    //bd, sd, hh
-   const ofColor kPartColors[] = { kEurorackPortMagenta, kEurorackPortCyan, kEurorackPortSilver };
+   const ofColor kPartColors[] = { kMutablePortMagenta, kMutablePortCyan, kMutablePortSilver };
 
    uint8_t ToByte(float value)
    {
