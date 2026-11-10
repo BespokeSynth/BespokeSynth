@@ -78,6 +78,10 @@ public:
 private:
    static constexpr int kNumParts = 3;
 
+   //parts are indexed like the firmware (0 = bd, 1 = sd, 2 = hh), but displayed bottom to top, so the kick is on the bottom row
+   static int PartToRow(int part) { return kNumParts - 1 - part; }
+   static int RowToPart(int row) { return kNumParts - 1 - row; }
+
    enum Resolution
    {
       kResolution_16n,
@@ -94,10 +98,11 @@ private:
    TransportListenerInfo* mTransportListenerInfo{ nullptr };
    bool mHasExternalPulseSource{ false };
    int mStep{ 0 };
+   int mEuclideanStep[kNumParts]{};
    double mLastTriggerTime[kNumParts]{ -9999, -9999, -9999 };
 
    int mMode{ 1 };
-   Resolution mResolution{ kResolution_32n };
+   Resolution mResolution{ kResolution_16n };
    float mX{ .5f };
    float mY{ .5f };
    float mChaos{ 0 };

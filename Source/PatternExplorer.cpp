@@ -38,6 +38,8 @@ namespace
 {
    const float kGridX = 3;
    const float kGridHeight = 36;
+   //bd, sd, hh
+   const ofColor kPartColors[] = { kEurorackPortMagenta, kEurorackPortCyan, kEurorackPortSilver };
 
    uint8_t ToByte(float value)
    {
@@ -66,6 +68,8 @@ void PatternExplorer::CreateUIControls()
 {
    IDrawableModule::CreateUIControls();
 
+   float width, height;
+
    UIBLOCK(3, 3, 120);
    DROPDOWN(mModeSelector, "mode", &mMode, 70);
    UIBLOCK_SHIFTRIGHT();
@@ -76,28 +80,34 @@ void PatternExplorer::CreateUIControls()
    FLOATSLIDER(mChaosSlider, "chaos", &mChaos, 0, 1);
    INTSLIDER(mAccentVelocitySlider, "accent vel", &mAccentVelocity, 1, 127);
    INTSLIDER(mVelocitySlider, "vel", &mVelocity, 1, 127);
-   UIBLOCK_NEWCOLUMN();
-   UIBLOCK_SHIFTY(17);
+   ENDUIBLOCK(width, height);
+
+   mWidth = width;
+   mHeight = height;
+
+   UIBLOCK(3, 20, 120);
    const char* kPartNames[kNumParts] = { "bd", "sd", "hh" };
-   for (int i = 0; i < kNumParts; ++i)
+   for (int row = 0; row < kNumParts; ++row)
    {
+      int i = RowToPart(row);
       std::string name = kPartNames[i];
-      UIBLOCK_PUSHSLIDERWIDTH(90);
-      FLOATSLIDER(mDensitySliders[i], (name + " density").c_str(), &mDensity[i], 0, 1);
-      UIBLOCK_SHIFTRIGHT();
-      UIBLOCK_PUSHSLIDERWIDTH(60);
       INTSLIDER(mLengthSliders[i], (name + " len").c_str(), &mLength[i], 1, 32);
+      UIBLOCK_SHIFTRIGHT();
+      FLOATSLIDER(mDensitySliders[i], (name + " density").c_str(), &mDensity[i], 0, 1);
       UIBLOCK_SHIFTRIGHT();
       INTSLIDER(mPitchSliders[i], (name + " pitch").c_str(), &mPitch[i], 0, 127);
       UIBLOCK_POPSLIDERWIDTH();
       UIBLOCK_NEWLINE();
    }
-   ENDUIBLOCK(mWidth, mHeight);
+   ENDUIBLOCK(width, height);
+
+   mWidth = std::max(mWidth, width);
+   mHeight = std::max(mHeight, height);
 
    mHeight += kGridHeight + 6;
 
-   mModeSelector->AddLabel("euclidean", grids::OUTPUT_MODE_EUCLIDEAN);
    mModeSelector->AddLabel("drums", grids::OUTPUT_MODE_DRUMS);
+   mModeSelector->AddLabel("euclidean", grids::OUTPUT_MODE_EUCLIDEAN);
 
    mResolutionSelector->AddLabel("16n", kResolution_16n);
    mResolutionSelector->AddLabel("32n", kResolution_32n);
@@ -151,7 +161,10 @@ void PatternExplorer::OnPulse(double time, float velocity, int flags)
 
    int step = mGenerator->step();
    if (flags & kPulseFlag_Reset)
+   {
+      mGenerator->Reset(); //also restarts the euclidean patterns, which otherwise run independently of the step
       step = 0;
+   }
    Step(time, step);
 }
 
@@ -160,6 +173,11 @@ void PatternExplorer::Step(double time, int step)
    ApplySettings();
    mGenerator->set_step((uint8_t)(step % grids::kStepsPerPattern));
    mStep = mGenerator->step();
+   if (mStep % 2 == 0) //euclidean patterns only advance on sixteenth notes
+   {
+      for (int i = 0; i < kNumParts; ++i)
+         mEuclideanStep[i] = mGenerator->euclidean_step((uint8_t)i);
+   }
    uint8_t state = mGenerator->Tick();
    if (mResolution == kResolution_16n)
       mGenerator->Tick(); //skip the 32nd note in between
@@ -194,6 +212,8 @@ void PatternExplorer::DrawModule()
    if (Minimized() || IsVisible() == false)
       return;
 
+   mResolutionSelector->SetShowing(mMode == grids::OUTPUT_MODE_DRUMS);
+
    mModeSelector->Draw();
    mResolutionSelector->Draw();
    mXSlider->Draw();
@@ -216,46 +236,76 @@ void PatternExplorer::DrawModule()
    float gridY = mHeight - kGridHeight - 3;
    float gridWidth = mWidth - kGridX * 2;
    float stepWidth = gridWidth / grids::kStepsPerPattern;
+   float rectWidth = mResolution == kResolution_16n ? stepWidth * 2 : stepWidth;
    float rowHeight = kGridHeight / kNumParts;
    ofPushStyle();
    ofFill();
-   for (int part = 0; part < kNumParts; ++part)
+
+   if (mMode == grids::OUTPUT_MODE_EUCLIDEAN)
    {
-      uint8_t threshold = ~ToByte(mDensity[part]);
-      for (int step = 0; step < grids::kStepsPerPattern; ++step)
+      //each part has its own length and position, so draw each row with its own playhead. cells are sixteenth notes, sized so that the rows line up rhythmically.
+      int longestLength = 16;
+      for (int part = 0; part < kNumParts; ++part)
+         longestLength = std::max(longestLength, std::clamp(mLength[part], 1, 32));
+      float cellWidth = gridWidth / longestLength;
+      for (int part = 0; part < kNumParts; ++part)
       {
-         float level;
-         bool on;
-         if (mMode == grids::OUTPUT_MODE_DRUMS)
+         int length = std::clamp(mLength[part], 1, 32);
+         int currentStep = mEuclideanStep[part] % length;
+         float y = gridY + PartToRow(part) * rowHeight;
+         for (int step = 0; step < length; ++step)
+         {
+            float x = kGridX + step * cellWidth;
+            if (mGenerator->ReadEuclidean((uint8_t)part, (uint8_t)step))
+               ofSetColor(kPartColors[part], gModuleDrawAlpha);
+            else
+               ofSetColor(60, 60, 60, gModuleDrawAlpha);
+            ofRect(x + .5f, y + .5f, cellWidth - 1, rowHeight - 1, 0);
+         }
+         float x = kGridX + currentStep * cellWidth;
+         float flash = 1 - std::clamp((float)(gTime - mLastTriggerTime[part]) / 100.0f, 0.0f, 1.0f);
+         if (flash > 0)
+         {
+            ofSetColor(255, 255, 255, gModuleDrawAlpha * flash);
+            ofRect(x + .5f, y + .5f, cellWidth - 1, rowHeight - 1, 0);
+         }
+         ofNoFill();
+         ofSetColor(255, 255, 255, gModuleDrawAlpha);
+         ofRect(x, y, cellWidth, rowHeight, 0);
+         ofFill();
+      }
+      ofPopStyle();
+   }
+   else
+   {
+      for (int part = 0; part < kNumParts; ++part)
+      {
+         uint8_t threshold = ~ToByte(mDensity[part]);
+         for (int step = 0; step < grids::kStepsPerPattern; step += mResolution == kResolution_16n ? 2 : 1)
          {
             uint8_t value = grids::PatternGenerator::ReadDrumMap((uint8_t)step, (uint8_t)part, ToByte(mX), ToByte(mY));
-            on = value > threshold;
-            level = value / 255.0f;
+            bool on = value > threshold;
+            float level = value / 255.0f;
+            float x = kGridX + step * stepWidth;
+            float y = gridY + PartToRow(part) * rowHeight;
+            if (on)
+               ofSetColor(kPartColors[part], gModuleDrawAlpha * (.4f + .6f * level));
+            else
+               ofSetColor(60, 60, 60, gModuleDrawAlpha);
+            ofRect(x + .5f, y + .5f, rectWidth - 1, rowHeight - 1, 0);
          }
-         else
+         float flash = 1 - std::clamp((float)(gTime - mLastTriggerTime[part]) / 100.0f, 0.0f, 1.0f);
+         if (flash > 0)
          {
-            on = (step % 2 == 0) && mGenerator->ReadEuclidean((uint8_t)part, (uint8_t)(step / 2));
-            level = on ? 1 : 0;
+            ofSetColor(255, 255, 255, gModuleDrawAlpha * flash);
+            ofRect(kGridX + mStep * stepWidth + .5f, gridY + PartToRow(part) * rowHeight + .5f, rectWidth - 1, rowHeight - 1, 0);
          }
-         float x = kGridX + step * stepWidth;
-         float y = gridY + part * rowHeight;
-         if (on)
-            ofSetColor(255, 200 - part * 60, 50 + part * 80, gModuleDrawAlpha * (.4f + .6f * level));
-         else
-            ofSetColor(60, 60, 60, gModuleDrawAlpha);
-         ofRect(x + .5f, y + .5f, stepWidth - 1, rowHeight - 1, 0);
       }
-      float flash = 1 - std::clamp((float)(gTime - mLastTriggerTime[part]) / 100.0f, 0.0f, 1.0f);
-      if (flash > 0)
-      {
-         ofSetColor(255, 255, 255, gModuleDrawAlpha * flash);
-         ofRect(kGridX + mStep * stepWidth + .5f, gridY + part * rowHeight + .5f, stepWidth - 1, rowHeight - 1, 0);
-      }
+      ofNoFill();
+      ofSetColor(255, 255, 255, gModuleDrawAlpha);
+      ofRect(kGridX + mStep * stepWidth, gridY, rectWidth, kGridHeight, 0);
+      ofPopStyle();
    }
-   ofNoFill();
-   ofSetColor(255, 255, 255, gModuleDrawAlpha);
-   ofRect(kGridX + mStep * stepWidth, gridY, stepWidth, kGridHeight, 0);
-   ofPopStyle();
 }
 
 void PatternExplorer::SaveLayout(ofxJSONElement& moduleInfo)

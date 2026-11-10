@@ -85,6 +85,12 @@ private:
       kExciter_AudioOnsets
    };
 
+   enum OutputMode
+   {
+      kOutput_Summed, //the two outputs summed, like the hardware with only its "odd" output patched
+      kOutput_OddEven //"odd" output on the left, "even" output on the right
+   };
+
    //IDrawableModule
    void DrawModule() override;
 
@@ -109,11 +115,12 @@ private:
    int mStringSynthPolyphony{ -1 };
    int mStringSynthFx{ 0 };
    ExciterMode mExciterMode{ kExciter_Internal };
-   float mStructure{ .4f };
+   float mStructure{ .25f };
    float mBrightness{ .5f };
    float mDamping{ .5f };
    float mPosition{ .5f };
    float mVolume{ 1 };
+   OutputMode mOutputMode{ kOutput_Summed };
 
    DropdownList* mModelSelector{ nullptr };
    DropdownList* mPolyphonySelector{ nullptr };
@@ -124,4 +131,5 @@ private:
    FloatSlider* mDampingSlider{ nullptr };
    FloatSlider* mPositionSlider{ nullptr };
    FloatSlider* mVolumeSlider{ nullptr };
+   DropdownList* mOutputModeSelector{ nullptr };
 };

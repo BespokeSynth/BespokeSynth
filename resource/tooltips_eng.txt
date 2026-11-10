@@ -2319,6 +2319,7 @@ resonator~modal and sympathetic string resonator. notes pluck the resonator with
 ~damping~how quickly the resonator decays
 ~position~position on the resonating object where it is excited
 ~vol~output volume
+~output~"summed" sends the sum of the resonator's two outputs to both channels. "odd/even" sends them to the left and right channels separately: with one voice, they carry different parts of the resonance (in the modal model, the odd and even modes), and with more voices, alternating voices.
 
 crossmodulator~cross-modulates a carrier with a modulator, with algorithms from crossfading and wavefolding to ring modulation, logic, and vocoding. the input audio is the modulator. connect a vocodercarrier module to provide an external carrier, or use the internal oscillator. (adapted from emilie gillet's "warps")
 ~algorithm~modulation algorithm, morphing continuously between them

@@ -82,6 +82,7 @@ void Resonator::CreateUIControls()
    FLOATSLIDER(mDampingSlider, "damping", &mDamping, 0, 1);
    FLOATSLIDER(mPositionSlider, "position", &mPosition, 0, 1);
    FLOATSLIDER(mVolumeSlider, "vol", &mVolume, 0, 2);
+   DROPDOWN(mOutputModeSelector, "output", (int*)&mOutputMode, 70);
    ENDUIBLOCK(mWidth, mHeight);
 
    mModelSelector->AddLabel("modal", rings::RESONATOR_MODEL_MODAL);
@@ -106,6 +107,9 @@ void Resonator::CreateUIControls()
    mExciterModeSelector->AddLabel("internal", kExciter_Internal);
    mExciterModeSelector->AddLabel("audio", kExciter_Audio);
    mExciterModeSelector->AddLabel("audio onsets", kExciter_AudioOnsets);
+
+   mOutputModeSelector->AddLabel("summed", kOutput_Summed);
+   mOutputModeSelector->AddLabel("odd/even", kOutput_OddEven);
 }
 
 void Resonator::Process(double time)
@@ -159,6 +163,13 @@ void Resonator::Process(double time)
                                  ProcessBlock(blockIn, blockOut, blockSize);
                               });
       pos = segmentEnd;
+   }
+
+   //the hardware's "even" output is normalled into its "odd" output, so with a single cable you hear both
+   if (mOutputMode == kOutput_Summed)
+   {
+      Add(outputs[0], outputs[1], bufferSize);
+      BufferCopy(outputs[1], outputs[0], bufferSize);
    }
 
    for (int ch = 0; ch < 2; ++ch)
@@ -262,6 +273,7 @@ void Resonator::DrawModule()
    mDampingSlider->Draw();
    mPositionSlider->Draw();
    mVolumeSlider->Draw();
+   mOutputModeSelector->Draw();
 
    float strumFade = 1 - std::clamp((float)(gTime - mLastStrumTime) / 150.0f, 0.0f, 1.0f);
    if (strumFade > 0)

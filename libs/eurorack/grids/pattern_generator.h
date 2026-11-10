@@ -94,6 +94,14 @@ class PatternGenerator {
   // Returns whether the euclidean pattern of a part has a trigger at a step.
   bool ReadEuclidean(uint8_t part, uint8_t step) const;
 
+  // Returns the step of the euclidean pattern of a part that will be
+  // evaluated next (each part has its own length, so they progress
+  // independently).
+  uint8_t euclidean_step(uint8_t part) const {
+    uint8_t length = (settings_.euclidean_length[part] >> 3) + 1;
+    return euclidean_step_[part] % length;
+  }
+
  private:
   uint8_t EvaluateDrums();
   uint8_t EvaluateEuclidean();

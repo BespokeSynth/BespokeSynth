@@ -479,14 +479,13 @@ float GetStringWidthBold(std::string text, float size)
 
 void DrawEurorackPortIcon(float x, float y, float size, float alpha)
 {
-   //magenta, silver, and turquoise, from the panel artwork of the original modules (converted from their print colors to srgb)
    ofPushStyle();
    ofFill();
-   ofSetColor(0xBF, 0xBF, 0xBA);
+   ofSetColor(kEurorackPortSilver);
    ofRect(x, y, size, size, 1);
-   ofSetColor(0xC8, 0x3D, 0x58);
+   ofSetColor(kEurorackPortMagenta);
    ofCircle(x + size * .3f, y + size * .3f, size * .25f);
-   ofSetColor(0x00, 0x97, 0x97);
+   ofSetColor(kEurorackPortCyan);
    ofCircle(x + size * .7f, y + size * .7f, size * .25f);
    ofPopStyle();
 }
