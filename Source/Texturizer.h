@@ -93,8 +93,8 @@ private:
    void ProcessBlockC(const float* const* input, float* const* output, int blockSize);
    void ProcessBlockB(const float* const* input, float* const* output, int blockSize);
 
-   Variant mVariant{ kVariant_B };
-   Variant mProcessedVariant{ kVariant_B };
+   Variant mVariant{ kVariant_C };
+   Variant mProcessedVariant{ kVariant_C };
    double mLastTriggerTime{ -9999 };
 
    //shared between the variants
