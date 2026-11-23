@@ -307,7 +307,12 @@ void QuickSpawnMenu::UpdateDisplay()
       {
          mGridCellWidth = kGridCellMinWidth;
          for (int i = 0; i < (int)mElements.size(); ++i)
-            mGridCellWidth = MAX(mGridCellWidth, GetStringWidth(GetElementLabel(i)) + 10);
+         {
+            float elementWidth = GetStringWidth(GetElementLabel(i)) + 10;
+            if (ShowsMutablePortIcon(mElements[i]))
+               elementWidth += kMutablePortIconSize + 4;
+            mGridCellWidth = MAX(mGridCellWidth, elementWidth);
+         }
 
          const int numElements = MAX(1, (int)mElements.size());
          const float screenWidth = ofGetWidth() / GetOwningContainer()->GetDrawScale() - 10;
@@ -598,7 +603,14 @@ void QuickSpawnMenu::DrawModule()
          else
             ofSetColor(255, 255, 255);
          std::string label = GetElementLabel(i);
-         DrawTextNormal(label, rect.x + (rect.width - GetStringWidth(label)) / 2, rect.y + rect.height / 2 + 4);
+         const bool showIcon = ShowsMutablePortIcon(mElements[i]);
+         const float labelWidth = GetStringWidth(label);
+         const float contentWidth = labelWidth + (showIcon ? kMutablePortIconSize + 4 : 0);
+         const float labelX = rect.x + (rect.width - contentWidth) / 2;
+         const float labelY = rect.y + rect.height / 2 + 4;
+         DrawTextNormal(label, labelX, labelY);
+         if (showIcon)
+            DrawMutablePortIcon(labelX + labelWidth + 4, labelY - kMutablePortIconSize, kMutablePortIconSize);
       }
 
       if (IsGridPaged())
