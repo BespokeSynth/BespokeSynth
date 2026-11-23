@@ -2247,7 +2247,7 @@ macrosynth~polyphonic macro oscillator with two variants. "p" has 24 synthesis m
 ~morph~model-dependent parameter, typically the waveform or a crossfade
 ~aux mix~crossfade between the main output and the auxiliary output, which carries a variant of the sound for each model
 ~env~"ping" triggers the lowpass gate with each note, "lowpass gate" opens the lowpass gate while notes are held, "gate" bypasses the lowpass gate and uses a simple gate instead
-~lpg colour~lowpass gate response, from vca to lowpass filter
+~lpg color~lowpass gate response, from vca to lowpass filter
 ~env>freq~amount of internal envelope applied to pitch
 ~env>timbre~amount of internal envelope applied to timbre
 ~env>morph~amount of internal envelope applied to morph

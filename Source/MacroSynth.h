@@ -72,7 +72,7 @@ public:
    float mTimbre{ .5f };
    float mMorph{ .5f };
    float mDecay{ .5f };
-   float mLPGColour{ .5f };
+   float mLPGColor{ .5f };
    float mFrequencyModAmount{ 0 };
    float mTimbreModAmount{ 0 };
    float mMorphModAmount{ 0 };
@@ -235,7 +235,7 @@ private:
    FloatSlider* mMorphSlider{ nullptr };
    FloatSlider* mAuxMixSlider{ nullptr };
    DropdownList* mEnvelopeModeSelector{ nullptr };
-   FloatSlider* mLPGColourSlider{ nullptr };
+   FloatSlider* mLPGColorSlider{ nullptr };
    FloatSlider* mFrequencyModSlider{ nullptr };
    FloatSlider* mTimbreModSlider{ nullptr };
    FloatSlider* mMorphModSlider{ nullptr };

@@ -100,7 +100,7 @@ private:
    //shared between the variants
    float mSize{ .5f };
    float mPitch{ 0 };
-   float mDensity{ .7f };
+   float mDensity{ -0.3f };
    bool mFreeze{ false };
    float mFeedback{ 0 };
    float mDryWet{ .5f };

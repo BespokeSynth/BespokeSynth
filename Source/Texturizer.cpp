@@ -109,7 +109,7 @@ void Texturizer::CreateUIControls()
    mPositionsC.mSize = mSizeSlider->GetPosition(true);
    FLOATSLIDER(mPitchSlider, "pitch", &mPitch, -48, 48);
    mPositionsC.mPitch = mPitchSlider->GetPosition(true);
-   FLOATSLIDER(mDensitySlider, "density", &mDensity, 0, 1);
+   FLOATSLIDER(mDensitySlider, "density", &mDensity, -1, 1);
    mPositionsC.mDensity = mDensitySlider->GetPosition(true);
    FLOATSLIDER(mTextureSliderC, "texture", &mTextureC, 0, 1);
    CHECKBOX(mFreezeCheckbox, "freeze", &mFreeze);
@@ -168,6 +168,15 @@ void Texturizer::CreateUIControls()
    mMediaSelectorB->AddLabel("clean tape", beads::Processor::MEDIA_CLEAN_TAPE);
    mMediaSelectorB->AddLabel("vintage digital", beads::Processor::MEDIA_VINTAGE_DIGITAL);
    mMediaSelectorB->AddLabel("digital", beads::Processor::MEDIA_DIGITAL);
+
+   mDensitySlider->AddDetent(0.0f);
+   mPitchSlider->AddDetent(-36);
+   mPitchSlider->AddDetent(-24);
+   mPitchSlider->AddDetent(-12);
+   mPitchSlider->AddDetent(0);
+   mPitchSlider->AddDetent(12);
+   mPitchSlider->AddDetent(24);
+   mPitchSlider->AddDetent(36);
 
    UpdateLayout();
 }
@@ -291,7 +300,7 @@ void Texturizer::ProcessBlockC(const float* const* input, float* const* output, 
    parameters->position = mPositionC;
    parameters->size = mSize;
    parameters->pitch = mPitch;
-   parameters->density = mDensity;
+   parameters->density = mDensity / 2 + 0.5f;
    parameters->texture = mTextureC;
    parameters->dry_wet = mDryWet;
    parameters->stereo_spread = mSpreadC;
@@ -357,7 +366,7 @@ void Texturizer::ProcessBlockB(const float* const* input, float* const* output, 
    p.monophonic_mode = false;
 
    beads::ModulatedParameter density;
-   density.base = mDensity;
+   density.base = mDensity / 2 + 0.5f;
    density.cv = 0;
 
    beads::Processor::MixParameters mix;

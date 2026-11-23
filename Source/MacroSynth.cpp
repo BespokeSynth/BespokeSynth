@@ -108,7 +108,7 @@ void MacroSynthVoiceP::RenderBlock(float* output, int blockSize)
    patch.morph_modulation_amount = params.mMorphModAmount;
    patch.engine = std::clamp(params.mEngine, 0, kNumEngines - 1);
    patch.decay = params.mDecay;
-   patch.lpg_colour = params.mLPGColour;
+   patch.lpg_colour = params.mLPGColor;
 
    plaits::Modulations modulations{};
 
@@ -323,13 +323,17 @@ void MacroSynth::CreateUIControls()
    DROPDOWN(mEnvelopeModeSelector, "env", (int*)&mVoiceParamsP.mEnvelopeMode, 90);
    FLOATSLIDER(mDecaySlider, "decay", &mDecay, 0, 1);
    mDecayPositionP = mDecaySlider->GetPosition(true);
-   FLOATSLIDER(mLPGColourSlider, "lpg colour", &mVoiceParamsP.mLPGColour, 0, 1);
+   FLOATSLIDER(mLPGColorSlider, "lpg color", &mVoiceParamsP.mLPGColor, 0, 1);
    FLOATSLIDER(mGateReleaseSlider, "release", &mGateRelease, 1, 2000);
    mGateReleasePositionP = mGateReleaseSlider->GetPosition(true);
    FLOATSLIDER(mFrequencyModSlider, "env>freq", &mVoiceParamsP.mFrequencyModAmount, -1, 1);
    FLOATSLIDER(mTimbreModSlider, "env>timbre", &mVoiceParamsP.mTimbreModAmount, -1, 1);
    FLOATSLIDER(mMorphModSlider, "env>morph", &mVoiceParamsP.mMorphModAmount, -1, 1);
    ENDUIBLOCK(mWidth, mHeightP);
+
+   mFrequencyModSlider->AddDetent(0);
+   mTimbreModSlider->AddDetent(0);
+   mMorphModSlider->AddDetent(0);
 
    //"b" variant layout, which shares the timbre, decay, and release sliders
    UIBLOCK(3, headerHeight + 4, 140);
@@ -355,7 +359,7 @@ void MacroSynth::CreateUIControls()
    FLOATSLIDER(mADToPitchSlider, "ad>pitch", &mVoiceParamsB.mADToPitch, 0, 1);
    ENDUIBLOCK(mWidth, mHeightB);
 
-   mControlsP = { mEngineSelector, mHarmonicsSlider, mMorphSlider, mAuxMixSlider, mEnvelopeModeSelector, mLPGColourSlider, mFrequencyModSlider, mTimbreModSlider, mMorphModSlider };
+   mControlsP = { mEngineSelector, mHarmonicsSlider, mMorphSlider, mAuxMixSlider, mEnvelopeModeSelector, mLPGColorSlider, mFrequencyModSlider, mTimbreModSlider, mMorphModSlider };
    mControlsB = { mShapeSelector, mColorSlider, mBitDepthSelector, mSampleRateSelector, mSignatureSlider, mDriftSlider, mVCAModeSelector, mAttackSlider, mADToTimbreSlider, mADToColorSlider, mADToPitchSlider };
 
    mVariantSelector->AddLabel("b", kVariant_B);
@@ -404,7 +408,7 @@ void MacroSynth::UpdateLayout()
    if (isP)
    {
       bool gateMode = mVoiceParamsP.mEnvelopeMode == MacroSynthVoiceParamsP::kEnvelope_Gate;
-      mLPGColourSlider->SetShowing(!gateMode);
+      mLPGColorSlider->SetShowing(!gateMode);
       mGateReleaseSlider->SetShowing(gateMode);
    }
    else
