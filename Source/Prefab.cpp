@@ -29,6 +29,7 @@
 
 #include "ModularSynth.h"
 #include "ModuleFactory.h"
+#include "ModuleSaveDataPanel.h"
 #include "PatchCable.h"
 #include "PatchCableSource.h"
 #include "PrefabPort.h"
@@ -174,12 +175,18 @@ bool Prefab::IsAddableModule(IDrawableModule* module)
       return false;
    if (dynamic_cast<Prefab*>(module->GetParent()) != nullptr)
       return false;
+   if (module == TheSaveDataPanel) //the triangle menu panel isn't part of the patch
+      return false;
    return true;
 }
 
 void Prefab::OnClicked(float x, float y, bool right)
 {
    IDrawableModule::OnClicked(x, y, right);
+
+   //clicking the prefab's background closes an open triangle menu, same as clicking the empty canvas
+   if (y > 0 && !right && TheSaveDataPanel != nullptr)
+      TheSaveDataPanel->SetModule(nullptr);
 
    if (y > 0 && !right && !mPresentationApplied && !mLocked)
       TheSynth->SetGroupSelectContext(&mModuleContainer);

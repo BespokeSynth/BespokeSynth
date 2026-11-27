@@ -507,12 +507,40 @@ void TitleBar::DrawModule()
 
    if (!hideElements)
    {
+      auto DrawReadout = [](std::string label, std::string value, std::string highWatermarkValue, float right, float y)
+      {
+         float highWatermarkValueWidth = gFontFixedWidth.GetStringWidth(highWatermarkValue, 13);
+         float valueWidth = gFontFixedWidth.GetStringWidth(value, 13);
+         DrawTextRightJustify(label, right - highWatermarkValueWidth - 3, y);
+         gFontFixedWidth.DrawString(value, 13, right - valueWidth, y);
+      };
+
       float usage = TheSynth->GetAudioDeviceManager().getCpuUsage();
+      std::string fpsString = ofToString(ofGetFrameRate(), 0);
+      std::string cpuString = ofToString(usage * 100, 1);
+
+      static std::string sHighWatermarkFpsString = "";
+      static std::string sHighWatermarkCpuString = "";
+      static double sHighWatermarkFpsTime = 0.0;
+      static double sHighWatermarkCpuTime = 0.0;
+
+      if (fpsString.length() >= sHighWatermarkFpsString.length() || sHighWatermarkFpsTime + 1000 < gTime)
+      {
+         sHighWatermarkFpsString = fpsString;
+         sHighWatermarkFpsTime = gTime;
+      }
+
+      if (cpuString.length() >= sHighWatermarkCpuString.length() || sHighWatermarkCpuTime + 1000 < gTime)
+      {
+         sHighWatermarkCpuString = cpuString;
+         sHighWatermarkCpuTime = gTime;
+      }
+
       ofSetColor(255, 255, 255);
-      DrawTextRightJustify("fps:" + ofToString(ofGetFrameRate(), 0), mPlayPauseButton->GetRect(true).x - 3, 17);
+      DrawReadout("fps:", fpsString, sHighWatermarkFpsString, mPlayPauseButton->GetRect(true).x - 3, 17);
       if (usage > 1)
          ofSetColor(255, 150, 150);
-      DrawTextRightJustify("audio cpu:" + ofToString(usage * 100, 1), pixelWidth - 5, 33);
+      DrawReadout("audio cpu:", cpuString, sHighWatermarkCpuString, pixelWidth - 5, 33);
    }
 
    if (mSpecifiedHeight != -1 || mNumDropdownRows >= 3)

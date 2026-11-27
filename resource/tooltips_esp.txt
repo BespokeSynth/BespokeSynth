@@ -796,7 +796,7 @@ looper~graba bucles de la entrada de audio. úsalo junto a un  "looperrecorder" 
 ~clear~borra el audio del bucle
 ~volume~volumen de salida
 ~b~cocina el volumen actual a una nueva forma de onda
-~ m ~toma los contenidos de este looper y añádelos a otro.haz click en este botón para añadir en la fuente, después en el destino.
+~merge~toma los contenidos de este looper y añádelos a otro.haz click en este botón para añadir en la fuente, después en el destino.
 ~decay~cantidad de reducción de volumen a cada repetición
 ~save~guarda este bucle a un archivo wav
 ~mute~silencia este looper

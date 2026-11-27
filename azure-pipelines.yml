@@ -521,7 +521,13 @@ jobs:
           mv *.zip *.dmg *.gz *.apk *.ipa releases
           
           cd releases
-          for f in *.*; do mv -- "$f" "${f%.*}_${short_hash}_$(date +%F).${f##*.}"; done
+          for f in *.*; do
+            case "$f" in
+              *.tar.gz) base="${f%.tar.gz}"; ext="tar.gz" ;; # keep .tar.gz together, some archive managers can't open .tar_<hash>.gz
+              *) base="${f%.*}"; ext="${f##*.}" ;;
+            esac
+            mv -- "$f" "${base}_${short_hash}_$(date +%F).${ext}"
+          done
           cd ..
           
           echo "bespoke nightly build $(date +%F)" >> releases/ReleaseNotes.md

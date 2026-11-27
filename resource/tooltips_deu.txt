@@ -802,7 +802,7 @@ looper~Eingehendes Audio loopen. Verwendung mit einem "Looperrecorder" für voll
 ~clear~Loop-Audio löschen 
 ~volume~Ausgangslautstärke
 ~b~Aktuelle Lautstärke in Wellenform einbinden
-~ m ~Nehmen Sie den Inhalt dieses Loopers und fügen Sie ihn mit einem anderen zusammen. Klicken Sie auf diese Schaltfläche in der Merge-Quelle und dann im Merge-Ziel.
+~merge~Nehmen Sie den Inhalt dieses Loopers und fügen Sie ihn mit einem anderen zusammen. Klicken Sie auf diese Schaltfläche in der Merge-Quelle und dann im Merge-Ziel.
 ~decay~Betrag um welchen die Lautstärke pro Loop verringert wird
 ~save~Diesen Loop als wav-Datei speichern
 ~mute~Looper stumm schalten
