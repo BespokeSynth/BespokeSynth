@@ -47,6 +47,7 @@ public:
    void LoadLayout(const ofxJSONElement& moduleInfo) override;
    void SaveLayout(ofxJSONElement& moduleInfo) override;
    void SetUpFromSaveData() override;
+   void LoadState(FileStreamIn& in, int rev) override;
 
    //IPatchable
    void PostRepatch(PatchCableSource* cableSource, bool fromUserClick) override;
@@ -54,6 +55,8 @@ public:
    bool IsEnabled() const override { return mEnabled; }
 
 private:
+   PatchCableSource* AddControlCable();
+
    //IDrawableModule
    void DrawModule() override;
    void GetModuleDimensions(float& width, float& height) override;

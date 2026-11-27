@@ -296,7 +296,9 @@ public:
 
    bool IsLoadingState() const { return mIsLoadingState; }
    bool IsLoadingModule() const { return mIsLoadingModule; }
-   bool IsDuplicatingModule() const { return mIsDuplicatingModule; }
+   bool IsDuplicatingModule() const { return !mCurrentlyDuplicatingModules.empty(); }
+   IClickable* FindTargetInDuplicate(const std::string& path) const;
+   bool IsInDuplicate(IClickable* target) const;
    void SetIsLoadingState(bool loading) { mIsLoadingState = loading; }
 
    static std::string GetUserPrefsPath();
@@ -354,7 +356,7 @@ private:
    void CheckClick(IDrawableModule* clickedModule, float x, float y, bool rightButton);
    void UpdateUserPrefsLayout();
    void LoadStatePopupImp();
-   IDrawableModule* DuplicateModule(IDrawableModule* module);
+   std::vector<IDrawableModule*> DuplicateModules(const std::vector<IDrawableModule*>& modules);
    void DeleteAllModules();
    void TriggerClapboard();
    void DoAutosave();
@@ -490,7 +492,7 @@ private:
    std::vector<PatchCable*> mPatchCables;
 
    ofMutex mKeyInputMutex;
-   std::vector<std::pair<int, bool> > mQueuedKeyInput;
+   std::vector<std::pair<int, bool>> mQueuedKeyInput;
 
    ofVec2f mMousePos;
    std::string mNextDrawTooltip;
@@ -511,7 +513,7 @@ private:
    ADSRDisplay* mScheduledEnvelopeEditorSpawnDisplay{ nullptr };
 
    bool mIsLoadingModule{ false };
-   bool mIsDuplicatingModule{ false };
+   std::vector<std::pair<std::string, IDrawableModule*>> mCurrentlyDuplicatingModules; //while duplicating: path of each original, and its copy
 
    std::list<IPollable*> mExtraPollers;
 

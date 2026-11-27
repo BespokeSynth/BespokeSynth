@@ -64,11 +64,7 @@ void GroupControl::PostRepatch(PatchCableSource* cableSource, bool fromUserClick
          if (i == mControlCables.size() - 1)
          {
             if (cableSource->GetTarget())
-            {
-               PatchCableSource* cable = new PatchCableSource(this, kConnectionType_Modulator);
-               AddPatchCableSource(cable);
-               mControlCables.push_back(cable);
-            }
+               AddControlCable();
          }
          else if (cableSource->GetTarget() == nullptr && fromUserClick)
          {
@@ -131,12 +127,11 @@ void GroupControl::LoadLayout(const ofxJSONElement& moduleInfo)
       {
          std::string controlPath = controls[i].asString();
          IUIControl* control = nullptr;
-         if (!controlPath.empty())
+         if (TheSynth->IsDuplicatingModule())
+            control = dynamic_cast<IUIControl*>(TheSynth->FindTargetInDuplicate(controlPath)); //only connect within the copies, so we don't take controls away from the original
+         else if (!controlPath.empty())
             control = TheSynth->FindUIControl(controlPath);
-         PatchCableSource* cable = new PatchCableSource(this, kConnectionType_Modulator);
-         AddPatchCableSource(cable);
-         cable->SetTarget(control);
-         mControlCables.push_back(cable);
+         AddControlCable()->SetTarget(control);
       }
       catch (Json::LogicError& e)
       {
@@ -144,14 +139,40 @@ void GroupControl::LoadLayout(const ofxJSONElement& moduleInfo)
       }
    }
 
-   //add extra cable
-   PatchCableSource* cable = new PatchCableSource(this, kConnectionType_Modulator);
-   AddPatchCableSource(cable);
-   mControlCables.push_back(cable);
+   AddControlCable(); //add extra cable
 
    SetUpFromSaveData();
 }
 
 void GroupControl::SetUpFromSaveData()
 {
+}
+
+PatchCableSource* GroupControl::AddControlCable()
+{
+   PatchCableSource* cable = new PatchCableSource(this, kConnectionType_Modulator);
+   AddPatchCableSource(cable);
+   mControlCables.push_back(cable);
+   return cable;
+}
+
+void GroupControl::LoadState(FileStreamIn& in, int rev)
+{
+   IDrawableModule::LoadState(in, rev);
+
+   if (TheSynth->IsDuplicatingModule())
+   {
+      //the copy doesn't keep connections to the original's controls, so drop the outputs that ended up empty, leaving one free output at the end
+      for (int i = (int)mControlCables.size() - 2; i >= 0; --i)
+      {
+         if (mControlCables[i]->GetTarget() == nullptr)
+         {
+            PatchCableSource* cable = mControlCables[i];
+            RemoveFromVector(cable, mControlCables);
+            RemovePatchCableSource(cable);
+         }
+      }
+      if (mControlCables.empty() || mControlCables.back()->GetTarget() != nullptr)
+         AddControlCable();
+   }
 }

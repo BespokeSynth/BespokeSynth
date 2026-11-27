@@ -1657,168 +1657,22 @@ void ModularSynth::MouseDragged(int intX, int intY, int button, const juce::Mous
 
    if ((GetKeyModifiers() & kModifier_Alt) && !mHasDuplicatedDuringDrag)
    {
-      std::vector<IDrawableModule*> newGroupSelectedModules;
-      std::map<IDrawableModule*, IDrawableModule*> oldToNewModuleMap;
-      std::map<IDrawableModule*, IDrawableModule*> newToOldModuleMap;
+      std::vector<IDrawableModule*> toDuplicate;
       for (auto module : mGroupSelectedModules)
       {
          if (!module->IsSingleton())
-         {
-            IDrawableModule* newModule = DuplicateModule(module);
-            newGroupSelectedModules.push_back(newModule);
-            oldToNewModuleMap[module] = newModule;
-            newToOldModuleMap[newModule] = module;
-
-            if (module == mLastClickedModule)
-               mLastClickedModule = newModule;
-         }
+            toDuplicate.push_back(module);
       }
-      auto updateCables = [&oldToNewModuleMap, &newToOldModuleMap](PatchCableSource* cableSource, PatchCable* cable)
+      std::vector<IDrawableModule*> newGroupSelectedModules = DuplicateModules(toDuplicate);
+      for (size_t i = 0; i < toDuplicate.size(); ++i)
       {
-         if (cable->GetTarget() == nullptr) // The duplicated cable has no target, so we need to check the original module cables to see if it should have a target.
-         {
-            // Acquire cable index
-            auto allCables = cableSource->GetPatchCables();
-            int cableIndex = -1;
-            for (auto i = 0; i < static_cast<int>(allCables.size()); i++)
-            {
-               if (allCables[i] == cable)
-               {
-                  cableIndex = i;
-                  break;
-               }
-            }
-            if (cableIndex == -1)
-               return;
-            // Try to find a parent module that is in the duplicated module list
-            IClickable* temp_module{ nullptr };
-            temp_module = dynamic_cast<IClickable*>(cableSource->GetModulatorOwner());
-            if (temp_module == nullptr)
-               temp_module = dynamic_cast<IClickable*>(cableSource->GetOwner());
-            if (temp_module == nullptr)
-               temp_module = cableSource->GetParent();
-            if (temp_module == nullptr)
-               return;
-            IDrawableModule *oldmodule{ nullptr }, *newmodule{ nullptr };
-            for (int i = 0; i < 10; i++) // Limit to 10 iterations to avoid infinite loops
-            {
-               newmodule = dynamic_cast<IDrawableModule*>(temp_module);
-               oldmodule = newToOldModuleMap[newmodule];
-               if (oldmodule != nullptr && newmodule != nullptr)
-                  break;
-               temp_module = temp_module->GetParent();
-               if (!temp_module)
-                  break;
-            }
-            if (oldmodule == nullptr || newmodule == nullptr)
-               return;
-            // Acquire cable source index
-            int cableSourceIndex = -1;
-            for (auto i = 0; i < newmodule->GetPatchCableSources().size(); i++)
-            {
-               if (newmodule->GetPatchCableSources()[i] == cableSource)
-               {
-                  cableSourceIndex = i;
-                  break;
-               }
-            }
-            if (cableSourceIndex == -1)
-               return;
-            // See if we have a target in the orignal module
-            auto oldCableSource = oldmodule->GetPatchCableSources()[cableSourceIndex];
-            if (oldCableSource == nullptr)
-               return;
-            auto oldCable = oldCableSource->GetPatchCables()[cableIndex];
-            if (oldCable == nullptr)
-               return;
-            if (oldCable->GetTarget() == nullptr)
-               return;
-            // Try to find a parent module that is in the duplicated module list
-            temp_module = oldCable->GetTarget();
-            oldmodule = newmodule = nullptr;
-            for (int i = 0; i < 10; i++) // Limit to 10 iterations to avoid infinite loops
-            {
-               oldmodule = dynamic_cast<IDrawableModule*>(temp_module);
-               newmodule = oldToNewModuleMap[oldmodule];
-               if (oldmodule != nullptr && newmodule != nullptr)
-                  break;
-               temp_module = temp_module->GetParent();
-               if (!temp_module)
-                  break;
-            }
-            if (oldmodule == nullptr || newmodule == nullptr)
-               return;
-            // Transform the old path to new path so we acquire our new target
-            auto oldpath = oldmodule->Path();
-            auto newpath = newmodule->Path();
-            auto targetpath = oldCable->GetTarget()->Path();
-            ofStringReplace(targetpath, oldpath, newpath, true);
-            IClickable* newtarget = TheSynth->FindUIControl(targetpath);
-            if (newtarget == nullptr)
-               newtarget = TheSynth->FindModule(targetpath);
-            if (newtarget == nullptr)
-               return;
-            // Set the new target
-            cableSource->SetPatchCableTarget(cable, newtarget, false);
-            auto modulationOwner = cableSource->GetModulatorOwner();
-            if (modulationOwner)
-               modulationOwner->OnModulatorRepatch();
-            return;
-         } // The duplicated cable has a target, so we need to update it
-         // Try to find a parent module that is in the duplicated module list
-         auto temp_module = cable->GetTarget();
-         IDrawableModule *oldmodule, *newmodule;
-         for (int i = 0; i < 10; i++)
-         {
-            oldmodule = dynamic_cast<IDrawableModule*>(temp_module);
-            newmodule = oldToNewModuleMap[oldmodule];
-            if (oldmodule != nullptr && newmodule != nullptr)
-               break;
-            temp_module = temp_module->GetParent();
-            if (!temp_module)
-               break;
-         }
-         if (oldmodule == nullptr || newmodule == nullptr)
-            return;
-         // Find the new target using the path
-         auto oldpath = oldmodule->Path();
-         auto newpath = newmodule->Path();
-         auto targetpath = cable->GetTarget()->Path();
-         ofStringReplace(targetpath, oldpath, newpath, true);
-         IClickable* newtarget = TheSynth->FindUIControl(targetpath);
-         if (newtarget == nullptr)
-            newtarget = TheSynth->FindModule(targetpath);
-         if (newtarget == nullptr)
-            return;
-         // Set the new target
-         cableSource->SetPatchCableTarget(cable, newtarget, false);
-         auto modulationOwner = cableSource->GetModulatorOwner();
-         if (modulationOwner)
-            modulationOwner->OnModulatorRepatch();
-      };
-      std::function<void(IDrawableModule*)> checkModuleCables =
-      [&updateCables, &checkModuleCables](IDrawableModule* module)
-      {
-         auto mod = dynamic_cast<IModulator*>(module);
-         for (auto* cableSource : module->GetPatchCableSources())
-         {
-            for (auto* cable : cableSource->GetPatchCables())
-            {
-               updateCables(cableSource, cable);
-            }
-         }
-         for (const auto child : module->GetChildren())
-         {
-            checkModuleCables(child); // Check children (Prefabs for instance.)
-         }
-      };
-      for (const auto module : newGroupSelectedModules)
-         checkModuleCables(module);
-
+         if (toDuplicate[i] == mLastClickedModule)
+            mLastClickedModule = newGroupSelectedModules[i];
+      }
       mGroupSelectedModules = newGroupSelectedModules;
 
       if (mMoveModule && !mMoveModule->IsSingleton())
-         mMoveModule = DuplicateModule(mMoveModule);
+         mMoveModule = DuplicateModules({ mMoveModule })[0];
 
       mHasDuplicatedDuringDrag = true;
    }
@@ -3354,41 +3208,103 @@ void ModularSynth::LogEvent(std::string event, LogEventType type)
    }
 }
 
-IDrawableModule* ModularSynth::DuplicateModule(IDrawableModule* module)
+//duplicates the modules as one operation, so connections between them (and within them, e.g. inside a prefab) go to the copies
+std::vector<IDrawableModule*> ModularSynth::DuplicateModules(const std::vector<IDrawableModule*>& modules)
 {
-   juce::MemoryBlock block;
+   struct Duplicate
    {
-      FileStreamOut out(block);
-      module->SaveState(out);
+      IDrawableModule* mOriginal{ nullptr };
+      IDrawableModule* mCopy{ nullptr };
+      ofxJSONElement mLayout;
+      juce::MemoryBlock mState;
+   };
+   std::vector<Duplicate> duplicates;
+
+   //create all of the copies first, so that loading one can find the others
+   for (auto* module : modules)
+   {
+      Duplicate duplicate;
+      duplicate.mOriginal = module;
+      {
+         FileStreamOut out(duplicate.mState);
+         module->SaveState(out);
+      }
+      module->SaveLayoutBase(duplicate.mLayout);
+      duplicate.mLayout["name"] = GetUniqueName(duplicate.mLayout["name"].asString(), mModuleContainer.GetModules());
+      duplicate.mCopy = CreateModule(duplicate.mLayout);
+      assert(duplicate.mCopy);
+      mModuleContainer.AddModule(duplicate.mCopy);
+      mCurrentlyDuplicatingModules.push_back({ module->Path(), duplicate.mCopy });
+      duplicates.push_back(std::move(duplicate));
    }
 
-   ofxJSONElement layoutData;
-   module->SaveLayoutBase(layoutData);
-   std::vector<IDrawableModule*> modules = mModuleContainer.GetModules();
-   std::string newName = GetUniqueName(layoutData["name"].asString(), modules);
-   layoutData["name"] = newName;
-
-   IDrawableModule* newModule = CreateModule(layoutData);
-   mModuleContainer.AddModule(newModule);
-   SetUpModule(newModule, layoutData);
-   newModule->Init();
-
-   assert(newModule);
-
-   newModule->SetName(module->Name()); //temporarily rename to the same as what we duplicated, so we can load state properly
-
+   for (auto& duplicate : duplicates)
    {
-      FileStreamIn in(block);
+      SetUpModule(duplicate.mCopy, duplicate.mLayout);
+      duplicate.mCopy->Init();
+   }
+
+   for (auto& duplicate : duplicates)
+   {
+      std::string newName = duplicate.mCopy->Name();
+      duplicate.mCopy->SetName(duplicate.mOriginal->Name()); //temporarily rename to the same as what we duplicated, so we can load state properly
+      FileStreamIn in(duplicate.mState);
       mIsLoadingModule = true;
-      mIsDuplicatingModule = true;
-      newModule->LoadState(in, newModule->LoadModuleSaveStateRev(in));
-      mIsDuplicatingModule = false;
+      duplicate.mCopy->LoadState(in, duplicate.mCopy->LoadModuleSaveStateRev(in));
       mIsLoadingModule = false;
+      duplicate.mCopy->SetName(newName.c_str());
    }
 
-   newModule->SetName(newName.c_str());
+   mCurrentlyDuplicatingModules.clear();
 
-   return newModule;
+   std::vector<IDrawableModule*> ret;
+   for (auto& duplicate : duplicates)
+      ret.push_back(duplicate.mCopy);
+   return ret;
+}
+
+//while duplicating, copies load their state under the originals' names, so saved paths point at the originals.
+//for a path to one of the modules being duplicated (or something inside one), find the matching thing in its copy instead.
+//returns nullptr for paths outside of them.
+IClickable* ModularSynth::FindTargetInDuplicate(const std::string& path) const
+{
+   for (const auto& [fromPath, copy] : mCurrentlyDuplicatingModules)
+   {
+      if (path == fromPath)
+         return copy;
+      if (path.size() <= fromPath.size() || path[fromPath.size()] != '~' || path.compare(0, fromPath.size(), fromPath) != 0)
+         continue;
+      std::string relativePath = path.substr(fromPath.size() + 1);
+
+      if (ModuleContainer* container = copy->GetContainer())
+      {
+         if (IDrawableModule* module = container->FindModule(relativePath, false))
+            return module;
+         return container->FindUIControl(relativePath);
+      }
+
+      size_t separator = relativePath.find('~');
+      if (separator == std::string::npos)
+         return copy->FindUIControl(relativePath.c_str(), false);
+      if (IDrawableModule* child = copy->FindChild(relativePath.substr(0, separator), false))
+         return child->FindUIControl(relativePath.substr(separator + 1).c_str(), false);
+      return nullptr;
+   }
+   return nullptr;
+}
+
+//is this target part of one of the copies currently being made?
+bool ModularSynth::IsInDuplicate(IClickable* target) const
+{
+   for (IClickable* parent = target; parent != nullptr; parent = parent->GetParent())
+   {
+      for (const auto& duplicate : mCurrentlyDuplicatingModules)
+      {
+         if (parent == duplicate.second)
+            return true;
+      }
+   }
+   return false;
 }
 
 ofxJSONElement ModularSynth::GetLayout()
