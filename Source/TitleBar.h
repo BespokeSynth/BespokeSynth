@@ -201,6 +201,7 @@ private:
    float GetPixelWidth() const;
    float GetSideMargin() const;
    float GetFullHeight() const;
+   void UpdateSafeAreaInsets();
 
    ClickButton* mPlayPauseButton{ nullptr };
    ClickButton* mMenuButton{ nullptr };
@@ -227,6 +228,9 @@ private:
 
    std::string mDisplayMessage;
    double mDisplayMessageTime;
+
+   int mLeftSafeAreaInset{ 0 };
+   int mRightSafeAreaInset{ 0 };
 
    int mNumDropdownRows{ 2 };
    float mSpecifiedHeight{ -1 };

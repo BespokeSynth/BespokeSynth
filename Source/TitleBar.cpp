@@ -307,6 +307,7 @@ void TitleBar::ListLayouts()
 
 void TitleBar::Poll()
 {
+   UpdateSafeAreaInsets();
    mHelpDisplay->Poll();
 
    //the touch mode selector only exists in touch input mode, so don't leave a mode on that can't be switched off
@@ -374,11 +375,21 @@ float TitleBar::GetPixelWidth() const
 //for the full height of the screen. the title bar only spans the top of the corners, so by default it uses a fraction of them
 float TitleBar::GetSideMargin() const
 {
-   auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay();
-   if (display == nullptr)
-      return 0;
-   int inset = std::max(display->safeAreaInsets.getLeft(), display->safeAreaInsets.getRight());
-   return inset * UserPrefs.safe_area_margin.Get() / GetOwningContainer()->GetDrawScale();
+   return std::max(mLeftSafeAreaInset, mRightSafeAreaInset) * UserPrefs.safe_area_margin.Get() / GetOwningContainer()->GetDrawScale();
+}
+
+void TitleBar::UpdateSafeAreaInsets()
+{
+   if (auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+   {
+      mLeftSafeAreaInset = display->safeAreaInsets.getLeft();
+      mRightSafeAreaInset = display->safeAreaInsets.getRight();
+   }
+   else
+   {
+      mLeftSafeAreaInset = 0;
+      mRightSafeAreaInset = 0;
+   }
 }
 
 void TitleBar::DrawModule()
