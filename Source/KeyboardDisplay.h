@@ -28,9 +28,11 @@
 #include "IDrawableModule.h"
 #include "NoteEffectBase.h"
 #include "ITouchListener.h"
+#include "DropdownList.h"
+#include "Checkbox.h"
 #include <unordered_map>
 
-class KeyboardDisplay : public IDrawableModule, public NoteEffectBase, public IKeyboardFocusListener, public ITouchListener
+class KeyboardDisplay : public IDrawableModule, public NoteEffectBase, public IKeyboardFocusListener, public ITouchListener, public IDropdownListener
 {
 public:
    KeyboardDisplay();
@@ -62,12 +64,13 @@ public:
    void TouchReleased(int touchId) override;
 
    void CheckboxUpdated(Checkbox* checkbox, double time) override;
+   void DropdownUpdated(DropdownList* list, int oldVal, double time) override {}
 
    void LoadLayout(const ofxJSONElement& moduleInfo) override;
    void SetUpFromSaveData() override;
    void SaveState(FileStreamOut& out) override;
    void LoadState(FileStreamIn& in, int rev) override;
-   int GetModuleSaveStateRev() const override { return 3; }
+   int GetModuleSaveStateRev() const override { return 4; }
 
    bool IsEnabled() const override { return mEnabled; }
 
@@ -90,9 +93,11 @@ private:
    void DrawModule() override;
    void OnClicked(float x, float y, bool right) override;
    bool IsResizable() const override { return true; }
-   void Resize(float w, float h) override;
-   void RefreshOctaveCount();
    void UpdateDrawOptions();
+   float GetKeyboardYOffset() const { return mHideControls ? 0 : mControlsHeight; }
+   void UpdateControlsVisibility();
+   void ClampOctaveRange();
+   void ReleaseLatchedPitches();
    int GetPitchAt(float x, float y, int& velocity);
    ofVec2f ScreenToLocal(float screenX, float screenY) const;
    void PressKey(int pressId, float x, float y);
@@ -103,15 +108,27 @@ private:
 
    static void SetPitchColor(int pitch, const KeyboardDrawOptions& options);
 
-   int mRootOctave{ 3 };
+   enum class VelocityMode
+   {
+      Fixed,
+      ClickHeight
+   };
+
+   int mRootOctave{ 4 };
+   DropdownList* mRootOctaveSelector{ nullptr };
    int mNumOctaves{ 3 };
-   int mForceNumOctaves{ 0 };
+   DropdownList* mNumOctavesSelector{ nullptr };
+   Checkbox* mLatchCheckbox{ nullptr };
+   Checkbox* mShowScaleCheckbox{ nullptr };
+   VelocityMode mVelocityMode{ VelocityMode::ClickHeight };
+   DropdownList* mVelocityModeSelector{ nullptr };
+   bool mHideControls{ false };
+   float mControlsHeight{ 0 };
    std::unordered_map<int, int> mHeldPitches{}; //press id (a touch, or the mouse) -> pitch it's holding down
    std::array<bool, 128> mLatchedPitches{};
    bool mAllowHoverTypingInput{ true };
    bool mLatch{ false };
    bool mShowScale{ false };
-   bool mGetVelocityFromClickHeight{ false };
    bool mHideLabels{ false };
    std::array<double, 128> mLastOnTime{};
    std::array<double, 128> mLastOffTime{};
