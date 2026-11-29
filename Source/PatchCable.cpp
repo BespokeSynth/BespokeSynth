@@ -446,10 +446,15 @@ bool PatchCable::MouseMoved(float x, float y)
    x = TheSynth->GetMouseX(GetOwningModule()->GetOwningContainer());
    y = TheSynth->GetMouseY(GetOwningModule()->GetOwningContainer());
 
-   PatchCablePos cable = GetPatchCablePos();
-   mHovered = DistSqToLine(ofVec2f(x, y), cable.plug, cable.end) < 25 && gHoveredUIControl == nullptr;
+   mHovered = IsNear(x, y) && gHoveredUIControl == nullptr;
 
    return false;
+}
+
+bool PatchCable::IsNear(float x, float y)
+{
+   PatchCablePos cable = GetPatchCablePos();
+   return DistSqToLine(ofVec2f(x, y), cable.plug, cable.end) < 25;
 }
 
 void PatchCable::MouseReleased()

@@ -58,9 +58,9 @@ public:
    bool CanTakeFocus() override { return mAllowHoverTypingInput; }
 
    //ITouchListener
-   bool WantsTouch(float screenX, float screenY) override;
-   void TouchPressed(int touchId, float screenX, float screenY) override;
-   void TouchMoved(int touchId, float screenX, float screenY) override;
+   bool WantsTouch(float x, float y) override;
+   void TouchPressed(int touchId, float x, float y) override;
+   void TouchMoved(int touchId, float x, float y) override;
    void TouchReleased(int touchId) override;
 
    void CheckboxUpdated(Checkbox* checkbox, double time) override;
@@ -102,13 +102,14 @@ private:
    void OnClicked(float x, float y, bool right) override;
    bool MouseMoved(float x, float y) override;
    bool IsResizable() const override { return true; }
+   ofVec2f GetMinimumDimensions() override;
    void UpdateDrawOptions();
    float GetKeyboardYOffset() const { return mHideControls ? 0 : mControlsHeight; }
    void UpdateControlsVisibility();
    void ClampOctaveRange();
    void ReleaseLatchedPitches();
    int GetPitchAt(float x, float y, int& velocity);
-   ofVec2f ScreenToLocal(float screenX, float screenY) const;
+   bool IsPitchSounding(int pitch) const { return mLatchedPitches[pitch] || IsPitchHeld(pitch); }
    void PressKey(int pressId, float x, float y);
    void ReleaseKey(int pressId);
    void SlideKey(int pressId, float x, float y);
@@ -143,6 +144,7 @@ private:
    Checkbox* mShowScaleCheckbox{ nullptr };
    VelocityMode mVelocityMode{ VelocityMode::Fixed };
    DropdownList* mVelocityModeSelector{ nullptr };
+   std::array<IUIControl*, 6> mControls{}; //the row of controls above the keyboard
    bool mHideControls{ false };
    float mControlsHeight{ 0 };
    std::unordered_map<int, int> mHeldPitches{}; //press id (a touch, or the mouse) -> pitch it's holding down

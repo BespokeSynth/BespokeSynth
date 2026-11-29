@@ -808,31 +808,19 @@ void TouchInterfacePanel::OnClicked(float x, float y, bool right)
       Press(kMouseTouchId, x, y);
 }
 
-bool TouchInterfacePanel::WantsTouch(float screenX, float screenY)
+bool TouchInterfacePanel::WantsTouch(float x, float y)
 {
-   if (!IsShowing() || TheQuickSpawnMenu->IsShowing())
-      return false;
-
-   ModuleContainer* container = GetOwningContainer();
-   return container->GetModuleAt(TheSynth->GetMouseX(container, screenX), TheSynth->GetMouseY(container, screenY)) == this; //could be covered, e.g. by the title bar
+   return IsShowing();
 }
 
-ofVec2f TouchInterfacePanel::ScreenToLocal(float screenX, float screenY) const
+void TouchInterfacePanel::TouchPressed(int touchId, float x, float y)
 {
-   ModuleContainer* container = GetOwningContainer();
-   return ofVec2f(TheSynth->GetMouseX(container, screenX), TheSynth->GetMouseY(container, screenY)) - GetPosition();
+   Press(touchId, x, y);
 }
 
-void TouchInterfacePanel::TouchPressed(int touchId, float screenX, float screenY)
+void TouchInterfacePanel::TouchMoved(int touchId, float x, float y)
 {
-   ofVec2f pos = ScreenToLocal(screenX, screenY);
-   Press(touchId, pos.x, pos.y);
-}
-
-void TouchInterfacePanel::TouchMoved(int touchId, float screenX, float screenY)
-{
-   ofVec2f pos = ScreenToLocal(screenX, screenY);
-   Move(touchId, pos.x, pos.y);
+   Move(touchId, x, y);
 }
 
 void TouchInterfacePanel::Press(int touchId, float x, float y)

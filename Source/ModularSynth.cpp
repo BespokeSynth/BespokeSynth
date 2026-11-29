@@ -1903,24 +1903,7 @@ void ModularSynth::MousePressed(int intX, int intY, int button, const juce::Mous
 
       for (auto cable : mPatchCables)
       {
-         bool checkCable = true;
-         if (clickedModule != nullptr) //if we clicked on a module
-         {
-            IDrawableModule* targetedModule = (cable->GetTarget() != nullptr) ? cable->GetTarget()->GetModuleParent() : nullptr;
-            if (targetedModule == nullptr || (clickedModule != targetedModule && clickedModule != targetedModule->GetParent())) //and it's not the module the cable is connected to, or its parent
-            {
-               if (clickedModule == GetTopModalFocusItem() || clickedModule->AlwaysOnTop() || //and the module is sorted above the source of the cable
-                   mModuleContainer.IsHigherThan(clickedModule, cable->GetOwningModule()))
-               {
-                  checkCable = false; //don't test this cable
-               }
-            }
-         }
-
-         bool cableClicked = false;
-         if (checkCable)
-            cableClicked = cable->TestClick(x, y, rightButton);
-         if (cableClicked)
+         if (!IsCableCoveredBy(cable, clickedModule) && cable->TestClick(x, y, rightButton))
             return;
       }
 
@@ -2022,19 +2005,38 @@ bool ModularSynth::TouchPressed(int touchId, float screenX, float screenY)
    if (!mGroupSelectedModules.empty()) //so that touches can drag the selection around, or tap away to deselect it
       return false;
 
-   for (auto it = mTouchListeners.rbegin(); it != mTouchListeners.rend(); ++it)
+   if (mQuickSpawn->IsShowing()) //tapping away dismisses it
+      return false;
+
+   IDrawableModule* module = GetModuleAtScreenPos(screenX, screenY); //only the topmost module gets a chance at it
+   ITouchListener* listener = dynamic_cast<ITouchListener*>(module);
+   if (listener == nullptr || !VectorContains(listener, mTouchListeners))
+      return false;
+
+   for (auto* cable : mPatchCables) //cables drawn over the module get grabbed instead, like they would with the mouse
    {
-      ITouchListener* listener = *it;
-      if (listener->WantsTouch(screenX, screenY))
-      {
-         mClaimedTouches[touchId] = listener;
-         IKeyboardFocusListener::ClearActiveKeyboardFocus(K(notifyListeners));
-         listener->TouchPressed(touchId, screenX, screenY);
-         return true;
-      }
+      ModuleContainer* cableContainer = cable->GetOwningModule()->GetOwningContainer();
+      if (!IsCableCoveredBy(cable, module) && cable->IsNear(GetMouseX(cableContainer, screenX), GetMouseY(cableContainer, screenY)))
+         return false;
    }
 
-   return false;
+   ModuleContainer* container = module->GetOwningContainer();
+   float containerX = GetMouseX(container, screenX);
+   float containerY = GetMouseY(container, screenY);
+   for (auto* source : module->GetPatchCableSources())
+   {
+      if (source->TestHover(containerX, containerY))
+         return false;
+   }
+
+   ofVec2f pos = ofVec2f(containerX, containerY) - module->GetPosition();
+   if (!listener->WantsTouch(pos.x, pos.y))
+      return false;
+
+   mClaimedTouches[touchId] = listener;
+   IKeyboardFocusListener::ClearActiveKeyboardFocus(K(notifyListeners));
+   listener->TouchPressed(touchId, pos.x, pos.y);
+   return true;
 }
 
 bool ModularSynth::TouchMoved(int touchId, float screenX, float screenY)
@@ -2044,8 +2046,30 @@ bool ModularSynth::TouchMoved(int touchId, float screenX, float screenY)
       return false;
 
    if (it->second != nullptr)
-      it->second->TouchMoved(touchId, screenX, screenY);
+   {
+      ofVec2f pos = ScreenToModuleLocal(dynamic_cast<IDrawableModule*>(it->second), screenX, screenY);
+      it->second->TouchMoved(touchId, pos.x, pos.y);
+   }
    return true;
+}
+
+ofVec2f ModularSynth::ScreenToModuleLocal(IDrawableModule* module, float screenX, float screenY)
+{
+   ModuleContainer* container = module->GetOwningContainer();
+   return ofVec2f(GetMouseX(container, screenX), GetMouseY(container, screenY)) - module->GetPosition();
+}
+
+//whether a press on module should go to it rather than to cable, because the module is drawn above the cable
+bool ModularSynth::IsCableCoveredBy(PatchCable* cable, IDrawableModule* module)
+{
+   if (module == nullptr)
+      return false;
+
+   IDrawableModule* targetedModule = (cable->GetTarget() != nullptr) ? cable->GetTarget()->GetModuleParent() : nullptr;
+   if (targetedModule != nullptr && (module == targetedModule || module == targetedModule->GetParent())) //cables are drawn over the modules they connect to
+      return false;
+
+   return module == GetTopModalFocusItem() || module->AlwaysOnTop() || mModuleContainer.IsHigherThan(module, cable->GetOwningModule());
 }
 
 bool ModularSynth::TouchReleased(int touchId)
@@ -2289,6 +2313,15 @@ IDrawableModule* ModularSynth::GetTopModalFocusItem() const
 bool ModularSynth::IsModalFocusItem(IDrawableModule* item) const
 {
    return std::find(mModalFocusItemStack.begin(), mModalFocusItemStack.end(), item) == mModalFocusItemStack.end();
+}
+
+IDrawableModule* ModularSynth::GetModuleAtScreenPos(float screenX, float screenY)
+{
+   IDrawableModule* uiLayerModule = mUILayerModuleContainer.GetModuleAt(GetMouseX(&mUILayerModuleContainer, screenX), GetMouseY(&mUILayerModuleContainer, screenY));
+   if (uiLayerModule)
+      return uiLayerModule;
+
+   return mModuleContainer.GetModuleAt(GetMouseX(&mModuleContainer, screenX), GetMouseY(&mModuleContainer, screenY));
 }
 
 IDrawableModule* ModularSynth::GetModuleAtCursor(int offsetX /*=0*/, int offsetY /*=0*/)

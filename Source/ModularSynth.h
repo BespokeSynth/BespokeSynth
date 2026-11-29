@@ -165,7 +165,7 @@ public:
    void PopModalFocusItem();
    IDrawableModule* GetTopModalFocusItem() const;
 
-   void AddTouchListener(ITouchListener* listener); //the most recently added listener gets the first chance to claim a touch
+   void AddTouchListener(ITouchListener* listener);
    void RemoveTouchListener(ITouchListener* listener);
    //these return true if the touch belongs to a listener, and shouldn't be handled any other way
    bool TouchPressed(int touchId, float screenX, float screenY);
@@ -258,6 +258,7 @@ public:
    bool ShouldDimModule(IDrawableModule* module);
    LocationZoomer* GetLocationZoomer() { return &mZoomer; }
    IDrawableModule* GetModuleAtCursor(int offsetX = 0, int offsetY = 0);
+   IDrawableModule* GetModuleAtScreenPos(float screenX, float screenY); //the topmost module, including the UI layer
    WelcomeScreen* GetWelcomeScreen() { return mWelcomeScreen; }
 
    void RegisterPatchCable(PatchCable* cable);
@@ -354,6 +355,8 @@ private:
    void ReconnectMidiDevices();
    void DrawConsole();
    void CheckClick(IDrawableModule* clickedModule, float x, float y, bool rightButton);
+   bool IsCableCoveredBy(PatchCable* cable, IDrawableModule* module);
+   ofVec2f ScreenToModuleLocal(IDrawableModule* module, float screenX, float screenY);
    void UpdateUserPrefsLayout();
    void LoadStatePopupImp();
    std::vector<IDrawableModule*> DuplicateModules(const std::vector<IDrawableModule*>& modules);

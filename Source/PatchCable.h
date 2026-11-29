@@ -71,6 +71,7 @@ public:
    void Render() override;
    bool TestClick(float x, float y, bool right, bool testOnly = false) override;
    bool MouseMoved(float x, float y) override;
+   bool IsNear(float x, float y); //x and y are in the owning module's container space
    void MouseReleased() override;
    void GetDimensions(float& width, float& height) override
    {

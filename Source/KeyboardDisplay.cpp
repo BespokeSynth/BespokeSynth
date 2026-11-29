@@ -30,14 +30,11 @@
 #include "FileStream.h"
 #include "QwertyToPitchMapping.h"
 #include "ModularSynth.h"
-#include "PatchCableSource.h"
-#include "QuickSpawnMenu.h"
 #include "UIControlMacros.h"
 
 namespace
 {
    const int kMaxOctave = 10; //octaves past this are above midi's range. the keyboard can extend past it, those keys draw empty
-   const float kResizeHandleTouchSize = 20; //a bit bigger than the drawn handle, since fingers are less precise than the mouse
 }
 
 KeyboardDisplay::KeyboardDisplay()
@@ -93,18 +90,26 @@ void KeyboardDisplay::CreateUIControls()
    mVelocityModeSelector->AddLabel("fixed", (int)VelocityMode::Fixed);
    mVelocityModeSelector->AddLabel("click height", (int)VelocityMode::ClickHeight);
 
-   //start wide enough to fit the controls. saved patches restore their own size after this
-   mWidth = MAX(mWidth, mVelocityModeSelector->GetRect(K(local)).getMaxX() + 3);
+   mControls = { mRootOctaveSelector, mNumOctavesSelector, mLatchModeSelector, mSlideCheckbox, mShowScaleCheckbox, mVelocityModeSelector };
+
+   mWidth = MAX(mWidth, GetMinimumDimensions().x); //saved patches restore their own size after this
+}
+
+ofVec2f KeyboardDisplay::GetMinimumDimensions()
+{
+   ofVec2f minimum = IDrawableModule::GetMinimumDimensions();
+   if (!mHideControls && mVelocityModeSelector != nullptr) //fit the row of controls
+   {
+      minimum.x = MAX(minimum.x, mVelocityModeSelector->GetRect(K(local)).getMaxX() + 3);
+      minimum.y = MAX(minimum.y, mControlsHeight + 20);
+   }
+   return minimum;
 }
 
 void KeyboardDisplay::UpdateControlsVisibility()
 {
-   mRootOctaveSelector->SetShowing(!mHideControls);
-   mNumOctavesSelector->SetShowing(!mHideControls);
-   mLatchModeSelector->SetShowing(!mHideControls);
-   mSlideCheckbox->SetShowing(!mHideControls);
-   mShowScaleCheckbox->SetShowing(!mHideControls);
-   mVelocityModeSelector->SetShowing(!mHideControls);
+   for (auto* control : mControls)
+      control->SetShowing(!mHideControls);
 }
 
 void KeyboardDisplay::ClampOctaveRange()
@@ -118,12 +123,8 @@ void KeyboardDisplay::DrawModule()
    if (Minimized() || IsVisible() == false)
       return;
 
-   mRootOctaveSelector->Draw();
-   mNumOctavesSelector->Draw();
-   mLatchModeSelector->Draw();
-   mSlideCheckbox->Draw();
-   mShowScaleCheckbox->Draw();
-   mVelocityModeSelector->Draw();
+   for (auto* control : mControls)
+      control->Draw();
 
    UpdateDrawOptions();
    DrawKeyboard(0, GetKeyboardYOffset(), mDrawOptions, &mLastOnTime, &mLastOffTime);
@@ -253,19 +254,8 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
    {
       if (mHeldPitches.empty()) //the first key of a new chord replaces the latched chord, so the mouse latches one note at a time
       {
-         int numLatched = 0;
-         for (bool latched : mLatchedPitches)
-            numLatched += latched ? 1 : 0;
-         bool tappedLoneLatchedPitch = (numLatched == 1 && mLatchedPitches[pitch]);
-
-         for (int i = 0; i < (int)mLatchedPitches.size(); ++i)
-         {
-            if (mLatchedPitches[i])
-            {
-               mLatchedPitches[i] = false;
-               PlayNote(NoteMessage(time, i, 0));
-            }
-         }
+         bool tappedLoneLatchedPitch = mLatchedPitches[pitch] && std::count(mLatchedPitches.begin(), mLatchedPitches.end(), true) == 1;
+         ReleaseLatchedPitches();
 
          if (tappedLoneLatchedPitch) //tapping the only latched key turns it off
          {
@@ -274,12 +264,9 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
          }
       }
 
-      if (!mLatchedPitches[pitch])
-      {
-         mLatchedPitches[pitch] = true;
-         if (!IsPitchHeld(pitch))
-            PlayNote(NoteMessage(time, pitch, velocity));
-      }
+      if (!IsPitchSounding(pitch))
+         PlayNote(NoteMessage(time, pitch, velocity));
+      mLatchedPitches[pitch] = true;
    }
    else if (mLatchMode == LatchMode::Poly) //each key toggles its own latch
    {
@@ -292,13 +279,13 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
          return;
       }
 
-      mLatchedPitches[pitch] = true;
-      if (!IsPitchHeld(pitch))
+      if (!IsPitchSounding(pitch))
          PlayNote(NoteMessage(time, pitch, velocity));
+      mLatchedPitches[pitch] = true;
    }
    else
    {
-      if (!IsPitchHeld(pitch) && !mLatchedPitches[pitch])
+      if (!IsPitchSounding(pitch))
          PlayNote(NoteMessage(time, pitch, velocity));
    }
 
@@ -324,17 +311,15 @@ void KeyboardDisplay::SlideKey(int pressId, float x, float y)
       return;
 
    double time = NextBufferTime(false);
-   bool newPitchSounding = mLatchedPitches[pitch] || IsPitchHeld(pitch);
-   if (!newPitchSounding)
+   if (!IsPitchSounding(pitch))
       PlayNote(NoteMessage(time, pitch, velocity));
-   if (mLatchMode != LatchMode::Off)
-      mLatchedPitches[pitch] = true;
-
    it->second = pitch;
-
-   if (mLatchMode != LatchMode::Off)
-      mLatchedPitches[oldPitch] = false; //the latched note slides along with the press
-   if (!mLatchedPitches[oldPitch] && !IsPitchHeld(oldPitch))
+   if (mLatchMode != LatchMode::Off) //the latched note slides along with the press
+   {
+      mLatchedPitches[pitch] = true;
+      mLatchedPitches[oldPitch] = false;
+   }
+   if (!IsPitchSounding(oldPitch))
       PlayNote(NoteMessage(time, oldPitch, 0));
 }
 
@@ -346,55 +331,33 @@ void KeyboardDisplay::ReleaseKey(int pressId)
 
    int pitch = it->second;
    mHeldPitches.erase(it);
-   if (pitch != -1 && !mLatchedPitches[pitch] && !IsPitchHeld(pitch))
+   if (pitch != -1 && !IsPitchSounding(pitch))
       PlayNote(NoteMessage(NextBufferTime(false), pitch, 0));
 }
 
-ofVec2f KeyboardDisplay::ScreenToLocal(float screenX, float screenY) const
+bool KeyboardDisplay::WantsTouch(float x, float y)
 {
-   ModuleContainer* container = GetOwningContainer();
-   return ofVec2f(TheSynth->GetMouseX(container, screenX), TheSynth->GetMouseY(container, screenY)) - GetPosition();
+   if (!IsEnabled() || Minimized())
+      return false;
+
+   //the other interaction modes have their own uses for touches on modules (interface mode acts like click mode while zoomed)
+   if (TheSynth->IsTouchNavigationMode() || TheSynth->IsRepatchMode() || TheSynth->IsInterfaceMode())
+      return false;
+
+   if (x < 0 || y < GetKeyboardYOffset() || x > mWidth || y > mHeight)
+      return false;
+
+   return !IsInResizeCorner(x, y); //leave the resize handle to the usual mouse handling
 }
 
-bool KeyboardDisplay::WantsTouch(float screenX, float screenY)
+void KeyboardDisplay::TouchPressed(int touchId, float x, float y)
 {
-   if (IsDeleted() || !IsEnabled() || !IsShowing() || Minimized() || !IsVisible())
-      return false;
-
-   //the other interaction modes have their own uses for touches on modules
-   if (TheSynth->GetTouchInteractionMode() != TouchInteractionMode::Click || TheQuickSpawnMenu->IsShowing() || TheSynth->ShouldTouchAlwaysClick(screenX, screenY))
-      return false;
-
-   ModuleContainer* container = GetOwningContainer();
-   if (container == nullptr)
-      return false;
-   float containerX = TheSynth->GetMouseX(container, screenX);
-   float containerY = TheSynth->GetMouseY(container, screenY);
-
-   ofVec2f pos = ScreenToLocal(screenX, screenY);
-   if (pos.x < 0 || pos.y < GetKeyboardYOffset() || pos.x > mWidth || pos.y > mHeight)
-      return false;
-   if (pos.x > mWidth - kResizeHandleTouchSize && pos.y > mHeight - kResizeHandleTouchSize) //leave the resize handle to the usual mouse handling
-      return false;
-   for (auto* source : GetPatchCableSources())
-   {
-      if (source->TestHover(containerX, containerY))
-         return false;
-   }
-
-   return container->GetModuleAt(containerX, containerY) == this; //could be covered by another module
+   PressKey(touchId, x, y);
 }
 
-void KeyboardDisplay::TouchPressed(int touchId, float screenX, float screenY)
+void KeyboardDisplay::TouchMoved(int touchId, float x, float y)
 {
-   ofVec2f pos = ScreenToLocal(screenX, screenY);
-   PressKey(touchId, pos.x, pos.y);
-}
-
-void KeyboardDisplay::TouchMoved(int touchId, float screenX, float screenY)
-{
-   ofVec2f pos = ScreenToLocal(screenX, screenY);
-   SlideKey(touchId, pos.x, pos.y);
+   SlideKey(touchId, x, y);
 }
 
 void KeyboardDisplay::TouchReleased(int touchId)
@@ -479,7 +442,7 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
          if (width > key.width - 2) //shrink to fit narrow keys
          {
             size *= (key.width - 2) / width;
-            width = GetStringWidth(label, size);
+            width = key.width - 2; //text width scales with size
          }
          if (size < 6)
             continue;
