@@ -672,6 +672,12 @@ midicontroller~get midi input from external devices. to get a nice display in th
 
 
 keyboarddisplay~displays input notes on a keyboard, and allows you to click the keyboard to create notes
+~octave~the lowest octave shown on the keyboard
+~range~how many octaves the keyboard shows. keys above the highest midi note are drawn empty.
+~latch~latch key presses, so notes keep playing after you let go. "mono" latches one note at a time, replacing the latched note when you press a new key. "poly" lets each key be latched and released independently.
+~slide~slide a finger or the mouse across the keys to move its note to the key it's on
+~show scale~color the keys to show the current scale
+~velocity~how to choose the velocity of notes you play on the keyboard. "fixed" always plays normal velocity, "click height" plays louder the lower on the key you press.
 
 
 

@@ -65,9 +65,9 @@ public:
    void DrawModuleHighlight() const; //draws on the canvas, rather than in the panel
 
    //ITouchListener
-   bool WantsTouch(float screenX, float screenY) override;
-   void TouchPressed(int touchId, float screenX, float screenY) override;
-   void TouchMoved(int touchId, float screenX, float screenY) override;
+   bool WantsTouch(float x, float y) override;
+   void TouchPressed(int touchId, float x, float y) override;
+   void TouchMoved(int touchId, float x, float y) override;
    void TouchReleased(int touchId) override;
 
 private:
@@ -155,7 +155,6 @@ private:
    void DrawControlVisualization();
    void DrawTooltip() const;
 
-   ofVec2f ScreenToLocal(float screenX, float screenY) const;
    void Press(int touchId, float x, float y);
    void Move(int touchId, float x, float y);
    Touch* FindTouch(int touchId);

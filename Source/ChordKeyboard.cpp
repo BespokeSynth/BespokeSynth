@@ -99,7 +99,7 @@ void ChordKeyboard::CreateUIControls()
    mKeyboardDrawOptions.mHeight = 50;
    mKeyboardDrawOptions.mNumOctaves = 7;
    mKeyboardDrawOptions.mRootOctave = 2;
-   mKeyboardDrawOptions.mHideLabels = true;
+   mKeyboardDrawOptions.mLabelMode = KeyboardDisplay::LabelMode::None;
    mKeyboardDrawOptions.mShowScale = false;
    mKeyboardDrawOptions.mEnabled = IsEnabled();
 

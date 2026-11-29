@@ -29,15 +29,15 @@
 
 //receives touchscreen input directly, with each finger tracked separately, rather than through the usual single-pointer mouse handling.
 //register with ModularSynth::AddTouchListener().
+//listeners must be modules. a module is only offered touches that land on it while it's the topmost module there, and not on a cable or cable source.
 //a touch that a listener claims belongs to it until it lifts, and doesn't also act as the mouse or navigate the canvas.
-//positions are in raw screen space, use ModularSynth::GetMouseX()/GetMouseY() to convert them to a module container's space.
-//everything is called from the message thread. mice and trackpads always use the usual mouse handling.
+//positions are local to the module. everything is called from the message thread. mice and trackpads always use the usual mouse handling.
 class ITouchListener
 {
 public:
    virtual ~ITouchListener() {}
-   virtual bool WantsTouch(float screenX, float screenY) = 0; //return true to claim a new touch at this position
-   virtual void TouchPressed(int touchId, float screenX, float screenY) = 0; //touchId is >= 0, and is unique among the touches that are currently down
-   virtual void TouchMoved(int touchId, float screenX, float screenY) = 0;
+   virtual bool WantsTouch(float x, float y) = 0; //return true to claim a new touch at this position
+   virtual void TouchPressed(int touchId, float x, float y) = 0; //touchId is >= 0, and is unique among the touches that are currently down
+   virtual void TouchMoved(int touchId, float x, float y) = 0;
    virtual void TouchReleased(int touchId) = 0; //also called if the system cancels the touch
 };

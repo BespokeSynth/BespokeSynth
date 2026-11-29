@@ -168,7 +168,8 @@ public:
    ModuleContainer* GetOwningContainer() const { return mOwningContainer; }
    virtual ModuleContainer* GetContainer() { return nullptr; }
    void SetShouldDrawOutline(bool should) { mShouldDrawOutline = should; }
-   ofVec2f GetMinimumDimensions();
+   virtual ofVec2f GetMinimumDimensions();
+   bool IsInResizeCorner(float x, float y); //x and y are local to the module
    bool HasEnabledCheckbox() const { return mEnabledCheckbox != nullptr; }
    Checkbox* GetEnabledCheckbox() const { return mEnabledCheckbox; }
    void MarkAsDeleted() { mDeleted = true; }

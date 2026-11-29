@@ -30,10 +30,11 @@
 #include "FileStream.h"
 #include "QwertyToPitchMapping.h"
 #include "ModularSynth.h"
+#include "UIControlMacros.h"
 
 namespace
 {
-   const float kKeyboardYOffset = 0;
+   const int kMaxOctave = 10; //octaves past this are above midi's range. the keyboard can extend past it, those keys draw empty
 }
 
 KeyboardDisplay::KeyboardDisplay()
@@ -44,11 +45,77 @@ KeyboardDisplay::KeyboardDisplay()
       mLastOnTime[i] = 0;
       mLastOffTime[i] = 0;
    }
+
+   if (TheSynth != nullptr)
+      TheSynth->AddTouchListener(this);
+}
+
+KeyboardDisplay::~KeyboardDisplay()
+{
+   if (TheSynth != nullptr)
+      TheSynth->RemoveTouchListener(this);
 }
 
 void KeyboardDisplay::CreateUIControls()
 {
    IDrawableModule::CreateUIControls();
+
+   UIBLOCK0();
+   DROPDOWN(mRootOctaveSelector, "octave", &mRootOctave, 40);
+   mRootOctaveSelector->DrawLabel(true);
+   UIBLOCK_SHIFTRIGHT();
+   DROPDOWN(mNumOctavesSelector, "range", &mNumOctaves, 30);
+   mNumOctavesSelector->DrawLabel(true);
+   UIBLOCK_SHIFTRIGHT();
+   UIBLOCK_SHIFTX(5);
+   DROPDOWN(mLatchModeSelector, "latch", (int*)&mLatchMode, 50);
+   mLatchModeSelector->DrawLabel(true);
+   UIBLOCK_SHIFTRIGHT();
+   CHECKBOX(mSlideCheckbox, "slide", &mSlide);
+   UIBLOCK_SHIFTRIGHT();
+   CHECKBOX(mShowScaleCheckbox, "show scale", &mShowScale);
+   UIBLOCK_SHIFTRIGHT();
+   UIBLOCK_SHIFTX(5);
+   DROPDOWN(mVelocityModeSelector, "velocity", (int*)&mVelocityMode, 80);
+   mVelocityModeSelector->DrawLabel(true);
+   ENDUIBLOCK1(mControlsHeight);
+
+   for (int i = 0; i < kMaxOctave; ++i)
+      mRootOctaveSelector->AddLabel(NoteName(i * 12, false, true), i);
+   for (int i = 1; i <= kMaxOctave; ++i)
+      mNumOctavesSelector->AddLabel(ofToString(i), i);
+   mLatchModeSelector->AddLabel("off", (int)LatchMode::Off);
+   mLatchModeSelector->AddLabel("mono", (int)LatchMode::Mono);
+   mLatchModeSelector->AddLabel("poly", (int)LatchMode::Poly);
+   mVelocityModeSelector->AddLabel("fixed", (int)VelocityMode::Fixed);
+   mVelocityModeSelector->AddLabel("click height", (int)VelocityMode::ClickHeight);
+
+   mControls = { mRootOctaveSelector, mNumOctavesSelector, mLatchModeSelector, mSlideCheckbox, mShowScaleCheckbox, mVelocityModeSelector };
+
+   mWidth = MAX(mWidth, GetMinimumDimensions().x); //saved patches restore their own size after this
+}
+
+ofVec2f KeyboardDisplay::GetMinimumDimensions()
+{
+   ofVec2f minimum = IDrawableModule::GetMinimumDimensions();
+   if (!mHideControls && mVelocityModeSelector != nullptr) //fit the row of controls
+   {
+      minimum.x = MAX(minimum.x, mVelocityModeSelector->GetRect(K(local)).getMaxX() + 3);
+      minimum.y = MAX(minimum.y, mControlsHeight + 20);
+   }
+   return minimum;
+}
+
+void KeyboardDisplay::UpdateControlsVisibility()
+{
+   for (auto* control : mControls)
+      control->SetShowing(!mHideControls);
+}
+
+void KeyboardDisplay::ClampOctaveRange()
+{
+   mNumOctaves = std::clamp(mNumOctaves, 1, kMaxOctave);
+   mRootOctave = std::clamp(mRootOctave, 0, kMaxOctave - 1);
 }
 
 void KeyboardDisplay::DrawModule()
@@ -56,17 +123,20 @@ void KeyboardDisplay::DrawModule()
    if (Minimized() || IsVisible() == false)
       return;
 
+   for (auto* control : mControls)
+      control->Draw();
+
    UpdateDrawOptions();
-   DrawKeyboard(0, kKeyboardYOffset, mDrawOptions, &mLastOnTime, &mLastOffTime);
+   DrawKeyboard(0, GetKeyboardYOffset(), mDrawOptions, &mLastOnTime, &mLastOffTime);
 }
 
 void KeyboardDisplay::UpdateDrawOptions()
 {
    mDrawOptions.mWidth = mWidth;
-   mDrawOptions.mHeight = mHeight - kKeyboardYOffset;
+   mDrawOptions.mHeight = mHeight - GetKeyboardYOffset();
    mDrawOptions.mNumOctaves = mNumOctaves;
    mDrawOptions.mRootOctave = mRootOctave;
-   mDrawOptions.mHideLabels = mHideLabels;
+   mDrawOptions.mLabelMode = mLabelMode;
    mDrawOptions.mShowScale = mShowScale;
    mDrawOptions.mEnabled = IsEnabled();
 }
@@ -96,69 +166,203 @@ void KeyboardDisplay::OnClicked(float x, float y, bool right)
    if (IsHoveringOverResizeHandle() || !IsEnabled())
       return;
 
+   PressKey(kMousePressId, x, y);
+}
+
+bool KeyboardDisplay::MouseMoved(float x, float y)
+{
+   bool ret = IDrawableModule::MouseMoved(x, y);
+   SlideKey(kMousePressId, x, y);
+   return ret;
+}
+
+void KeyboardDisplay::MouseReleased()
+{
+   IDrawableModule::MouseReleased();
+   ReleaseKey(kMousePressId);
+}
+
+int KeyboardDisplay::GetPitchAt(float x, float y, int& velocity)
+{
    int numKeys = TheScale->GetPitchesPerOctave() * mNumOctaves + 1;
    int rootKey = TheScale->GetPitchesPerOctave() * mRootOctave;
    UpdateDrawOptions();
+   float keyboardY = y - GetKeyboardYOffset();
+   float keyboardHeight = mDrawOptions.mHeight;
 
-   double time = NextBufferTime(false);
    for (int pass = 0; pass < 2; ++pass)
    {
       for (int i = 0; i < numKeys; ++i)
       {
+         int pitch = i + rootKey;
+         if (pitch > 127)
+            break;
          bool isBlackKey;
-         if (GetKeyboardKeyRect(i + rootKey, isBlackKey, mDrawOptions).contains(x, y - kKeyboardYOffset))
+         if (GetKeyboardKeyRect(pitch, isBlackKey, mDrawOptions).contains(x, keyboardY))
          {
             if ((pass == 0 && isBlackKey) || (pass == 1 && !isBlackKey))
             {
-               int pitch = i + rootKey;
-
                float minVelocityY;
                float maxVelocityY;
 
                if (isBlackKey)
                {
                   minVelocityY = 0;
-                  maxVelocityY = (mHeight / 2) * .9f;
+                  maxVelocityY = (keyboardHeight / 2) * .9f;
                }
                else
                {
-                  minVelocityY = mHeight / 2;
-                  maxVelocityY = mHeight * .9f;
+                  minVelocityY = keyboardHeight / 2;
+                  maxVelocityY = keyboardHeight * .9f;
                }
 
-               int noteVelocity = 127;
-               if (mGetVelocityFromClickHeight)
-                  noteVelocity = (int)ofMap(y, minVelocityY, maxVelocityY, 20, 127, K(clamp));
+               velocity = int(kVelocityNormal * 127);
+               if (mVelocityMode == VelocityMode::ClickHeight)
+                  velocity = (int)ofMap(keyboardY, minVelocityY, maxVelocityY, 20, 127, K(clamp));
 
-               if (mPlayingMousePitch == -1 || !mLatch)
-               {
-                  PlayNote(NoteMessage(time, pitch, noteVelocity));
-                  mPlayingMousePitch = pitch;
-               }
-               else
-               {
-                  bool newNote = (mPlayingMousePitch != pitch);
-                  if (newNote)
-                     PlayNote(NoteMessage(time, pitch, noteVelocity));
-                  PlayNote(NoteMessage(time, mPlayingMousePitch, 0));
-                  mPlayingMousePitch = newNote ? pitch : -1;
-               }
-               return;
+               return pitch;
             }
          }
       }
    }
+
+   return -1;
 }
 
-void KeyboardDisplay::MouseReleased()
+bool KeyboardDisplay::IsPitchHeld(int pitch) const
 {
-   IDrawableModule::MouseReleased();
-   if (mPlayingMousePitch != -1 && !mLatch)
+   for (const auto& held : mHeldPitches)
    {
-      double time = NextBufferTime(false);
-      PlayNote(NoteMessage(time, mPlayingMousePitch, 0));
-      mPlayingMousePitch = -1;
+      if (held.second == pitch)
+         return true;
    }
+   return false;
+}
+
+//each press (the mouse, or a finger) holds down its own key, so several fingers can play a chord
+void KeyboardDisplay::PressKey(int pressId, float x, float y)
+{
+   ReleaseKey(pressId); //in case we missed the release
+
+   int velocity = 127;
+   int pitch = GetPitchAt(x, y, velocity);
+   if (pitch == -1)
+      return;
+
+   double time = NextBufferTime(false);
+   if (mLatchMode == LatchMode::Mono)
+   {
+      if (mHeldPitches.empty()) //the first key of a new chord replaces the latched chord, so the mouse latches one note at a time
+      {
+         bool tappedLoneLatchedPitch = mLatchedPitches[pitch] && std::count(mLatchedPitches.begin(), mLatchedPitches.end(), true) == 1;
+         ReleaseLatchedPitches();
+
+         if (tappedLoneLatchedPitch) //tapping the only latched key turns it off
+         {
+            mHeldPitches[pressId] = -1;
+            return;
+         }
+      }
+
+      if (!IsPitchSounding(pitch))
+         PlayNote(NoteMessage(time, pitch, velocity));
+      mLatchedPitches[pitch] = true;
+   }
+   else if (mLatchMode == LatchMode::Poly) //each key toggles its own latch
+   {
+      if (mLatchedPitches[pitch])
+      {
+         mLatchedPitches[pitch] = false;
+         if (!IsPitchHeld(pitch))
+            PlayNote(NoteMessage(time, pitch, 0));
+         mHeldPitches[pressId] = -1;
+         return;
+      }
+
+      if (!IsPitchSounding(pitch))
+         PlayNote(NoteMessage(time, pitch, velocity));
+      mLatchedPitches[pitch] = true;
+   }
+   else
+   {
+      if (!IsPitchSounding(pitch))
+         PlayNote(NoteMessage(time, pitch, velocity));
+   }
+
+   mHeldPitches[pressId] = pitch;
+}
+
+//with slide enabled, moving a press onto another key moves its note there
+void KeyboardDisplay::SlideKey(int pressId, float x, float y)
+{
+   if (!mSlide || !IsEnabled())
+      return;
+
+   auto it = mHeldPitches.find(pressId);
+   if (it == mHeldPitches.end())
+      return;
+
+   int velocity = 127;
+   int pitch = GetPitchAt(x, y, velocity);
+   int oldPitch = it->second;
+   if (oldPitch == -1) //this press turned a latched note off, so it has nothing to slide
+      return;
+   if (pitch == -1 || pitch == oldPitch) //off the keyboard, keep the last key
+      return;
+
+   double time = NextBufferTime(false);
+   if (!IsPitchSounding(pitch))
+      PlayNote(NoteMessage(time, pitch, velocity));
+   it->second = pitch;
+   if (mLatchMode != LatchMode::Off) //the latched note slides along with the press
+   {
+      mLatchedPitches[pitch] = true;
+      mLatchedPitches[oldPitch] = false;
+   }
+   if (!IsPitchSounding(oldPitch))
+      PlayNote(NoteMessage(time, oldPitch, 0));
+}
+
+void KeyboardDisplay::ReleaseKey(int pressId)
+{
+   auto it = mHeldPitches.find(pressId);
+   if (it == mHeldPitches.end())
+      return;
+
+   int pitch = it->second;
+   mHeldPitches.erase(it);
+   if (pitch != -1 && !IsPitchSounding(pitch))
+      PlayNote(NoteMessage(NextBufferTime(false), pitch, 0));
+}
+
+bool KeyboardDisplay::WantsTouch(float x, float y)
+{
+   if (!IsEnabled() || Minimized())
+      return false;
+
+   //the other interaction modes have their own uses for touches on modules (interface mode acts like click mode while zoomed)
+   if (TheSynth->IsTouchNavigationMode() || TheSynth->IsRepatchMode() || TheSynth->IsInterfaceMode())
+      return false;
+
+   if (x < 0 || y < GetKeyboardYOffset() || x > mWidth || y > mHeight)
+      return false;
+
+   return !IsInResizeCorner(x, y); //leave the resize handle to the usual mouse handling
+}
+
+void KeyboardDisplay::TouchPressed(int touchId, float x, float y)
+{
+   PressKey(touchId, x, y);
+}
+
+void KeyboardDisplay::TouchMoved(int touchId, float x, float y)
+{
+   SlideKey(touchId, x, y);
+}
+
+void KeyboardDisplay::TouchReleased(int touchId)
+{
+   ReleaseKey(touchId);
 }
 
 //static
@@ -191,37 +395,6 @@ void KeyboardDisplay::SetPitchColor(int pitch, const KeyboardDrawOptions& option
    }
 }
 
-void KeyboardDisplay::Resize(float w, float h)
-{
-   mWidth = w;
-   mHeight = h;
-
-   RefreshOctaveCount();
-}
-
-void KeyboardDisplay::RefreshOctaveCount()
-{
-   if (mForceNumOctaves == 0)
-   {
-      float ratio = mWidth / mHeight;
-
-      constexpr float baseRatioForOneElement = 250.0f / 180.0f;
-
-      int elements = static_cast<int>(ratio / baseRatioForOneElement);
-
-      elements = std::clamp(elements, 1, 11);
-
-      if (mRootOctave + elements > 10) //Ensure that we can't go into octaves where it begins to break...
-         mRootOctave = 11 - mNumOctaves;
-      mNumOctaves = elements;
-   }
-   else
-   {
-      mNumOctaves = mForceNumOctaves;
-      mRootOctave = 11 - mNumOctaves;
-   }
-}
-
 //static
 void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& options, std::array<double, 128>* lastOnTimes, std::array<double, 128>* lastOffTimes)
 {
@@ -236,14 +409,15 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
    {
       for (int i = 0; i < numKeys; ++i)
       {
-         if (i + rootKey > 127)
-            break;
          bool isBlackKey;
          ofRectangle key = GetKeyboardKeyRect(i + rootKey, isBlackKey, options);
 
          if ((pass == 0 && !isBlackKey) || (pass == 1 && isBlackKey))
          {
-            SetPitchColor(i, options);
+            if (i + rootKey > 127) //past the top of midi's range, draw an empty key
+               ofSetColor(30, 30, 30);
+            else
+               SetPitchColor(i, options);
             ofFill();
             ofRect(key);
             ofSetColor(0, 0, 0);
@@ -253,16 +427,31 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
       }
    }
 
-   float keySpace = (float)options.mWidth / ((float)numKeys - options.mNumOctaves * 5);
-
-   int oct = options.mRootOctave;
-   if (keySpace > 16 && options.mHeight > 34 && !options.mHideLabels)
+   if (options.mLabelMode != LabelMode::None && options.mHeight > 34)
    {
-      for (int i = 0; i < numKeys; i += 7)
+      for (int pitch = rootKey; pitch < rootKey + numKeys && pitch <= 127; ++pitch)
       {
-         ofSetColor(108, 37, 62, 255);
-         DrawTextNormal(NoteName(oct * 12, false, true), keySpace * 0.5f - 6.5f + i * keySpace, options.mHeight - 8, 12);
-         oct++;
+         std::string label = GetKeyLabel(pitch, options.mLabelMode);
+         if (label.empty())
+            continue;
+
+         bool isBlackKey;
+         ofRectangle key = GetKeyboardKeyRect(pitch, isBlackKey, options);
+         float size = 12;
+         float width = GetStringWidth(label, size);
+         if (width > key.width - 2) //shrink to fit narrow keys
+         {
+            size *= (key.width - 2) / width;
+            width = key.width - 2; //text width scales with size
+         }
+         if (size < 6)
+            continue;
+
+         if (isBlackKey)
+            ofSetColor(220, 170, 190, 255);
+         else
+            ofSetColor(108, 37, 62, 255);
+         DrawTextNormal(label, key.x + (key.width - width) / 2, key.getMaxY() - 8, size);
       }
    }
 
@@ -290,6 +479,23 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
 
    ofPopMatrix();
    ofPopStyle();
+}
+
+//static
+std::string KeyboardDisplay::GetKeyLabel(int pitch, LabelMode mode)
+{
+   switch (mode)
+   {
+      case LabelMode::None:
+         return "";
+      case LabelMode::Octaves:
+         return pitch % 12 == 0 ? NoteName(pitch, false, true) : "";
+      case LabelMode::Roots:
+         return TheScale->IsRoot(pitch) ? NoteName(pitch, false, true) : "";
+      case LabelMode::All:
+         return NoteName(pitch, false, pitch % 12 == 0); //octave numbers only on the Cs, to keep labels short
+   }
+   return "";
 }
 
 //static
@@ -342,7 +548,7 @@ void KeyboardDisplay::OnKeyPressed(int key, bool isRepeat)
       if (res.mOctaveShift != 0)
       {
          int newRootOctave = mRootOctave + res.mOctaveShift;
-         if (newRootOctave >= 0 && newRootOctave + mNumOctaves < 12)
+         if (newRootOctave >= 0 && newRootOctave < kMaxOctave)
             mRootOctave = newRootOctave;
       }
       if (res.mPitch != -1)
@@ -378,6 +584,8 @@ void KeyboardDisplay::CheckboxUpdated(Checkbox* checkbox, double time)
       {
          mNoteOutput.Flush(NextBufferTime(false));
          mKeyPressRegister.clear();
+         mHeldPitches.clear();
+         mLatchedPitches.fill(false);
          for (int i = 0; i < 128; ++i)
          {
             mLastOnTime[i] = 0;
@@ -387,15 +595,49 @@ void KeyboardDisplay::CheckboxUpdated(Checkbox* checkbox, double time)
    }
 }
 
+void KeyboardDisplay::DropdownUpdated(DropdownList* list, int oldVal, double time)
+{
+   if (list == mLatchModeSelector && mLatchMode == LatchMode::Off)
+      ReleaseLatchedPitches();
+}
+
+void KeyboardDisplay::ReleaseLatchedPitches()
+{
+   double time = NextBufferTime(false);
+   for (int pitch = 0; pitch < (int)mLatchedPitches.size(); ++pitch)
+   {
+      if (mLatchedPitches[pitch])
+      {
+         mLatchedPitches[pitch] = false;
+         if (!IsPitchHeld(pitch))
+            PlayNote(NoteMessage(time, pitch, 0));
+      }
+   }
+}
+
 void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
 {
    mModuleSaveData.LoadString("target", moduleInfo);
-   mModuleSaveData.LoadInt("force_num_octaves", moduleInfo, 0, 0, 10, K(isTextField));
-   mModuleSaveData.LoadBool("latch", moduleInfo, false);
-   mModuleSaveData.LoadBool("show_scale", moduleInfo, false);
-   mModuleSaveData.LoadBool("hide_labels", moduleInfo, false);
-   mModuleSaveData.LoadBool("get_velocity_from_click_height", moduleInfo, true);
+   //"hide_labels" was replaced by "label_mode"
+   LabelMode defaultLabelMode = LabelMode::Octaves;
+   if (!moduleInfo["hide_labels"].isNull() && moduleInfo["hide_labels"].asBool())
+      defaultLabelMode = LabelMode::None;
+   EnumMap labelModeMap;
+   labelModeMap["none"] = (int)LabelMode::None;
+   labelModeMap["octaves"] = (int)LabelMode::Octaves;
+   labelModeMap["roots"] = (int)LabelMode::Roots;
+   labelModeMap["all"] = (int)LabelMode::All;
+   mModuleSaveData.LoadEnum<LabelMode>("label_mode", moduleInfo, (int)defaultLabelMode, nullptr, &labelModeMap);
    mModuleSaveData.LoadBool("allow_hover_typing_input", moduleInfo, true);
+   mModuleSaveData.LoadBool("hide_controls", moduleInfo, false);
+
+   //these used to be save data settings, before they were controls on the module
+   if (!moduleInfo["latch"].isNull())
+      mLatchMode = moduleInfo["latch"].asBool() ? LatchMode::Mono : LatchMode::Off;
+   if (!moduleInfo["show_scale"].isNull())
+      mShowScale = moduleInfo["show_scale"].asBool();
+   if (!moduleInfo["get_velocity_from_click_height"].isNull())
+      mVelocityMode = moduleInfo["get_velocity_from_click_height"].asBool() ? VelocityMode::ClickHeight : VelocityMode::Fixed;
 
    SetUpFromSaveData();
 }
@@ -403,15 +645,11 @@ void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
 void KeyboardDisplay::SetUpFromSaveData()
 {
    SetUpPatchCables(mModuleSaveData.GetString("target"));
-   mForceNumOctaves = mModuleSaveData.GetInt("force_num_octaves");
-   mLatch = mModuleSaveData.GetBool("latch");
-   mShowScale = mModuleSaveData.GetBool("show_scale");
-   mHideLabels = mModuleSaveData.GetBool("hide_labels");
-   mGetVelocityFromClickHeight = mModuleSaveData.GetBool("get_velocity_from_click_height");
+   mLabelMode = mModuleSaveData.GetEnum<LabelMode>("label_mode");
    mAllowHoverTypingInput = mModuleSaveData.GetBool("allow_hover_typing_input");
+   mHideControls = mModuleSaveData.GetBool("hide_controls");
 
-   if (mForceNumOctaves)
-      RefreshOctaveCount();
+   UpdateControlsVisibility();
 }
 
 void KeyboardDisplay::SaveState(FileStreamOut& out)
@@ -419,9 +657,6 @@ void KeyboardDisplay::SaveState(FileStreamOut& out)
    out << GetModuleSaveStateRev();
 
    IDrawableModule::SaveState(out);
-
-   out << mNumOctaves;
-   out << mRootOctave;
 }
 
 void KeyboardDisplay::LoadState(FileStreamIn& in, int rev)
@@ -440,9 +675,10 @@ void KeyboardDisplay::LoadState(FileStreamIn& in, int rev)
       in >> mWidth;
       in >> mHeight;
    }
-   if (rev >= 2)
+   if (rev >= 2 && rev < 4) //these are dropdowns now, which load with the rest of the controls
    {
       in >> mNumOctaves;
       in >> mRootOctave;
+      ClampOctaveRange();
    }
 }

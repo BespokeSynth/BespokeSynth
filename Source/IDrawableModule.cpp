@@ -772,14 +772,16 @@ void IDrawableModule::OnClicked(float x, float y, bool right)
    TheSynth->MoveToFront(this);
 }
 
-bool IDrawableModule::MouseMoved(float x, float y)
+bool IDrawableModule::IsInResizeCorner(float x, float y)
 {
    float w, h;
    GetModuleDimensions(w, h);
-   if (mShowing && !Minimized() && IsResizable() && x > w - sResizeCornerSize && y > h - sResizeCornerSize && x <= w && y <= h)
-      mHoveringOverResizeHandle = true;
-   else
-      mHoveringOverResizeHandle = false;
+   return mShowing && !Minimized() && IsResizable() && x > w - sResizeCornerSize && y > h - sResizeCornerSize && x <= w && y <= h;
+}
+
+bool IDrawableModule::MouseMoved(float x, float y)
+{
+   mHoveringOverResizeHandle = IsInResizeCorner(x, y);
 
    if (!mShowing)
       return false;
