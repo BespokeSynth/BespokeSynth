@@ -1492,17 +1492,34 @@ void VSTPlugin::Process(double time)
             {
                auto msg = (*midiIt).getMessage();
                auto tMidi = time + (*midiIt).samplePosition * gInvSampleRateMs;
+               int voiceIdx = -1;
+               if (mUseVoiceAsChannel && msg.getChannel() >= 1 && msg.getChannel() <= kNumVoices)
+                  voiceIdx = msg.getChannel() - 1;
+               ModulationParameters modulation(mMidiOutModulation.GetPitchBend(voiceIdx), mMidiOutModulation.GetModWheel(voiceIdx), mMidiOutModulation.GetPressure(voiceIdx), 0);
+
                if (msg.isNoteOn())
                {
-                  mMidiOutCable->PlayNoteOutput(NoteMessage(tMidi, msg.getNoteNumber(), msg.getVelocity()));
+                  if (voiceIdx != -1)
+                     mMidiOutModulation.GetPitchBend(voiceIdx)->SetValue(0);
+                  mMidiOutCable->PlayNoteOutput(NoteMessage(tMidi, msg.getNoteNumber(), msg.getVelocity(), voiceIdx, modulation));
                }
                else if (msg.isNoteOff())
                {
-                  mMidiOutCable->PlayNoteOutput(NoteMessage(tMidi, msg.getNoteNumber(), 0));
+                  mMidiOutCable->PlayNoteOutput(NoteMessage(tMidi, msg.getNoteNumber(), 0, voiceIdx, modulation));
                }
                else if (msg.isController())
                {
-                  mMidiOutCable->SendCCOutput(msg.getControllerNumber(), msg.getControllerValue());
+                  if (msg.getControllerNumber() == mModwheelCC)
+                     mMidiOutModulation.GetModWheel(voiceIdx)->SetValue(msg.getControllerValue() / 127.0f);
+                  mMidiOutCable->SendCCOutput(msg.getControllerNumber(), msg.getControllerValue(), voiceIdx);
+               }
+               else if (msg.isPitchWheel())
+               {
+                  mMidiOutModulation.GetPitchBend(voiceIdx)->SetValue((msg.getPitchWheelValue() - 8192.0f) * (mPitchBendRange / 8192.0f));
+               }
+               else if (msg.isChannelPressure())
+               {
+                  mMidiOutModulation.GetPressure(voiceIdx)->SetValue(msg.getChannelPressureValue() / 127.0f);
                }
                midiIt++;
             }
