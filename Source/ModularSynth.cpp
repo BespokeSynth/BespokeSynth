@@ -2019,6 +2019,9 @@ bool ModularSynth::TouchPressed(int touchId, float screenX, float screenY)
    if (GetTopModalFocusItem() != nullptr || mMoveModule != nullptr) //leave these to the usual mouse handling
       return false;
 
+   if (!mGroupSelectedModules.empty()) //so that touches can drag the selection around, or tap away to deselect it
+      return false;
+
    for (auto it = mTouchListeners.rbegin(); it != mTouchListeners.rend(); ++it)
    {
       ITouchListener* listener = *it;

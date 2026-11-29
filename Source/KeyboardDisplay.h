@@ -60,11 +60,11 @@ public:
    //ITouchListener
    bool WantsTouch(float screenX, float screenY) override;
    void TouchPressed(int touchId, float screenX, float screenY) override;
-   void TouchMoved(int touchId, float screenX, float screenY) override {}
+   void TouchMoved(int touchId, float screenX, float screenY) override;
    void TouchReleased(int touchId) override;
 
    void CheckboxUpdated(Checkbox* checkbox, double time) override;
-   void DropdownUpdated(DropdownList* list, int oldVal, double time) override {}
+   void DropdownUpdated(DropdownList* list, int oldVal, double time) override;
 
    void LoadLayout(const ofxJSONElement& moduleInfo) override;
    void SetUpFromSaveData() override;
@@ -92,6 +92,7 @@ private:
    //IDrawableModule
    void DrawModule() override;
    void OnClicked(float x, float y, bool right) override;
+   bool MouseMoved(float x, float y) override;
    bool IsResizable() const override { return true; }
    void UpdateDrawOptions();
    float GetKeyboardYOffset() const { return mHideControls ? 0 : mControlsHeight; }
@@ -102,11 +103,19 @@ private:
    ofVec2f ScreenToLocal(float screenX, float screenY) const;
    void PressKey(int pressId, float x, float y);
    void ReleaseKey(int pressId);
+   void SlideKey(int pressId, float x, float y);
    bool IsPitchHeld(int pitch) const;
 
    static constexpr int kMousePressId = -1; //touch ids are >= 0
 
    static void SetPitchColor(int pitch, const KeyboardDrawOptions& options);
+
+   enum class LatchMode
+   {
+      Off,
+      Mono,
+      Poly
+   };
 
    enum class VelocityMode
    {
@@ -118,7 +127,10 @@ private:
    DropdownList* mRootOctaveSelector{ nullptr };
    int mNumOctaves{ 3 };
    DropdownList* mNumOctavesSelector{ nullptr };
-   Checkbox* mLatchCheckbox{ nullptr };
+   LatchMode mLatchMode{ LatchMode::Off };
+   DropdownList* mLatchModeSelector{ nullptr };
+   bool mSlide{ false };
+   Checkbox* mSlideCheckbox{ nullptr };
    Checkbox* mShowScaleCheckbox{ nullptr };
    VelocityMode mVelocityMode{ VelocityMode::ClickHeight };
    DropdownList* mVelocityModeSelector{ nullptr };
@@ -127,7 +139,6 @@ private:
    std::unordered_map<int, int> mHeldPitches{}; //press id (a touch, or the mouse) -> pitch it's holding down
    std::array<bool, 128> mLatchedPitches{};
    bool mAllowHoverTypingInput{ true };
-   bool mLatch{ false };
    bool mShowScale{ false };
    bool mHideLabels{ false };
    std::array<double, 128> mLastOnTime{};

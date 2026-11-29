@@ -71,7 +71,10 @@ void KeyboardDisplay::CreateUIControls()
    mNumOctavesSelector->DrawLabel(true);
    UIBLOCK_SHIFTRIGHT();
    UIBLOCK_SHIFTX(5);
-   CHECKBOX(mLatchCheckbox, "latch", &mLatch);
+   DROPDOWN(mLatchModeSelector, "latch", (int*)&mLatchMode, 50);
+   mLatchModeSelector->DrawLabel(true);
+   UIBLOCK_SHIFTRIGHT();
+   CHECKBOX(mSlideCheckbox, "slide", &mSlide);
    UIBLOCK_SHIFTRIGHT();
    CHECKBOX(mShowScaleCheckbox, "show scale", &mShowScale);
    UIBLOCK_SHIFTRIGHT();
@@ -84,15 +87,22 @@ void KeyboardDisplay::CreateUIControls()
       mRootOctaveSelector->AddLabel(NoteName(i * 12, false, true), i);
    for (int i = 1; i <= kMaxOctave; ++i)
       mNumOctavesSelector->AddLabel(ofToString(i), i);
+   mLatchModeSelector->AddLabel("off", (int)LatchMode::Off);
+   mLatchModeSelector->AddLabel("mono", (int)LatchMode::Mono);
+   mLatchModeSelector->AddLabel("poly", (int)LatchMode::Poly);
    mVelocityModeSelector->AddLabel("fixed", (int)VelocityMode::Fixed);
    mVelocityModeSelector->AddLabel("click height", (int)VelocityMode::ClickHeight);
+
+   //start wide enough to fit the controls. saved patches restore their own size after this
+   mWidth = MAX(mWidth, mVelocityModeSelector->GetRect(K(local)).getMaxX() + 3);
 }
 
 void KeyboardDisplay::UpdateControlsVisibility()
 {
    mRootOctaveSelector->SetShowing(!mHideControls);
    mNumOctavesSelector->SetShowing(!mHideControls);
-   mLatchCheckbox->SetShowing(!mHideControls);
+   mLatchModeSelector->SetShowing(!mHideControls);
+   mSlideCheckbox->SetShowing(!mHideControls);
    mShowScaleCheckbox->SetShowing(!mHideControls);
    mVelocityModeSelector->SetShowing(!mHideControls);
 }
@@ -110,7 +120,8 @@ void KeyboardDisplay::DrawModule()
 
    mRootOctaveSelector->Draw();
    mNumOctavesSelector->Draw();
-   mLatchCheckbox->Draw();
+   mLatchModeSelector->Draw();
+   mSlideCheckbox->Draw();
    mShowScaleCheckbox->Draw();
    mVelocityModeSelector->Draw();
 
@@ -155,6 +166,13 @@ void KeyboardDisplay::OnClicked(float x, float y, bool right)
       return;
 
    PressKey(kMousePressId, x, y);
+}
+
+bool KeyboardDisplay::MouseMoved(float x, float y)
+{
+   bool ret = IDrawableModule::MouseMoved(x, y);
+   SlideKey(kMousePressId, x, y);
+   return ret;
 }
 
 void KeyboardDisplay::MouseReleased()
@@ -231,9 +249,9 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
       return;
 
    double time = NextBufferTime(false);
-   if (mLatch)
+   if (mLatchMode == LatchMode::Mono)
    {
-      if (mHeldPitches.empty()) //the first key of a new chord replaces the latched chord
+      if (mHeldPitches.empty()) //the first key of a new chord replaces the latched chord, so the mouse latches one note at a time
       {
          int numLatched = 0;
          for (bool latched : mLatchedPitches)
@@ -263,6 +281,21 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
             PlayNote(NoteMessage(time, pitch, velocity));
       }
    }
+   else if (mLatchMode == LatchMode::Poly) //each key toggles its own latch
+   {
+      if (mLatchedPitches[pitch])
+      {
+         mLatchedPitches[pitch] = false;
+         if (!IsPitchHeld(pitch))
+            PlayNote(NoteMessage(time, pitch, 0));
+         mHeldPitches[pressId] = -1;
+         return;
+      }
+
+      mLatchedPitches[pitch] = true;
+      if (!IsPitchHeld(pitch))
+         PlayNote(NoteMessage(time, pitch, velocity));
+   }
    else
    {
       if (!IsPitchHeld(pitch) && !mLatchedPitches[pitch])
@@ -270,6 +303,39 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
    }
 
    mHeldPitches[pressId] = pitch;
+}
+
+//with slide enabled, moving a press onto another key moves its note there
+void KeyboardDisplay::SlideKey(int pressId, float x, float y)
+{
+   if (!mSlide || !IsEnabled())
+      return;
+
+   auto it = mHeldPitches.find(pressId);
+   if (it == mHeldPitches.end())
+      return;
+
+   int velocity = 127;
+   int pitch = GetPitchAt(x, y, velocity);
+   int oldPitch = it->second;
+   if (oldPitch == -1) //this press turned a latched note off, so it has nothing to slide
+      return;
+   if (pitch == -1 || pitch == oldPitch) //off the keyboard, keep the last key
+      return;
+
+   double time = NextBufferTime(false);
+   bool newPitchSounding = mLatchedPitches[pitch] || IsPitchHeld(pitch);
+   if (!newPitchSounding)
+      PlayNote(NoteMessage(time, pitch, velocity));
+   if (mLatchMode != LatchMode::Off)
+      mLatchedPitches[pitch] = true;
+
+   it->second = pitch;
+
+   if (mLatchMode != LatchMode::Off)
+      mLatchedPitches[oldPitch] = false; //the latched note slides along with the press
+   if (!mLatchedPitches[oldPitch] && !IsPitchHeld(oldPitch))
+      PlayNote(NoteMessage(time, oldPitch, 0));
 }
 
 void KeyboardDisplay::ReleaseKey(int pressId)
@@ -323,6 +389,12 @@ void KeyboardDisplay::TouchPressed(int touchId, float screenX, float screenY)
 {
    ofVec2f pos = ScreenToLocal(screenX, screenY);
    PressKey(touchId, pos.x, pos.y);
+}
+
+void KeyboardDisplay::TouchMoved(int touchId, float screenX, float screenY)
+{
+   ofVec2f pos = ScreenToLocal(screenX, screenY);
+   SlideKey(touchId, pos.x, pos.y);
 }
 
 void KeyboardDisplay::TouchReleased(int touchId)
@@ -526,11 +598,12 @@ void KeyboardDisplay::CheckboxUpdated(Checkbox* checkbox, double time)
          }
       }
    }
-   if (checkbox == mLatchCheckbox)
-   {
-      if (!mLatch)
-         ReleaseLatchedPitches();
-   }
+}
+
+void KeyboardDisplay::DropdownUpdated(DropdownList* list, int oldVal, double time)
+{
+   if (list == mLatchModeSelector && mLatchMode == LatchMode::Off)
+      ReleaseLatchedPitches();
 }
 
 void KeyboardDisplay::ReleaseLatchedPitches()
@@ -556,7 +629,7 @@ void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
 
    //these used to be save data settings, before they were controls on the module
    if (!moduleInfo["latch"].isNull())
-      mLatch = moduleInfo["latch"].asBool();
+      mLatchMode = moduleInfo["latch"].asBool() ? LatchMode::Mono : LatchMode::Off;
    if (!moduleInfo["show_scale"].isNull())
       mShowScale = moduleInfo["show_scale"].asBool();
    if (!moduleInfo["get_velocity_from_click_height"].isNull())
