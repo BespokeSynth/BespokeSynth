@@ -27,12 +27,14 @@
 
 #include "IDrawableModule.h"
 #include "NoteEffectBase.h"
+#include "ITouchListener.h"
 #include <unordered_map>
 
-class KeyboardDisplay : public IDrawableModule, public NoteEffectBase, public IKeyboardFocusListener
+class KeyboardDisplay : public IDrawableModule, public NoteEffectBase, public IKeyboardFocusListener, public ITouchListener
 {
 public:
    KeyboardDisplay();
+   ~KeyboardDisplay();
    static IDrawableModule* Create() { return new KeyboardDisplay(); }
    static bool AcceptsAudio() { return false; }
    static bool AcceptsNotes() { return true; }
@@ -52,6 +54,12 @@ public:
    void OnKeyPressed(int key, bool isRepeat) override;
    bool ShouldConsumeKey(int key) override;
    bool CanTakeFocus() override { return mAllowHoverTypingInput; }
+
+   //ITouchListener
+   bool WantsTouch(float screenX, float screenY) override;
+   void TouchPressed(int touchId, float screenX, float screenY) override;
+   void TouchMoved(int touchId, float screenX, float screenY) override {}
+   void TouchReleased(int touchId) override;
 
    void CheckboxUpdated(Checkbox* checkbox, double time) override;
 
@@ -85,13 +93,21 @@ private:
    void Resize(float w, float h) override;
    void RefreshOctaveCount();
    void UpdateDrawOptions();
+   int GetPitchAt(float x, float y, int& velocity);
+   ofVec2f ScreenToLocal(float screenX, float screenY) const;
+   void PressKey(int pressId, float x, float y);
+   void ReleaseKey(int pressId);
+   bool IsPitchHeld(int pitch) const;
+
+   static constexpr int kMousePressId = -1; //touch ids are >= 0
 
    static void SetPitchColor(int pitch, const KeyboardDrawOptions& options);
 
    int mRootOctave{ 3 };
    int mNumOctaves{ 3 };
    int mForceNumOctaves{ 0 };
-   int mPlayingMousePitch{ -1 };
+   std::unordered_map<int, int> mHeldPitches{}; //press id (a touch, or the mouse) -> pitch it's holding down
+   std::array<bool, 128> mLatchedPitches{};
    bool mAllowHoverTypingInput{ true };
    bool mLatch{ false };
    bool mShowScale{ false };

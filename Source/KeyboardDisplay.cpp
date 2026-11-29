@@ -30,10 +30,13 @@
 #include "FileStream.h"
 #include "QwertyToPitchMapping.h"
 #include "ModularSynth.h"
+#include "PatchCableSource.h"
+#include "QuickSpawnMenu.h"
 
 namespace
 {
    const float kKeyboardYOffset = 0;
+   const float kResizeHandleTouchSize = 20; //a bit bigger than the drawn handle, since fingers are less precise than the mouse
 }
 
 KeyboardDisplay::KeyboardDisplay()
@@ -44,6 +47,15 @@ KeyboardDisplay::KeyboardDisplay()
       mLastOnTime[i] = 0;
       mLastOffTime[i] = 0;
    }
+
+   if (TheSynth != nullptr)
+      TheSynth->AddTouchListener(this);
+}
+
+KeyboardDisplay::~KeyboardDisplay()
+{
+   if (TheSynth != nullptr)
+      TheSynth->RemoveTouchListener(this);
 }
 
 void KeyboardDisplay::CreateUIControls()
@@ -96,22 +108,33 @@ void KeyboardDisplay::OnClicked(float x, float y, bool right)
    if (IsHoveringOverResizeHandle() || !IsEnabled())
       return;
 
+   PressKey(kMousePressId, x, y);
+}
+
+void KeyboardDisplay::MouseReleased()
+{
+   IDrawableModule::MouseReleased();
+   ReleaseKey(kMousePressId);
+}
+
+int KeyboardDisplay::GetPitchAt(float x, float y, int& velocity)
+{
    int numKeys = TheScale->GetPitchesPerOctave() * mNumOctaves + 1;
    int rootKey = TheScale->GetPitchesPerOctave() * mRootOctave;
    UpdateDrawOptions();
 
-   double time = NextBufferTime(false);
    for (int pass = 0; pass < 2; ++pass)
    {
       for (int i = 0; i < numKeys; ++i)
       {
+         int pitch = i + rootKey;
+         if (pitch > 127)
+            break;
          bool isBlackKey;
-         if (GetKeyboardKeyRect(i + rootKey, isBlackKey, mDrawOptions).contains(x, y - kKeyboardYOffset))
+         if (GetKeyboardKeyRect(pitch, isBlackKey, mDrawOptions).contains(x, y - kKeyboardYOffset))
          {
             if ((pass == 0 && isBlackKey) || (pass == 1 && !isBlackKey))
             {
-               int pitch = i + rootKey;
-
                float minVelocityY;
                float maxVelocityY;
 
@@ -126,39 +149,137 @@ void KeyboardDisplay::OnClicked(float x, float y, bool right)
                   maxVelocityY = mHeight * .9f;
                }
 
-               int noteVelocity = 127;
+               velocity = 127;
                if (mGetVelocityFromClickHeight)
-                  noteVelocity = (int)ofMap(y, minVelocityY, maxVelocityY, 20, 127, K(clamp));
+                  velocity = (int)ofMap(y, minVelocityY, maxVelocityY, 20, 127, K(clamp));
 
-               if (mPlayingMousePitch == -1 || !mLatch)
-               {
-                  PlayNote(NoteMessage(time, pitch, noteVelocity));
-                  mPlayingMousePitch = pitch;
-               }
-               else
-               {
-                  bool newNote = (mPlayingMousePitch != pitch);
-                  if (newNote)
-                     PlayNote(NoteMessage(time, pitch, noteVelocity));
-                  PlayNote(NoteMessage(time, mPlayingMousePitch, 0));
-                  mPlayingMousePitch = newNote ? pitch : -1;
-               }
-               return;
+               return pitch;
             }
          }
       }
    }
+
+   return -1;
 }
 
-void KeyboardDisplay::MouseReleased()
+bool KeyboardDisplay::IsPitchHeld(int pitch) const
 {
-   IDrawableModule::MouseReleased();
-   if (mPlayingMousePitch != -1 && !mLatch)
+   for (const auto& held : mHeldPitches)
    {
-      double time = NextBufferTime(false);
-      PlayNote(NoteMessage(time, mPlayingMousePitch, 0));
-      mPlayingMousePitch = -1;
+      if (held.second == pitch)
+         return true;
    }
+   return false;
+}
+
+//each press (the mouse, or a finger) holds down its own key, so several fingers can play a chord
+void KeyboardDisplay::PressKey(int pressId, float x, float y)
+{
+   ReleaseKey(pressId); //in case we missed the release
+
+   int velocity = 127;
+   int pitch = GetPitchAt(x, y, velocity);
+   if (pitch == -1)
+      return;
+
+   double time = NextBufferTime(false);
+   if (mLatch)
+   {
+      if (mHeldPitches.empty()) //the first key of a new chord replaces the latched chord
+      {
+         int numLatched = 0;
+         for (bool latched : mLatchedPitches)
+            numLatched += latched ? 1 : 0;
+         bool tappedLoneLatchedPitch = (numLatched == 1 && mLatchedPitches[pitch]);
+
+         for (int i = 0; i < (int)mLatchedPitches.size(); ++i)
+         {
+            if (mLatchedPitches[i])
+            {
+               mLatchedPitches[i] = false;
+               PlayNote(NoteMessage(time, i, 0));
+            }
+         }
+
+         if (tappedLoneLatchedPitch) //tapping the only latched key turns it off
+         {
+            mHeldPitches[pressId] = -1;
+            return;
+         }
+      }
+
+      if (!mLatchedPitches[pitch])
+      {
+         mLatchedPitches[pitch] = true;
+         if (!IsPitchHeld(pitch))
+            PlayNote(NoteMessage(time, pitch, velocity));
+      }
+   }
+   else
+   {
+      if (!IsPitchHeld(pitch) && !mLatchedPitches[pitch])
+         PlayNote(NoteMessage(time, pitch, velocity));
+   }
+
+   mHeldPitches[pressId] = pitch;
+}
+
+void KeyboardDisplay::ReleaseKey(int pressId)
+{
+   auto it = mHeldPitches.find(pressId);
+   if (it == mHeldPitches.end())
+      return;
+
+   int pitch = it->second;
+   mHeldPitches.erase(it);
+   if (pitch != -1 && !mLatchedPitches[pitch] && !IsPitchHeld(pitch))
+      PlayNote(NoteMessage(NextBufferTime(false), pitch, 0));
+}
+
+ofVec2f KeyboardDisplay::ScreenToLocal(float screenX, float screenY) const
+{
+   ModuleContainer* container = GetOwningContainer();
+   return ofVec2f(TheSynth->GetMouseX(container, screenX), TheSynth->GetMouseY(container, screenY)) - GetPosition();
+}
+
+bool KeyboardDisplay::WantsTouch(float screenX, float screenY)
+{
+   if (IsDeleted() || !IsEnabled() || !IsShowing() || Minimized() || !IsVisible())
+      return false;
+
+   //the other interaction modes have their own uses for touches on modules
+   if (TheSynth->GetTouchInteractionMode() != TouchInteractionMode::Click || TheQuickSpawnMenu->IsShowing() || TheSynth->ShouldTouchAlwaysClick(screenX, screenY))
+      return false;
+
+   ModuleContainer* container = GetOwningContainer();
+   if (container == nullptr)
+      return false;
+   float containerX = TheSynth->GetMouseX(container, screenX);
+   float containerY = TheSynth->GetMouseY(container, screenY);
+
+   ofVec2f pos = ScreenToLocal(screenX, screenY);
+   if (pos.x < 0 || pos.y < kKeyboardYOffset || pos.x > mWidth || pos.y > mHeight)
+      return false;
+   if (pos.x > mWidth - kResizeHandleTouchSize && pos.y > mHeight - kResizeHandleTouchSize) //leave the resize handle to the usual mouse handling
+      return false;
+   for (auto* source : GetPatchCableSources())
+   {
+      if (source->TestHover(containerX, containerY))
+         return false;
+   }
+
+   return container->GetModuleAt(containerX, containerY) == this; //could be covered by another module
+}
+
+void KeyboardDisplay::TouchPressed(int touchId, float screenX, float screenY)
+{
+   ofVec2f pos = ScreenToLocal(screenX, screenY);
+   PressKey(touchId, pos.x, pos.y);
+}
+
+void KeyboardDisplay::TouchReleased(int touchId)
+{
+   ReleaseKey(touchId);
 }
 
 //static
@@ -378,6 +499,8 @@ void KeyboardDisplay::CheckboxUpdated(Checkbox* checkbox, double time)
       {
          mNoteOutput.Flush(NextBufferTime(false));
          mKeyPressRegister.clear();
+         mHeldPitches.clear();
+         mLatchedPitches.fill(false);
          for (int i = 0; i < 128; ++i)
          {
             mLastOnTime[i] = 0;
@@ -409,6 +532,20 @@ void KeyboardDisplay::SetUpFromSaveData()
    mHideLabels = mModuleSaveData.GetBool("hide_labels");
    mGetVelocityFromClickHeight = mModuleSaveData.GetBool("get_velocity_from_click_height");
    mAllowHoverTypingInput = mModuleSaveData.GetBool("allow_hover_typing_input");
+
+   if (!mLatch) //let go of anything that was latched
+   {
+      double time = NextBufferTime(false);
+      for (int pitch = 0; pitch < (int)mLatchedPitches.size(); ++pitch)
+      {
+         if (mLatchedPitches[pitch])
+         {
+            mLatchedPitches[pitch] = false;
+            if (!IsPitchHeld(pitch))
+               PlayNote(NoteMessage(time, pitch, 0));
+         }
+      }
+   }
 
    if (mForceNumOctaves)
       RefreshOctaveCount();
