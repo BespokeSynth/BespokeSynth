@@ -278,6 +278,7 @@ private:
     * Midi and MultiOut support
     */
    AdditionalNoteCable* mMidiOutCable{ nullptr };
+   Modulations mMidiOutModulation{ true }; //pitch bend/mod wheel/pressure from the plugin's midi output, per channel when mUseVoiceAsChannel (MPE)
 
    bool mWantOpenVstWindow{ false };
 
