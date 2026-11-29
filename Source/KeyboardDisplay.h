@@ -74,13 +74,21 @@ public:
 
    bool IsEnabled() const override { return mEnabled; }
 
+   enum class LabelMode
+   {
+      None,
+      Octaves, //the C of each octave
+      Roots, //the root of the current scale
+      All
+   };
+
    struct KeyboardDrawOptions
    {
       float mWidth{ 300 };
       float mHeight{ 100 };
       int mNumOctaves{ 3 };
       int mRootOctave{ 3 };
-      bool mHideLabels{ false };
+      LabelMode mLabelMode{ LabelMode::Octaves };
       bool mShowScale{ false };
       bool mEnabled{ true };
    };
@@ -109,6 +117,7 @@ private:
    static constexpr int kMousePressId = -1; //touch ids are >= 0
 
    static void SetPitchColor(int pitch, const KeyboardDrawOptions& options);
+   static std::string GetKeyLabel(int pitch, LabelMode mode);
 
    enum class LatchMode
    {
@@ -123,7 +132,7 @@ private:
       ClickHeight
    };
 
-   int mRootOctave{ 4 };
+   int mRootOctave{ 3 };
    DropdownList* mRootOctaveSelector{ nullptr };
    int mNumOctaves{ 3 };
    DropdownList* mNumOctavesSelector{ nullptr };
@@ -132,7 +141,7 @@ private:
    bool mSlide{ false };
    Checkbox* mSlideCheckbox{ nullptr };
    Checkbox* mShowScaleCheckbox{ nullptr };
-   VelocityMode mVelocityMode{ VelocityMode::ClickHeight };
+   VelocityMode mVelocityMode{ VelocityMode::Fixed };
    DropdownList* mVelocityModeSelector{ nullptr };
    bool mHideControls{ false };
    float mControlsHeight{ 0 };
@@ -140,7 +149,7 @@ private:
    std::array<bool, 128> mLatchedPitches{};
    bool mAllowHoverTypingInput{ true };
    bool mShowScale{ false };
-   bool mHideLabels{ false };
+   LabelMode mLabelMode{ LabelMode::Octaves };
    std::array<double, 128> mLastOnTime{};
    std::array<double, 128> mLastOffTime{};
    std::unordered_map<int, int> mKeyPressRegister{};

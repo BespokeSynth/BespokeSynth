@@ -135,7 +135,7 @@ void KeyboardDisplay::UpdateDrawOptions()
    mDrawOptions.mHeight = mHeight - GetKeyboardYOffset();
    mDrawOptions.mNumOctaves = mNumOctaves;
    mDrawOptions.mRootOctave = mRootOctave;
-   mDrawOptions.mHideLabels = mHideLabels;
+   mDrawOptions.mLabelMode = mLabelMode;
    mDrawOptions.mShowScale = mShowScale;
    mDrawOptions.mEnabled = IsEnabled();
 }
@@ -464,16 +464,31 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
       }
    }
 
-   float keySpace = (float)options.mWidth / ((float)numKeys - options.mNumOctaves * 5);
-
-   int oct = options.mRootOctave;
-   if (keySpace > 16 && options.mHeight > 34 && !options.mHideLabels)
+   if (options.mLabelMode != LabelMode::None && options.mHeight > 34)
    {
-      for (int i = 0; i < numKeys && oct * 12 <= 127; i += 7)
+      for (int pitch = rootKey; pitch < rootKey + numKeys && pitch <= 127; ++pitch)
       {
-         ofSetColor(108, 37, 62, 255);
-         DrawTextNormal(NoteName(oct * 12, false, true), keySpace * 0.5f - 6.5f + i * keySpace, options.mHeight - 8, 12);
-         oct++;
+         std::string label = GetKeyLabel(pitch, options.mLabelMode);
+         if (label.empty())
+            continue;
+
+         bool isBlackKey;
+         ofRectangle key = GetKeyboardKeyRect(pitch, isBlackKey, options);
+         float size = 12;
+         float width = GetStringWidth(label, size);
+         if (width > key.width - 2) //shrink to fit narrow keys
+         {
+            size *= (key.width - 2) / width;
+            width = GetStringWidth(label, size);
+         }
+         if (size < 6)
+            continue;
+
+         if (isBlackKey)
+            ofSetColor(220, 170, 190, 255);
+         else
+            ofSetColor(108, 37, 62, 255);
+         DrawTextNormal(label, key.x + (key.width - width) / 2, key.getMaxY() - 8, size);
       }
    }
 
@@ -501,6 +516,23 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
 
    ofPopMatrix();
    ofPopStyle();
+}
+
+//static
+std::string KeyboardDisplay::GetKeyLabel(int pitch, LabelMode mode)
+{
+   switch (mode)
+   {
+      case LabelMode::None:
+         return "";
+      case LabelMode::Octaves:
+         return pitch % 12 == 0 ? NoteName(pitch, false, true) : "";
+      case LabelMode::Roots:
+         return TheScale->IsRoot(pitch) ? NoteName(pitch, false, true) : "";
+      case LabelMode::All:
+         return NoteName(pitch, false, pitch % 12 == 0); //octave numbers only on the Cs, to keep labels short
+   }
+   return "";
 }
 
 //static
@@ -623,7 +655,16 @@ void KeyboardDisplay::ReleaseLatchedPitches()
 void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
 {
    mModuleSaveData.LoadString("target", moduleInfo);
-   mModuleSaveData.LoadBool("hide_labels", moduleInfo, false);
+   //"hide_labels" was replaced by "label_mode"
+   LabelMode defaultLabelMode = LabelMode::Octaves;
+   if (!moduleInfo["hide_labels"].isNull() && moduleInfo["hide_labels"].asBool())
+      defaultLabelMode = LabelMode::None;
+   EnumMap labelModeMap;
+   labelModeMap["none"] = (int)LabelMode::None;
+   labelModeMap["octaves"] = (int)LabelMode::Octaves;
+   labelModeMap["roots"] = (int)LabelMode::Roots;
+   labelModeMap["all"] = (int)LabelMode::All;
+   mModuleSaveData.LoadEnum<LabelMode>("label_mode", moduleInfo, (int)defaultLabelMode, nullptr, &labelModeMap);
    mModuleSaveData.LoadBool("allow_hover_typing_input", moduleInfo, true);
    mModuleSaveData.LoadBool("hide_controls", moduleInfo, false);
 
@@ -641,7 +682,7 @@ void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
 void KeyboardDisplay::SetUpFromSaveData()
 {
    SetUpPatchCables(mModuleSaveData.GetString("target"));
-   mHideLabels = mModuleSaveData.GetBool("hide_labels");
+   mLabelMode = mModuleSaveData.GetEnum<LabelMode>("label_mode");
    mAllowHoverTypingInput = mModuleSaveData.GetBool("allow_hover_typing_input");
    mHideControls = mModuleSaveData.GetBool("hide_controls");
 
