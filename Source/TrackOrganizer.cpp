@@ -70,12 +70,14 @@ void TrackOrganizer::CreateUIControls()
 
    mEnabledCable = new PatchCableSource(this, kConnectionType_UIControl);
    mEnabledCable->SetManualPosition(cableX, cableY);
+   mEnabledCable->SetTooltip("enabled");
    cableX += 12;
 
    mSnapshotsCable = new PatchCableSource(this, kConnectionType_Special);
    mSnapshotsCable->AddTypeFilter("snapshots");
    mSnapshotsCable->SetColor(cableColor);
    mSnapshotsCable->SetManualPosition(cableX, cableY);
+   mSnapshotsCable->SetTooltip("snapshots");
    AddPatchCableSource(mSnapshotsCable);
    cableX += 12;
 
@@ -92,6 +94,7 @@ void TrackOrganizer::CreateUIControls()
       mControlModuleCables[i] = new PatchCableSource(this, kConnectionType_Special);
       mControlModuleCables[i]->SetColor(cableColor);
       mControlModuleCables[i]->SetManualPosition(cableX, cableY);
+      mControlModuleCables[i]->SetTooltip("control module " + ofToString(i + 1));
       AddPatchCableSource(mControlModuleCables[i]);
       cableX += 12;
    }
@@ -102,6 +105,7 @@ void TrackOrganizer::CreateUIControls()
    mRecorderCable->SetPredicateFilter(IsOfType<IInputRecordable*>);
    mRecorderCable->SetColor(cableColor);
    mRecorderCable->SetManualPosition(cableX, cableY);
+   mRecorderCable->SetTooltip("recorder");
    AddPatchCableSource(mRecorderCable);
    cableX += 12;
 
@@ -109,6 +113,7 @@ void TrackOrganizer::CreateUIControls()
    mGainCable->AddTypeFilter("gain");
    mGainCable->SetColor(cableColor);
    mGainCable->SetManualPosition(cableX, cableY);
+   mGainCable->SetTooltip("gain");
    AddPatchCableSource(mGainCable);
    cableX += 12;
 
@@ -116,6 +121,7 @@ void TrackOrganizer::CreateUIControls()
    mSendCable->AddTypeFilter("send");
    mSendCable->SetColor(cableColor);
    mSendCable->SetManualPosition(cableX, cableY);
+   mSendCable->SetTooltip("send");
    cableX += 12;
 
    cableX += 10;
@@ -124,6 +130,7 @@ void TrackOrganizer::CreateUIControls()
    mOtherTrackModulesCable->SetColor(cableColor);
    mOtherTrackModulesCable->SetManualPosition(cableX, cableY);
    mOtherTrackModulesCable->SetAllowMultipleTargets(true);
+   mOtherTrackModulesCable->SetTooltip("other modules in track", !K(showTargetName));
    AddPatchCableSource(mOtherTrackModulesCable);
 
    for (size_t i = 0; i < mGridInterfaceCables.size(); ++i)
@@ -132,6 +139,7 @@ void TrackOrganizer::CreateUIControls()
       mGridInterfaceCables[i]->SetPredicateFilter(IsOfType<IAbletonGridController*>);
       mGridInterfaceCables[i]->SetColor(cableColor);
       mGridInterfaceCables[i]->SetManualPosition(controlModuleCablePos.x + i * 12, controlModuleCablePos.y + 12);
+      mGridInterfaceCables[i]->SetTooltip("grid interface " + ofToString(i + 1));
       AddPatchCableSource(mGridInterfaceCables[i]);
    }
 
@@ -142,6 +150,7 @@ void TrackOrganizer::CreateUIControls()
 
    mSoundSelectorCable = new PatchCableSource(this, kConnectionType_UIControl);
    mSoundSelectorCable->SetManualPosition(cableX, cableY);
+   mSoundSelectorCable->SetTooltip("sound selector");
    AddPatchCableSource(mSoundSelectorCable);
    cableY += 12;
 
@@ -293,101 +302,8 @@ void TrackOrganizer::DrawModuleDecoration(IDrawableModule* module)
 
 void TrackOrganizer::DrawModuleUnclipped()
 {
-   std::string tooltip = "";
-   PatchCableSource* hoverCable = nullptr;
-
-   if (mSnapshotsCable->IsHovered())
-   {
-      hoverCable = mSnapshotsCable;
-      tooltip = "snapshots";
-   }
-
-   if (mSoundSelectorCable->IsHovered())
-   {
-      hoverCable = mSoundSelectorCable;
-      tooltip = "sound selector";
-   }
-
-   if (mEnabledCable->IsHovered())
-   {
-      hoverCable = mEnabledCable;
-      tooltip = "enabled";
-   }
-
-   for (int i = 0; i < (int)mControlModuleCables.size(); ++i)
-   {
-      if (mControlModuleCables[i]->IsHovered())
-      {
-         hoverCable = mControlModuleCables[i];
-         tooltip = "control module " + ofToString(i + 1);
-      }
-      if (mGridInterfaceCables[i]->IsHovered())
-      {
-         hoverCable = mGridInterfaceCables[i];
-         tooltip = "grid interface " + ofToString(i + 1);
-      }
-   }
-
-   if (mRecorderCable->IsHovered())
-   {
-      hoverCable = mRecorderCable;
-      tooltip = "recorder";
-   }
-
-   if (mGainCable->IsHovered())
-   {
-      hoverCable = mGainCable;
-      tooltip = "gain";
-   }
-
-   if (mSendCable->IsHovered())
-   {
-      hoverCable = mSendCable;
-      tooltip = "send";
-   }
-
-   if (mOtherTrackModulesCable->IsHovered())
-   {
-      hoverCable = mOtherTrackModulesCable;
-      tooltip = "other modules in track";
-   }
-
-   if (hoverCable != nullptr)
-   {
-      if (hoverCable != mOtherTrackModulesCable)
-      {
-         IClickable* target = hoverCable->GetTarget();
-         if (target != nullptr)
-            tooltip += std::string(": ") + target->Name();
-      }
-
-      float width = GetStringWidth(tooltip);
-
-      const ofVec2f kTooltipOffset(15, 8);
-      ofVec2f pos = hoverCable->GetPosition() - GetPosition() + kTooltipOffset;
-
-      ofFill();
-      ofSetColor(50, 50, 50);
-      ofRect(pos.x, pos.y, width + 10, 15);
-
-      ofNoFill();
-      ofSetColor(255, 255, 255);
-      ofRect(pos.x, pos.y, width + 10, 15);
-
-      ofSetColor(255, 255, 255);
-      DrawTextNormal(tooltip, pos.x + 5, pos.y + 12);
-   }
-
    if (gHoveredModule == this && !TheSynth->GetGroupSelectedModules().empty())
-   {
-      ofPushStyle();
-      ofSetColor(50, 50, 50);
-      ofFill();
-      ofRect(3, 3, 150, 24);
-      ofSetColor(255, 255, 255);
-      DrawTextNormal("press enter to add\ncurrently selected modules", 5, 12);
-      ofPopStyle();
-   }
+      TheSynth->SetNextDrawTooltip("press enter to add\ncurrently selected modules", this, ofVec2f(3, 3));
 }
 
 void TrackOrganizer::Poll()

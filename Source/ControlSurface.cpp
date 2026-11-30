@@ -201,6 +201,7 @@ void ControlSurface::CreateUIControls()
    mSessionOrganizerCable->AddTypeFilter("sessionorganizer");
    mSessionOrganizerCable->SetColor(cableColor);
    mSessionOrganizerCable->SetManualPosition(8, kCableAreaTop + 10);
+   mSessionOrganizerCable->SetTooltip("sessionorganizer");
    AddPatchCableSource(mSessionOrganizerCable);
 
    int cableX = 30;
@@ -211,6 +212,7 @@ void ControlSurface::CreateUIControls()
       mGlobalControlModuleCables[i] = new PatchCableSource(this, kConnectionType_Special);
       mGlobalControlModuleCables[i]->SetColor(cableColor);
       mGlobalControlModuleCables[i]->SetManualPosition(cableX, cableY);
+      mGlobalControlModuleCables[i]->SetTooltip("global module " + ofToString(i));
       AddPatchCableSource(mGlobalControlModuleCables[i]);
       cableX += 12;
    }
@@ -222,6 +224,7 @@ void ControlSurface::CreateUIControls()
    mSongBuilderCable->AddTypeFilter("songbuilder");
    mSongBuilderCable->SetColor(cableColor);
    mSongBuilderCable->SetManualPosition(cableX, cableY);
+   mSongBuilderCable->SetTooltip("song builder");
    AddPatchCableSource(mSongBuilderCable);
 
    cableX += 20;
@@ -230,6 +233,7 @@ void ControlSurface::CreateUIControls()
    mOutputGainCable->AddTypeFilter("gain");
    mOutputGainCable->SetColor(cableColor);
    mOutputGainCable->SetManualPosition(cableX, cableY);
+   mOutputGainCable->SetTooltip("output gain");
    AddPatchCableSource(mOutputGainCable);
 
    for (size_t i = 0; i < mGlobalGridInterfaceCables.size(); ++i)
@@ -238,6 +242,7 @@ void ControlSurface::CreateUIControls()
       mGlobalGridInterfaceCables[i]->SetPredicateFilter(IsOfType<IAbletonGridController*>);
       mGlobalGridInterfaceCables[i]->SetColor(cableColor);
       mGlobalGridInterfaceCables[i]->SetManualPosition(controlModuleCablePos.x + i * 12, controlModuleCablePos.y + 12);
+      mGlobalGridInterfaceCables[i]->SetTooltip("grid interface " + ofToString(i));
       AddPatchCableSource(mGlobalGridInterfaceCables[i]);
    }
 }
@@ -291,68 +296,6 @@ void ControlSurface::DrawModuleUnclipped()
       DrawDisplayModuleRect(controlModule->GetRect(), 3);
       ofPopMatrix();
       ofPopStyle();
-   }
-
-   std::string tooltip = "";
-   const PatchCableSource* hoverCable = nullptr;
-
-   if (mSessionOrganizerCable->IsHovered())
-   {
-      hoverCable = mSessionOrganizerCable;
-      tooltip = "sessionorganizer";
-   }
-
-   for (int i = 0; i < (int)mGlobalControlModuleCables.size(); ++i)
-   {
-      if (mGlobalControlModuleCables[i]->IsHovered())
-      {
-         hoverCable = mGlobalControlModuleCables[i];
-         tooltip = "global module " + ofToString(i);
-      }
-   }
-
-   for (int i = 0; i < (int)mGlobalGridInterfaceCables.size(); ++i)
-   {
-      if (mGlobalGridInterfaceCables[i]->IsHovered())
-      {
-         hoverCable = mGlobalGridInterfaceCables[i];
-         tooltip = "grid interface " + ofToString(i);
-      }
-   }
-
-   if (mSongBuilderCable->IsHovered())
-   {
-      hoverCable = mSongBuilderCable;
-      tooltip = "song builder";
-   }
-
-   if (mOutputGainCable->IsHovered())
-   {
-      hoverCable = mOutputGainCable;
-      tooltip = "output gain";
-   }
-
-   if (hoverCable != nullptr)
-   {
-      IClickable* target = hoverCable->GetTarget();
-      if (target != nullptr)
-         tooltip += std::string(": ") + target->Name();
-
-      float width = GetStringWidth(tooltip);
-
-      const ofVec2f kTooltipOffset(15, 8);
-      ofVec2f pos = hoverCable->GetPosition() - GetPosition() + kTooltipOffset;
-
-      ofFill();
-      ofSetColor(50, 50, 50);
-      ofRect(pos.x, pos.y, width + 10, 15);
-
-      ofNoFill();
-      ofSetColor(255, 255, 255);
-      ofRect(pos.x, pos.y, width + 10, 15);
-
-      ofSetColor(255, 255, 255);
-      DrawTextNormal(tooltip, pos.x + 5, pos.y + 12);
    }
 
    if (mShowLCDOnScreen)

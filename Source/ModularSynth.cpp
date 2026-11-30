@@ -45,6 +45,7 @@
 using namespace juce::gl;
 
 #include "nanovg/nanovg.h"
+#include "Tooltip.h"
 #define NANOVG_GLES2_IMPLEMENTATION
 #include "nanovg/nanovg_gl.h"
 #include "nanovg/nanovg_gl_utils.h"
@@ -803,13 +804,16 @@ void ModularSynth::Draw()
       ofPopMatrix();
    }
 
-   std::string tooltip = "";
+   std::string tooltip;
    ModuleContainer* tooltipContainer = nullptr;
-   ofVec2f tooltipPos(FLT_MAX, FLT_MAX);
-   if (mNextDrawTooltip != "")
+   ofVec2f tooltipTextPos; //where the text starts, unless tooltipBoxPos is set
+   ofVec2f tooltipBoxPos(FLT_MAX, FLT_MAX); //top-left of the box
+   if (!mNextDrawTooltip.mText.empty())
    {
-      tooltip = mNextDrawTooltip;
-      tooltipContainer = &mModuleContainer;
+      tooltip = std::move(mNextDrawTooltip.mText);
+      tooltipContainer = mNextDrawTooltip.mContainer;
+      tooltipBoxPos = mNextDrawTooltip.mBoxPos;
+      tooltipTextPos.set(GetMouseX(tooltipContainer) + 25, GetMouseY(tooltipContainer) + 30); //used if no box position was requested
    }
    else if (HelpDisplay::sShowTooltips &&
 #if BESPOKE_MOBILE
@@ -861,71 +865,46 @@ void ModularSynth::Draw()
 
          if (tooltipContainer != nullptr)
          {
-            tooltipPos.x = gHoveredModule->GetRect().getMaxX() + 10;
-            tooltipPos.y = GetMouseY(tooltipContainer) + 7;
+            tooltipTextPos.x = gHoveredModule->GetRect().getMaxX() + 10;
+            tooltipTextPos.y = GetMouseY(tooltipContainer) + 7;
          }
       }
       else if (hasValidHoveredControl && !gHoveredUIControl->IsMouseDown())
       {
          tooltip = helpDisplay->GetUIControlTooltip(gHoveredUIControl);
          tooltipContainer = gHoveredUIControl->GetModuleParent()->GetOwningContainer();
-         tooltipPos.x = gHoveredUIControl->GetRect().getMaxX() + 10;
-         tooltipPos.y = GetMouseY(tooltipContainer) + 18;
+         tooltipTextPos.x = gHoveredUIControl->GetRect().getMaxX() + 10;
+         tooltipTextPos.y = GetMouseY(tooltipContainer) + 18;
       }
    }
 
-   mNextDrawTooltip = "";
+   mNextDrawTooltip.mText.clear();
 
    if (tooltip != "" && tooltipContainer != nullptr)
    {
-      if (tooltipPos.x == FLT_MAX)
-      {
-         tooltipPos.x = GetMouseX(tooltipContainer) + 25;
-         tooltipPos.y = GetMouseY(tooltipContainer) + 30;
-      }
-
       ofPushMatrix();
       float scale = tooltipContainer->GetDrawScale();
       ofVec2f offset = tooltipContainer->GetDrawOffset();
       ofScale(scale, scale, scale);
       ofTranslate(offset.x, offset.y);
 
-      float maxWidth = 300;
+      const Tooltip::Layout layout = Tooltip::Measure(tooltip);
 
-      float fontSize = 13;
-      nvgFontFaceId(gNanoVG, gFont.GetFontHandle());
-      nvgFontSize(gNanoVG, fontSize);
-      float bounds[4];
-      nvgTextBoxBounds(gNanoVG, tooltipPos.x, tooltipPos.y, maxWidth, tooltip.c_str(), nullptr, bounds);
-      float padding = 3;
-      ofRectangle rect(bounds[0] - padding, bounds[1] - padding, bounds[2] - bounds[0] + padding * 2, bounds[3] - bounds[1] + padding * 2);
+      if (tooltipBoxPos.x == FLT_MAX)
+         tooltipBoxPos = tooltipTextPos - layout.mTextOffset;
 
       float minX = 5 - offset.x;
-      float maxX = ofGetWidth() / scale - rect.width - 5 - offset.x;
+      float maxX = ofGetWidth() / scale - layout.mSize.x - 5 - offset.x;
       float minY = 5 - offset.y;
-      float maxY = ofGetHeight() / scale - rect.height - 5 - offset.y;
+      float maxY = ofGetHeight() / scale - layout.mSize.y - 5 - offset.y;
 
-      float onscreenRectX = ofClamp(rect.x, minX, maxX);
-      if (onscreenRectX < rect.x)
-      {
-         tooltipPos.y += 20;
-         rect.y += 20;
-      }
-      float onscreenRectY = ofClamp(rect.y, minY, maxY);
+      float onscreenX = ofClamp(tooltipBoxPos.x, minX, maxX);
+      if (onscreenX < tooltipBoxPos.x) //pushed left, so move it down to get out from under the mouse
+         tooltipBoxPos.y += 20;
+      tooltipBoxPos.x = onscreenX;
+      tooltipBoxPos.y = ofClamp(tooltipBoxPos.y, minY, maxY);
 
-      float tooltipBackgroundAlpha = 180;
-
-      ofFill();
-      ofSetColor(50, 50, 50, tooltipBackgroundAlpha);
-      ofRect(onscreenRectX, onscreenRectY, rect.width, rect.height);
-
-      ofNoFill();
-      ofSetColor(255, 255, 255, tooltipBackgroundAlpha);
-      ofRect(onscreenRectX, onscreenRectY, rect.width, rect.height);
-
-      ofSetColor(255, 255, 255);
-      //DrawTextNormal(tooltip, x + 5, y + 12);
-      gFont.DrawStringWrap(tooltip, fontSize, tooltipPos.x + (onscreenRectX - rect.x), tooltipPos.y + (onscreenRectY - rect.y), maxWidth);
+      Tooltip::DrawBox(tooltip, tooltipBoxPos, layout);
 
       ofPopMatrix();
    }
@@ -1418,6 +1397,20 @@ float ModularSynth::GetMouseX(ModuleContainer* context, float rawX /*= FLT_MAX*/
 float ModularSynth::GetMouseY(ModuleContainer* context, float rawY /*= FLT_MAX*/)
 {
    return GetScreenSpaceMouseY(context, rawY) / context->GetDrawScale() - context->GetDrawOffset().y;
+}
+
+void ModularSynth::SetNextDrawTooltip(std::string tooltip, ModuleContainer* container, ofVec2f boxPos)
+{
+   if (tooltip.empty())
+      return;
+   mNextDrawTooltip.mText = std::move(tooltip);
+   mNextDrawTooltip.mContainer = container != nullptr ? container : &mModuleContainer;
+   mNextDrawTooltip.mBoxPos = boxPos;
+}
+
+void ModularSynth::SetNextDrawTooltip(std::string tooltip, IDrawableModule* module, ofVec2f localBoxPos)
+{
+   SetNextDrawTooltip(std::move(tooltip), module->GetOwningContainer(), module->GetPosition() + localBoxPos);
 }
 
 void ModularSynth::SetMousePosition(ModuleContainer* context, float x, float y)

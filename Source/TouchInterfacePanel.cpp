@@ -41,6 +41,7 @@
 #include "Slider.h"
 #include "SynthGlobals.h"
 #include "TitleBar.h"
+#include "Tooltip.h"
 #include "nanovg/nanovg.h"
 
 namespace
@@ -1370,31 +1371,23 @@ void TouchInterfacePanel::DrawTooltip() const
    const std::string tooltip = TheTitleBar->GetHelpDisplay()->GetUIControlTooltip(newest->mControl);
    const ofRectangle label = GetLabelRect(slot);
    const ofRectangle content = GetContentRect();
-   const float kFontSize = 18;
-   const float kPadding = 8;
-   const float maxWidth = MIN(360, content.width - kPadding * 2);
 
-   nvgFontFaceId(gNanoVG, gFont.GetFontHandle());
-   nvgFontSize(gNanoVG, kFontSize);
-   float bounds[4];
-   nvgTextBoxBounds(gNanoVG, 0, 0, maxWidth, tooltip.c_str(), nullptr, bounds);
+   //bigger, to be readable at arm's length
+   Tooltip::Style style;
+   style.mFontSize = 18;
+   style.mPadding = 8;
+   style.mCornerRadius = 4;
+   style.mBackgroundAlpha = 240;
+   style.mMaxWidth = MIN(360, content.width - style.mPadding * 2);
+
+   const Tooltip::Layout layout = Tooltip::Measure(tooltip, style);
 
    //above the name, so that it isn't under the finger
-   ofRectangle rect(0, 0, bounds[2] - bounds[0] + kPadding * 2, bounds[3] - bounds[1] + kPadding * 2);
-   rect.x = ofClamp(label.getCenter().x - rect.width / 2, content.x, content.getMaxX() - rect.width);
-   rect.y = MAX(label.y - 24 - rect.height, content.y);
+   ofVec2f pos;
+   pos.x = ofClamp(label.getCenter().x - layout.mSize.x / 2, content.x, content.getMaxX() - layout.mSize.x);
+   pos.y = MAX(label.y - 24 - layout.mSize.y, content.y);
 
-   ofPushStyle();
-   ofFill();
-   ofSetColor(50, 50, 50, 240);
-   ofRect(rect, 4);
-   ofNoFill();
-   ofSetColor(255, 255, 255, 180);
-   ofSetLineWidth(1);
-   ofRect(rect, 4);
-   ofSetColor(255, 255, 255);
-   gFont.DrawStringWrap(tooltip, kFontSize, rect.x + kPadding - bounds[0], rect.y + kPadding - bounds[1], maxWidth);
-   ofPopStyle();
+   Tooltip::DrawBox(tooltip, pos, layout, style);
 }
 
 //skips the usual module frame, since its background would make us too opaque

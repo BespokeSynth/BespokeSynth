@@ -919,3 +919,31 @@ float RetinaTrueTypeFont::GetStringHeight(std::string str, float size)
    float lineHeight = bounds[3] - bounds[1];
    return lineHeight;
 }
+
+ofRectangle RetinaTrueTypeFont::GetStringWrapBounds(const std::string& str, float size, float width)
+{
+   if (!mLoaded)
+      return ofRectangle(0, 0, str.size() * 12, size);
+
+   NVGcontext* vg;
+   int handle;
+   if (TheSynth->GetOpenGLContext()->getCurrentContext() != nullptr)
+   {
+      vg = gNanoVG;
+      handle = mFontHandle;
+   }
+   else
+   {
+      vg = gNanoVGRenderContexts[(int)NanoVGRenderContext::FontBounds];
+      handle = mFontBoundsHandle;
+   }
+
+   if (vg == nullptr) //the GL context is gone for now (see MainContentComponent::shutdown())
+      return ofRectangle(0, 0, str.size() * 12, size);
+
+   nvgFontFaceId(vg, handle);
+   nvgFontSize(vg, size);
+   float bounds[4];
+   nvgTextBoxBounds(vg, 0, 0, width, str.c_str(), nullptr, bounds);
+   return ofRectangle(bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]);
+}

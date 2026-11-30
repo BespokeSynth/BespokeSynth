@@ -1402,18 +1402,7 @@ void MidiController::DrawModuleUnclipped()
          pos.x += 18;
       }
 
-      float width = GetStringWidth(tooltip);
-
-      ofFill();
-      ofSetColor(50, 50, 50);
-      ofRect(pos.x, pos.y, width + 10, 15);
-
-      ofNoFill();
-      ofSetColor(255, 255, 255);
-      ofRect(pos.x, pos.y, width + 10, 15);
-
-      ofSetColor(255, 255, 255);
-      DrawTextNormal(tooltip, pos.x + 5, pos.y + 12);
+      TheSynth->SetNextDrawTooltip(tooltip, this, pos);
    }
 }
 

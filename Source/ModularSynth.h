@@ -176,7 +176,10 @@ public:
    bool IsModalFocusItem(IDrawableModule* item) const;
 
    void LogEvent(std::string event, LogEventType type);
-   void SetNextDrawTooltip(std::string tooltip) { mNextDrawTooltip = tooltip; }
+   //tooltips requested this way are drawn on top of everything at the end of this frame's Draw(), taking precedence over hover help.
+   //call them while drawing. boxPos is the top-left of the tooltip box.
+   void SetNextDrawTooltip(std::string tooltip, ModuleContainer* container = nullptr, ofVec2f boxPos = ofVec2f(FLT_MAX, FLT_MAX)); //FLT_MAX boxPos means near the mouse
+   void SetNextDrawTooltip(std::string tooltip, IDrawableModule* module, ofVec2f localBoxPos); //localBoxPos is relative to the module
 
    bool LoadLayoutFromFile(std::string jsonFile, bool makeDefaultLayout = true);
    bool LoadLayoutFromString(std::string jsonString);
@@ -503,7 +506,13 @@ private:
    std::vector<std::pair<int, bool>> mQueuedKeyInput;
 
    ofVec2f mMousePos;
-   std::string mNextDrawTooltip;
+   struct TooltipRequest
+   {
+      std::string mText;
+      ModuleContainer* mContainer{ nullptr };
+      ofVec2f mBoxPos{ FLT_MAX, FLT_MAX }; //FLT_MAX means near the mouse
+   };
+   TooltipRequest mNextDrawTooltip;
    bool mHideTooltipsUntilMouseMove{ false };
 
    juce::AudioDeviceManager* mGlobalAudioDeviceManager{ nullptr };
