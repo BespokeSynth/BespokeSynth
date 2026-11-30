@@ -238,7 +238,12 @@ public:
 
    void SetResizeModule(IDrawableModule* module) { mResizeModule = module; }
 
-   void SetGroupSelectContext(ModuleContainer* context) { mGroupSelectContext = context; }
+   void SetGroupSelectContext(ModuleContainer* context)
+   {
+      if (context != nullptr && IsTouchInterfacePanelZoomed()) //stay focused on the zoomed module
+         return;
+      mGroupSelectContext = context;
+   }
    bool IsGroupSelecting() const { return mGroupSelectContext != nullptr; }
 
    IDrawableModule* GetMoveModule() { return mMoveModule; }

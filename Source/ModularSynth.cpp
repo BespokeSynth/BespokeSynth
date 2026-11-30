@@ -816,6 +816,7 @@ void ModularSynth::Draw()
             mShowTouchTooltips &&
 #endif
             !mHideTooltipsUntilMouseMove &&
+            !IsTouchInterfacePanelZoomed() &&
             !IUIControl::WasLastHoverSetManually() &&
             mGroupSelectContext == nullptr &&
             PatchCable::sActivePatchCable == nullptr &&
