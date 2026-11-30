@@ -278,6 +278,8 @@ private:
    bool mPinned{ false };
    ofVec2f mPinnedPosition{ 0, 0 };
    bool mWasMinimizeAreaClicked{ false };
+   double mLastMinimizeAreaClickTime{ -9999 };
+   ofVec2f mLastMinimizeAreaClickPos{ 0, 0 };
    float mMinimizeAnimation{ 0 };
    bool mUIControlsCreated{ false };
    bool mInitialized{ false };
