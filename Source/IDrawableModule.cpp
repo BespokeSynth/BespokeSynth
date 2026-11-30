@@ -731,7 +731,19 @@ void IDrawableModule::OnClicked(float x, float y, bool right)
       }
       else if (x < GetMinimizedWidth() && CanMinimize())
       {
-         mWasMinimizeAreaClicked = true;
+         //require a double-click to toggle minimized
+         const double kDoubleClickMs = 300;
+         const float kMaxDistance = 4;
+         if (gTime - mLastMinimizeAreaClickTime < kDoubleClickMs && mLastMinimizeAreaClickPos.distanceSquared(ofVec2f(x, y)) < kMaxDistance * kMaxDistance)
+         {
+            mWasMinimizeAreaClicked = true;
+            mLastMinimizeAreaClickTime = -9999;
+         }
+         else
+         {
+            mLastMinimizeAreaClickTime = gTime;
+            mLastMinimizeAreaClickPos.set(x, y);
+         }
          return;
       }
       else if (!Minimized() && IsSaveable())
