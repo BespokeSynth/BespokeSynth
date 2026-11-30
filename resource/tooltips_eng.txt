@@ -672,8 +672,9 @@ midicontroller~get midi input from external devices. to get a nice display in th
 
 
 keyboarddisplay~displays input notes on a keyboard, and allows you to click the keyboard to create notes
-~octave~the lowest octave shown on the keyboard
-~range~how many octaves the keyboard shows. keys above the highest midi note are drawn empty.
+~layout~how the keys are arranged. "keyboard": piano, "linear": piano with every key the same size, "scale": one key per note of the current scale, "scale grid": each octave of the scale on its own row, "fourths": chromatic grid where each row is a fourth above the one below it, "fourths scale": the same with scale steps, "harpejji": strings a whole step apart going across, with semitone frets going up each string, "wicki-hayden": hex with whole steps across, fifths up and to the right, "wicki-hayden scale": the same with scale steps (steps across, fifths up and to the right), "harmonic table" hex with major thirds across, fifths up and to the right, so triads are triangles, "harmonic table scale": the scale version (thirds across, sixths up and to the right, fourths up and to the left), so every triangle is a chord in the scale, in an inversion, "janko": hex with whole steps across, alternate rows a half step up, "accordion" hex with c-system button accordion: minor thirds across
+~octave~the lowest octave on the keyboard
+~range~how many octaves to display
 ~latch~latch key presses, so notes keep playing after you let go. "mono" latches one note at a time, replacing the latched note when you press a new key. "poly" lets each key be latched and released independently.
 ~slide~slide a finger or the mouse across the keys to move its note to the key it's on
 ~show scale~color the keys to show the current scale

@@ -82,19 +82,48 @@ public:
       All
    };
 
+   enum class Layout
+   {
+      Keyboard,
+      Linear, //like a piano, but every key is the same size
+      Scale, //one key per scale note
+      ScaleGrid, //one key per scale note, an octave per row
+      Fourths, //chromatic grid, rows go up a fourth
+      FourthsScale, //scale grid, rows go up a fourth
+      Harpejji, //strings a whole step apart, with semitone frets going up each string
+      WickiHayden, //hex layouts from here on
+      WickiHaydenScale,
+      HarmonicTable,
+      HarmonicTableScale,
+      Janko,
+      Accordion
+   };
+
+   struct Key
+   {
+      int mPitch{ 0 }; //can be outside of midi's range, those keys draw empty
+      ofRectangle mRect; //the bounds, for hex keys
+      bool mIsHex{ false }; //a pointy-topped hexagon filling mRect
+      float mVelocityMinY{ 0 }; //for velocity from click height
+      float mVelocityMaxY{ 0 };
+      bool Contains(float x, float y) const;
+   };
+
    struct KeyboardDrawOptions
    {
+      Layout mLayout{ Layout::Keyboard };
       float mWidth{ 300 };
       float mHeight{ 100 };
       int mNumOctaves{ 3 };
       int mRootOctave{ 3 };
-      LabelMode mLabelMode{ LabelMode::Octaves };
+      LabelMode mLabelMode{ LabelMode::All };
       bool mShowScale{ false };
       bool mEnabled{ true };
    };
 
    static void DrawKeyboard(int x, int y, const KeyboardDrawOptions& options, std::array<double, 128>* lastOnTimes = nullptr, std::array<double, 128>* lastOffTimes = nullptr);
-   static ofRectangle GetKeyboardKeyRect(int pitch, bool& isBlackKey, const KeyboardDrawOptions& options);
+   static ofRectangle GetKeyboardKeyRect(int pitch, bool& isBlackKey, const KeyboardDrawOptions& options); //for Layout::Keyboard
+   static void GetKeys(const KeyboardDrawOptions& options, std::vector<Key>& keys); //in drawing order, so later keys are on top
 
 private:
    //IDrawableModule
@@ -102,7 +131,6 @@ private:
    void OnClicked(float x, float y, bool right) override;
    bool MouseMoved(float x, float y) override;
    bool IsResizable() const override { return true; }
-   ofVec2f GetMinimumDimensions() override;
    void UpdateDrawOptions();
    float GetKeyboardYOffset() const { return mHideControls ? 0 : mControlsHeight; }
    void UpdateControlsVisibility();
@@ -118,6 +146,8 @@ private:
    static constexpr int kMousePressId = -1; //touch ids are >= 0
 
    static void SetPitchColor(int pitch, const KeyboardDrawOptions& options);
+   static void DrawKeyShape(const Key& key);
+   static void GetGridKeys(const KeyboardDrawOptions& options, int columnStep, int rowStep, bool hex, bool inScaleTones, std::vector<Key>& keys);
    static std::string GetKeyLabel(int pitch, LabelMode mode);
 
    enum class LatchMode
@@ -133,9 +163,11 @@ private:
       ClickHeight
    };
 
+   Layout mLayout{ Layout::Keyboard };
+   DropdownList* mLayoutSelector{ nullptr };
    int mRootOctave{ 3 };
    DropdownList* mRootOctaveSelector{ nullptr };
-   int mNumOctaves{ 3 };
+   int mNumOctaves{ 2 };
    DropdownList* mNumOctavesSelector{ nullptr };
    LatchMode mLatchMode{ LatchMode::Off };
    DropdownList* mLatchModeSelector{ nullptr };
@@ -144,7 +176,7 @@ private:
    Checkbox* mShowScaleCheckbox{ nullptr };
    VelocityMode mVelocityMode{ VelocityMode::Fixed };
    DropdownList* mVelocityModeSelector{ nullptr };
-   std::array<IUIControl*, 6> mControls{}; //the row of controls above the keyboard
+   std::array<IUIControl*, 7> mControls{}; //the row of controls above the keyboard
    bool mHideControls{ false };
    float mControlsHeight{ 0 };
    std::unordered_map<int, int> mHeldPitches{}; //press id (a touch, or the mouse) -> pitch it's holding down
@@ -156,4 +188,5 @@ private:
    std::array<double, 128> mLastOffTime{};
    std::unordered_map<int, int> mKeyPressRegister{};
    KeyboardDrawOptions mDrawOptions;
+   std::vector<Key> mKeys; //reused for hit testing
 };
