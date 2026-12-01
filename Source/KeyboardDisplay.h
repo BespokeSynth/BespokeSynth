@@ -139,6 +139,7 @@ private:
    void ClampOctaveRange();
    void ReleaseLatchedPitches();
    int GetPitchAt(float x, float y, int& velocity);
+   const Key* GetKeyAt(float x, float y); //the topmost key, or null. y is relative to the keyboard
    bool IsPitchSounding(int pitch) const { return mLatchedPitches[pitch] || IsPitchHeld(pitch); }
    void PressKey(int pressId, float x, float y);
    void StartPress(int pressId, float x, float y, int velocityOverride);
@@ -149,8 +150,11 @@ private:
    void SlideKey(int pressId, float x, float y);
    bool IsPitchHeld(int pitch) const;
    void SendKeyNote(double time, int pitch, int velocity, int pressId);
+   void UpdateExpression(int pressId);
+   void DrawDrags();
 
    static constexpr int kMousePressId = -1; //touch ids are >= 0
+   static constexpr float kDragDeadZone = 8; //how far an expression drag goes before it bends or modulates, the size of the cross drawn at its start
 
    static void SetPitchColor(int pitch, const KeyboardDrawOptions& options);
    static void DrawKeyShape(const Key& key);
@@ -162,6 +166,13 @@ private:
       Off,
       Mono,
       Poly
+   };
+
+   enum class DragMode
+   {
+      None,
+      NewNote, //moves the note to the key the press is dragged onto
+      Expression //bends the note's pitch with horizontal drags, and raises its modulation with upward drags
    };
 
    enum class VelocityMode
@@ -180,8 +191,8 @@ private:
    DropdownList* mNumOctavesSelector{ nullptr };
    LatchMode mLatchMode{ LatchMode::Off };
    DropdownList* mLatchModeSelector{ nullptr };
-   bool mSlide{ false };
-   Checkbox* mSlideCheckbox{ nullptr };
+   DragMode mDragMode{ DragMode::None };
+   DropdownList* mDragModeSelector{ nullptr };
    Checkbox* mShowScaleCheckbox{ nullptr };
    VelocityMode mVelocityMode{ VelocityMode::Fixed };
    DropdownList* mVelocityModeSelector{ nullptr };
@@ -200,7 +211,15 @@ private:
    std::unordered_map<int, int> mKeyPressRegister{};
    KeyboardDrawOptions mDrawOptions;
    std::vector<Key> mKeys; //reused for hit testing
-   Modulations mModulation{ false }; //per voice, for touch pressure
+   struct Drag
+   {
+      ofVec2f mOrigin; //where the press started
+      ofVec2f mPosition;
+      float mSemitonesPerPixel{ 0 }; //so dragging across the keys bends to roughly the keys you pass
+      float mModulationRange{ 0 }; //how far up to drag for full modulation
+   };
+   std::unordered_map<int, Drag> mDrags{}; //press id -> its drag, for expression
+   Modulations mModulation{ false }; //per voice, for expression and touch pressure
    std::array<int, 128> mPitchVoices{}; //the voice each sounding pitch was sent with, for touch pressure. -1 for none
    int mNextVoice{ 0 };
    std::array<float, kNumVoices> mPressureTargets{};
