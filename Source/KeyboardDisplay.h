@@ -30,6 +30,7 @@
 #include "ITouchListener.h"
 #include "DropdownList.h"
 #include "Checkbox.h"
+#include "ModulationChain.h"
 #include <unordered_map>
 
 class KeyboardDisplay : public IDrawableModule, public NoteEffectBase, public IKeyboardFocusListener, public ITouchListener, public IDropdownListener
@@ -128,6 +129,7 @@ public:
 private:
    //IDrawableModule
    void DrawModule() override;
+   void Poll() override;
    void OnClicked(float x, float y, bool right) override;
    bool MouseMoved(float x, float y) override;
    bool IsResizable() const override { return true; }
@@ -139,9 +141,14 @@ private:
    int GetPitchAt(float x, float y, int& velocity);
    bool IsPitchSounding(int pitch) const { return mLatchedPitches[pitch] || IsPitchHeld(pitch); }
    void PressKey(int pressId, float x, float y);
+   void StartPress(int pressId, float x, float y, int velocityOverride);
+   void ResolvePendingPress(int pressId, bool force);
+   void ResolvePendingPresses(bool force);
+   void UpdateImpactListening();
    void ReleaseKey(int pressId);
    void SlideKey(int pressId, float x, float y);
    bool IsPitchHeld(int pitch) const;
+   void SendKeyNote(double time, int pitch, int velocity, int pressId);
 
    static constexpr int kMousePressId = -1; //touch ids are >= 0
 
@@ -160,7 +167,9 @@ private:
    enum class VelocityMode
    {
       Fixed,
-      ClickHeight
+      ClickHeight,
+      TouchSize,
+      Accelerometer
    };
 
    Layout mLayout{ Layout::Keyboard };
@@ -176,7 +185,9 @@ private:
    Checkbox* mShowScaleCheckbox{ nullptr };
    VelocityMode mVelocityMode{ VelocityMode::Fixed };
    DropdownList* mVelocityModeSelector{ nullptr };
-   std::array<IUIControl*, 7> mControls{}; //the row of controls above the keyboard
+   bool mTouchPressure{ false };
+   Checkbox* mTouchPressureCheckbox{ nullptr };
+   std::array<IUIControl*, 8> mControls{}; //the row of controls above the keyboard
    bool mHideControls{ false };
    float mControlsHeight{ 0 };
    std::unordered_map<int, int> mHeldPitches{}; //press id (a touch, or the mouse) -> pitch it's holding down
@@ -189,4 +200,14 @@ private:
    std::unordered_map<int, int> mKeyPressRegister{};
    KeyboardDrawOptions mDrawOptions;
    std::vector<Key> mKeys; //reused for hit testing
+   Modulations mModulation{ false }; //per voice, for touch pressure
+   std::array<int, 128> mPitchVoices{}; //the voice each sounding pitch was sent with, for touch pressure. -1 for none
+   int mNextVoice{ 0 };
+   std::array<float, kNumVoices> mPressureTargets{};
+   float mPressureSmoothing{ 150 }; //ms to glide between pressures, since touch sizes change in coarse steps
+   std::unordered_map<int, ofVec2f> mPendingPresses{}; //touches waiting for the accelerometer to tell how hard they landed -> where they are
+   std::unordered_map<int, int> mPressVelocities{}; //so slides keep the velocity their press landed with
+   bool mListeningForImpacts{ false };
+   float mImpactMin{ .05f }; //jolts in g, see TouchSensing::GetImpact
+   float mImpactMax{ .15f };
 };

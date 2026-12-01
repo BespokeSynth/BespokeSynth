@@ -31,9 +31,15 @@
 #include "QwertyToPitchMapping.h"
 #include "ModularSynth.h"
 #include "UIControlMacros.h"
+#include "TouchSensing.h"
 
 namespace
 {
+   int TouchAmountToVelocity(float amount)
+   {
+      return (int)ofLerp(60, 127, amount);
+   }
+
    const int kMaxOctave = 10; //octaves past this are above midi's range. the keyboard can extend past it, those keys draw empty
 
    bool IsBlackKey(int pitch)
@@ -51,6 +57,7 @@ KeyboardDisplay::KeyboardDisplay()
       mLastOnTime[i] = 0;
       mLastOffTime[i] = 0;
    }
+   mPitchVoices.fill(-1);
 
    if (TheSynth != nullptr)
       TheSynth->AddTouchListener(this);
@@ -58,6 +65,8 @@ KeyboardDisplay::KeyboardDisplay()
 
 KeyboardDisplay::~KeyboardDisplay()
 {
+   if (mListeningForImpacts)
+      TouchSensing::RemoveImpactListener(this);
    if (TheSynth != nullptr)
       TheSynth->RemoveTouchListener(this);
 }
@@ -87,9 +96,11 @@ void KeyboardDisplay::CreateUIControls()
    UIBLOCK_SHIFTX(5);
    DROPDOWN(mVelocityModeSelector, "velocity", (int*)&mVelocityMode, 80);
    mVelocityModeSelector->DrawLabel(true);
+   UIBLOCK_SHIFTRIGHT();
+   CHECKBOX(mTouchPressureCheckbox, "pressure", &mTouchPressure);
    ENDUIBLOCK1(mControlsHeight);
 
-   mWidth = mVelocityModeSelector->GetRect(K(local)).getMaxX() + 3;
+   mWidth = mTouchPressureCheckbox->GetRect(K(local)).getMaxX() + 3;
 
    mLayoutSelector->AddLabel("keyboard", (int)Layout::Keyboard);
    mLayoutSelector->AddLabel("linear", (int)Layout::Linear);
@@ -113,8 +124,10 @@ void KeyboardDisplay::CreateUIControls()
    mLatchModeSelector->AddLabel("poly", (int)LatchMode::Poly);
    mVelocityModeSelector->AddLabel("fixed", (int)VelocityMode::Fixed);
    mVelocityModeSelector->AddLabel("click height", (int)VelocityMode::ClickHeight);
+   mVelocityModeSelector->AddLabel("touch size", (int)VelocityMode::TouchSize);
+   mVelocityModeSelector->AddLabel("accelerometer", (int)VelocityMode::Accelerometer);
 
-   mControls = { mLayoutSelector, mRootOctaveSelector, mNumOctavesSelector, mLatchModeSelector, mSlideCheckbox, mShowScaleCheckbox, mVelocityModeSelector };
+   mControls = { mLayoutSelector, mRootOctaveSelector, mNumOctavesSelector, mLatchModeSelector, mSlideCheckbox, mShowScaleCheckbox, mVelocityModeSelector, mTouchPressureCheckbox };
 }
 
 void KeyboardDisplay::UpdateControlsVisibility()
@@ -139,6 +152,66 @@ void KeyboardDisplay::DrawModule()
 
    UpdateDrawOptions();
    DrawKeyboard(0, GetKeyboardYOffset(), mDrawOptions, &mLastOnTime, &mLastOffTime);
+}
+
+void KeyboardDisplay::Poll()
+{
+   IDrawableModule::Poll();
+
+   UpdateImpactListening();
+   ResolvePendingPresses(!K(force)); //in case the accelerometer stopped sending readings
+
+   //fingers press harder without moving, so keep pressure up to date here rather than when the touch moves
+   for (const auto& press : mHeldPitches)
+   {
+      int pitch = press.second;
+      if (pitch == -1 || mPitchVoices[pitch] == -1)
+         continue;
+      float amount = TouchSensing::GetPressAmount(press.first, !K(forVelocity));
+      int voiceIdx = mPitchVoices[pitch];
+      if (amount >= 0 && amount != mPressureTargets[voiceIdx])
+      {
+         mPressureTargets[voiceIdx] = amount;
+         ModulationChain* pressure = mModulation.GetPressure(voiceIdx);
+         pressure->RampValue(gTime, pressure->GetIndividualValue(0), amount, mPressureSmoothing);
+      }
+   }
+}
+
+//sends a note from pressing keys. with touch pressure on, each touched note gets its own voice, so its pressure can be its own
+void KeyboardDisplay::SendKeyNote(double time, int pitch, int velocity, int pressId)
+{
+   int voiceIdx = -1;
+   if (velocity > 0)
+   {
+      float amount = mTouchPressure ? TouchSensing::GetPressAmount(pressId, !K(forVelocity)) : -1;
+      if (amount >= 0)
+      {
+         for (int i = 0; i < kNumVoices && voiceIdx == -1; ++i) //take turns through the voices, to let released notes ring out
+         {
+            int check = (mNextVoice + i) % kNumVoices;
+            if (std::find(mPitchVoices.begin(), mPitchVoices.end(), check) == mPitchVoices.end())
+               voiceIdx = check;
+         }
+         if (voiceIdx != -1)
+         {
+            mNextVoice = (voiceIdx + 1) % kNumVoices;
+            mModulation.GetPressure(voiceIdx)->SetValue(amount); //a new note starts at its touch's pressure, without gliding
+            mPressureTargets[voiceIdx] = amount;
+         }
+      }
+      mPitchVoices[pitch] = voiceIdx;
+   }
+   else
+   {
+      voiceIdx = mPitchVoices[pitch];
+      mPitchVoices[pitch] = -1;
+   }
+
+   ModulationParameters modulation;
+   if (voiceIdx != -1)
+      modulation = ModulationParameters(mModulation.GetPitchBend(voiceIdx), mModulation.GetModWheel(voiceIdx), mModulation.GetPressure(voiceIdx), 0);
+   PlayNote(NoteMessage(time, pitch, velocity, voiceIdx, modulation));
 }
 
 void KeyboardDisplay::UpdateDrawOptions()
@@ -232,10 +305,79 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
 {
    ReleaseKey(pressId); //in case we missed the release
 
+   if (mVelocityMode == VelocityMode::Accelerometer && pressId != kMousePressId)
+   {
+      mPendingPresses[pressId] = ofVec2f(x, y);
+      ResolvePendingPress(pressId, !K(force));
+   }
+   else
+   {
+      StartPress(pressId, x, y, -1);
+   }
+}
+
+//the note waits until the accelerometer readings around the touch arrive, which is usually within about 10ms
+void KeyboardDisplay::ResolvePendingPress(int pressId, bool force)
+{
+   auto it = mPendingPresses.find(pressId);
+   if (it == mPendingPresses.end())
+      return;
+
+   float impact = 0;
+   TouchSensing::ImpactState state = TouchSensing::GetImpact(pressId, force, impact);
+   if (state == TouchSensing::ImpactState::Waiting)
+      return;
+
+   ofVec2f pos = it->second;
+   mPendingPresses.erase(it);
+
+   int velocity = -1;
+   if (state == TouchSensing::ImpactState::Ready && mImpactMax > mImpactMin && mImpactMin > 0) //logarithmic, since taps range from feather light to very hard
+      velocity = TouchAmountToVelocity(ofMap(log(std::max(impact, 1e-6f)), log(mImpactMin), log(mImpactMax), 0, 1, K(clamp)));
+   StartPress(pressId, pos.x, pos.y, velocity);
+}
+
+void KeyboardDisplay::ResolvePendingPresses(bool force)
+{
+   std::vector<int> pressIds;
+   for (const auto& press : mPendingPresses)
+      pressIds.push_back(press.first);
+   for (int pressId : pressIds)
+      ResolvePendingPress(pressId, force);
+}
+
+void KeyboardDisplay::UpdateImpactListening()
+{
+   bool listen = mVelocityMode == VelocityMode::Accelerometer && IsEnabled();
+   if (listen == mListeningForImpacts)
+      return;
+   mListeningForImpacts = listen;
+   if (listen)
+      TouchSensing::AddImpactListener(this, [this]()
+                                      {
+                                         ResolvePendingPresses(!K(force));
+                                      });
+   else
+      TouchSensing::RemoveImpactListener(this);
+   ResolvePendingPresses(K(force));
+}
+
+void KeyboardDisplay::StartPress(int pressId, float x, float y, int velocityOverride)
+{
    int velocity = 127;
    int pitch = GetPitchAt(x, y, velocity);
    if (pitch == -1)
       return;
+
+   if (mVelocityMode == VelocityMode::TouchSize)
+   {
+      float amount = TouchSensing::GetPressAmount(pressId, K(forVelocity));
+      if (amount >= 0)
+         velocity = TouchAmountToVelocity(amount);
+   }
+   if (velocityOverride >= 0)
+      velocity = velocityOverride;
+   mPressVelocities[pressId] = velocity;
 
    double time = NextBufferTime(false);
    if (mLatchMode == LatchMode::Mono)
@@ -253,7 +395,7 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
       }
 
       if (!IsPitchSounding(pitch))
-         PlayNote(NoteMessage(time, pitch, velocity));
+         SendKeyNote(time, pitch, velocity, pressId);
       mLatchedPitches[pitch] = true;
    }
    else if (mLatchMode == LatchMode::Poly) //each key toggles its own latch
@@ -262,19 +404,19 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
       {
          mLatchedPitches[pitch] = false;
          if (!IsPitchHeld(pitch))
-            PlayNote(NoteMessage(time, pitch, 0));
+            SendKeyNote(time, pitch, 0, pressId);
          mHeldPitches[pressId] = -1;
          return;
       }
 
       if (!IsPitchSounding(pitch))
-         PlayNote(NoteMessage(time, pitch, velocity));
+         SendKeyNote(time, pitch, velocity, pressId);
       mLatchedPitches[pitch] = true;
    }
    else
    {
       if (!IsPitchSounding(pitch))
-         PlayNote(NoteMessage(time, pitch, velocity));
+         SendKeyNote(time, pitch, velocity, pressId);
    }
 
    mHeldPitches[pressId] = pitch;
@@ -283,6 +425,13 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
 //with slide enabled, moving a press onto another key moves its note there
 void KeyboardDisplay::SlideKey(int pressId, float x, float y)
 {
+   auto pending = mPendingPresses.find(pressId);
+   if (pending != mPendingPresses.end())
+   {
+      pending->second.set(x, y);
+      return;
+   }
+
    if (!mSlide || !IsEnabled())
       return;
 
@@ -292,6 +441,9 @@ void KeyboardDisplay::SlideKey(int pressId, float x, float y)
 
    int velocity = 127;
    int pitch = GetPitchAt(x, y, velocity);
+   bool velocityFromLanding = mVelocityMode == VelocityMode::TouchSize || mVelocityMode == VelocityMode::Accelerometer;
+   if (velocityFromLanding && mPressVelocities.count(pressId) > 0)
+      velocity = mPressVelocities[pressId];
    int oldPitch = it->second;
    if (oldPitch == -1) //this press turned a latched note off, so it has nothing to slide
       return;
@@ -300,7 +452,7 @@ void KeyboardDisplay::SlideKey(int pressId, float x, float y)
 
    double time = NextBufferTime(false);
    if (!IsPitchSounding(pitch))
-      PlayNote(NoteMessage(time, pitch, velocity));
+      SendKeyNote(time, pitch, velocity, pressId);
    it->second = pitch;
    if (mLatchMode != LatchMode::Off) //the latched note slides along with the press
    {
@@ -308,11 +460,14 @@ void KeyboardDisplay::SlideKey(int pressId, float x, float y)
       mLatchedPitches[oldPitch] = false;
    }
    if (!IsPitchSounding(oldPitch))
-      PlayNote(NoteMessage(time, oldPitch, 0));
+      SendKeyNote(time, oldPitch, 0, pressId);
 }
 
 void KeyboardDisplay::ReleaseKey(int pressId)
 {
+   ResolvePendingPress(pressId, K(force)); //a quick tap can end before its impact is known, it still gets its note
+   mPressVelocities.erase(pressId);
+
    auto it = mHeldPitches.find(pressId);
    if (it == mHeldPitches.end())
       return;
@@ -320,7 +475,7 @@ void KeyboardDisplay::ReleaseKey(int pressId)
    int pitch = it->second;
    mHeldPitches.erase(it);
    if (pitch != -1 && !IsPitchSounding(pitch))
-      PlayNote(NoteMessage(NextBufferTime(false), pitch, 0));
+      SendKeyNote(NextBufferTime(false), pitch, 0, pressId);
 }
 
 bool KeyboardDisplay::WantsTouch(float x, float y)
@@ -769,7 +924,10 @@ void KeyboardDisplay::CheckboxUpdated(Checkbox* checkbox, double time)
          mNoteOutput.Flush(NextBufferTime(false));
          mKeyPressRegister.clear();
          mHeldPitches.clear();
+         mPendingPresses.clear();
+         mPressVelocities.clear();
          mLatchedPitches.fill(false);
+         mPitchVoices.fill(-1);
          for (int i = 0; i < 128; ++i)
          {
             mLastOnTime[i] = 0;
@@ -794,7 +952,7 @@ void KeyboardDisplay::ReleaseLatchedPitches()
       {
          mLatchedPitches[pitch] = false;
          if (!IsPitchHeld(pitch))
-            PlayNote(NoteMessage(time, pitch, 0));
+            SendKeyNote(time, pitch, 0, kMousePressId);
       }
    }
 }
@@ -814,6 +972,9 @@ void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
    mModuleSaveData.LoadEnum<LabelMode>("label_mode", moduleInfo, (int)defaultLabelMode, nullptr, &labelModeMap);
    mModuleSaveData.LoadBool("allow_hover_typing_input", moduleInfo, true);
    mModuleSaveData.LoadBool("hide_controls", moduleInfo, false);
+   mModuleSaveData.LoadFloat("pressure_smoothing", moduleInfo, 150, 0, 1000, K(isTextField));
+   mModuleSaveData.LoadFloat("impact_min", moduleInfo, .05f, 0, 10, K(isTextField)); //the softest taps measured on an iPhone and iPad resting on a table
+   mModuleSaveData.LoadFloat("impact_max", moduleInfo, .15f, 0, 10, K(isTextField)); //hard taps measured above .1
 
    //these used to be save data settings, before they were controls on the module
    if (!moduleInfo["latch"].isNull())
@@ -832,6 +993,9 @@ void KeyboardDisplay::SetUpFromSaveData()
    mLabelMode = mModuleSaveData.GetEnum<LabelMode>("label_mode");
    mAllowHoverTypingInput = mModuleSaveData.GetBool("allow_hover_typing_input");
    mHideControls = mModuleSaveData.GetBool("hide_controls");
+   mPressureSmoothing = mModuleSaveData.GetFloat("pressure_smoothing");
+   mImpactMin = mModuleSaveData.GetFloat("impact_min");
+   mImpactMax = mModuleSaveData.GetFloat("impact_max");
 
    UpdateControlsVisibility();
 }

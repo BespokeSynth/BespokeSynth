@@ -21,8 +21,8 @@
 //
 //  Tells mouse and trackpad clicks apart from finger touches on iOS.
 //  JUCE reports all of them as touches, so this watches UIKit's touches directly (see IOSPointerInput.mm).
-//  Also keeps mouse hover events from disturbing touches that are in progress, and makes trackpad scrolling and
-//  pinching behave as they do on a mac.
+//  Also keeps mouse hover events from disturbing touches that are in progress, makes trackpad scrolling and
+//  pinching behave as they do on a mac, and reports how big each finger's contact with the screen is.
 //
 
 #pragma once
@@ -40,4 +40,14 @@ namespace IOSPointerInput
    //whether the most recent press came from a mouse or trackpad. UIKit shows touches to gesture recognizers
    //before the view, so this is already up to date when juce delivers the corresponding mouseDown
    bool WasLastPressFromPointer();
+
+   //pairs juce's touch index with the finger nearest to that position (in the view's points), for the size lookups.
+   //call it when juce delivers the touch's mouseDown
+   void AssociateTouch(int touchIndex, float viewX, float viewY);
+
+   //the radius of a finger's contact with the screen in points, which grows as the finger presses harder and
+   //flattens. UIKit reports it in coarse steps. -1 if the touch is unknown, or has ended
+   float GetTouchRadius(int touchIndex);
+
+   double GetTouchStartTime(int touchIndex); //when the touch began, in seconds since boot, also after it ends. -1 if unknown
 }

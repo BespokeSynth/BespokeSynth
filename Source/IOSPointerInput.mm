@@ -23,6 +23,8 @@
 #include "IOSPointerInput.h"
 
 #include <cmath>
+#include <limits>
+#include <map>
 #include <utility>
 
 #import <UIKit/UIKit.h>
@@ -40,6 +42,21 @@ namespace
    CGFloat sLastPinchScale = 1;
    const float kTrackpadPinchSpeed = 2.0f / 3; //matched by feel to pinching on a macbook trackpad
    IOSPointerInput::MagnifyHandler sMagnifyHandler;
+   NSMutableArray<UITouch*>* sFingerTouches = nil; //the fingers that are currently down. UIKit updates these in place
+   std::map<int, UITouch*> sTouchesByIndex; //juce's touch index -> its finger, all of which are in sFingerTouches
+   std::map<int, double> sTouchStartTimes; //juce's touch index -> when its finger touched down
+
+   void ForgetTouch(UITouch* touch)
+   {
+      [sFingerTouches removeObject:touch];
+      for (auto it = sTouchesByIndex.begin(); it != sTouchesByIndex.end();)
+      {
+         if (it->second == touch)
+            it = sTouchesByIndex.erase(it);
+         else
+            ++it;
+      }
+   }
 }
 
 //stands in for the pan recognizer when calling juce's scroll handler. juce sends the recognizer's translation as the
@@ -100,15 +117,25 @@ namespace
       for (UITouch* touch in touches)
          sLastPressFromPointer = touch.type == UITouchTypeIndirectPointer;
    }
+
+   for (UITouch* touch in touches)
+   {
+      if (touch.type == UITouchTypeDirect)
+         [sFingerTouches addObject:touch];
+   }
 }
 
 - (void)touchesEnded:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event
 {
+   for (UITouch* touch in touches)
+      ForgetTouch(touch);
    [self finishIfAllTouchesEnded:event];
 }
 
 - (void)touchesCancelled:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event
 {
+   for (UITouch* touch in touches)
+      ForgetTouch(touch);
    [self finishIfAllTouchesEnded:event];
 }
 
@@ -127,6 +154,8 @@ namespace
 {
    [super reset];
    sPressHeld = false;
+   [sFingerTouches removeAllObjects];
+   sTouchesByIndex.clear();
 }
 
 - (void)hoverChanged:(UIGestureRecognizer*)hover
@@ -209,6 +238,8 @@ namespace IOSPointerInput
          return;
       sInstalledView = nativeView;
       sMagnifyHandler = std::move(onTrackpadMagnify);
+      if (sFingerTouches == nil)
+         sFingerTouches = [[NSMutableArray alloc] init];
 
       BespokePointerObserver* observer = [[BespokePointerObserver alloc] initWithTarget:nil action:nil];
       observer.cancelsTouchesInView = NO;
@@ -261,5 +292,56 @@ namespace IOSPointerInput
    bool WasLastPressFromPointer()
    {
       return sLastPressFromPointer;
+   }
+
+   void AssociateTouch(int touchIndex, float viewX, float viewY)
+   {
+      sTouchesByIndex.erase(touchIndex);
+      sTouchStartTimes.erase(touchIndex);
+      if (sInstalledView == nullptr)
+         return;
+
+      UIView* view = (UIView*)sInstalledView;
+      UITouch* closest = nil;
+      float closestDistanceSq = std::numeric_limits<float>::max();
+      for (UITouch* touch in sFingerTouches)
+      {
+         bool taken = false;
+         for (const auto& entry : sTouchesByIndex)
+            taken = taken || entry.second == touch;
+         if (taken)
+            continue;
+
+         CGPoint location = [touch locationInView:view];
+         float dx = (float)location.x - viewX;
+         float dy = (float)location.y - viewY;
+         if (dx * dx + dy * dy < closestDistanceSq)
+         {
+            closestDistanceSq = dx * dx + dy * dy;
+            closest = touch;
+         }
+      }
+
+      if (closest != nil)
+      {
+         sTouchesByIndex[touchIndex] = closest;
+         sTouchStartTimes[touchIndex] = closest.timestamp; //juce delivers the mouseDown during touchesBegan, so this is still the touch-down time
+      }
+   }
+
+   double GetTouchStartTime(int touchIndex)
+   {
+      auto it = sTouchStartTimes.find(touchIndex);
+      if (it == sTouchStartTimes.end()) //kept after the finger lifts, since a quick tap can end before its impact is known
+         return -1;
+      return it->second;
+   }
+
+   float GetTouchRadius(int touchIndex)
+   {
+      auto it = sTouchesByIndex.find(touchIndex);
+      if (it == sTouchesByIndex.end())
+         return -1;
+      return (float)it->second.majorRadius;
    }
 }

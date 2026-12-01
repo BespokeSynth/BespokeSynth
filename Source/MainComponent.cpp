@@ -931,6 +931,11 @@ private:
          mSynth.TouchReleased(e.source.getIndex()); //in case we missed the release of an earlier touch with this index
          return false;
       }
+      if (auto* peer = getPeer())
+      {
+         auto viewPos = peer->globalToLocal(localPointToGlobal(e.position));
+         IOSPointerInput::AssociateTouch(e.source.getIndex(), viewPos.x, viewPos.y);
+      }
 #endif
       return mSynth.TouchPressed(e.source.getIndex(), e.position.x, e.position.y);
    }
