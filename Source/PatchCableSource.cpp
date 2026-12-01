@@ -389,6 +389,18 @@ void PatchCableSource::Render()
    }
 
    ofPopStyle();
+
+   if (mDrawPass == DrawPass::kSource && IsHovered() && !mTooltip.empty())
+   {
+      std::string tooltip = mTooltip;
+      IClickable* target = GetTarget();
+      if (mTooltipShowsTargetName && target != nullptr)
+      {
+         tooltip += ": ";
+         tooltip += target->Name();
+      }
+      TheSynth->SetNextDrawTooltip(std::move(tooltip), mOwner->GetOwningContainer(), GetPosition() + ofVec2f(15, 8));
+   }
 }
 
 ofColor PatchCableSource::GetColor() const

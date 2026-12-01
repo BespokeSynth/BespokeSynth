@@ -128,6 +128,12 @@ public:
    void SetPredicateFilter(bool (*predicate)(IClickable*)) { mFilterPredicate = predicate; }
    void SetManualSide(Side side) { mManualSide = side; }
    void SetClickable(bool clickable) { mClickable = clickable; }
+   //shown when hovering over the source. if showTargetName, the target's name is appended
+   void SetTooltip(const std::string& tooltip, bool showTargetName = true)
+   {
+      mTooltip = tooltip;
+      mTooltipShowsTargetName = showTargetName;
+   }
    bool TestHover(float x, float y) const;
    void SetOverrideCableDir(ofVec2f dir, Side side)
    {
@@ -205,6 +211,8 @@ private:
    IAudioReceiver* mAudioReceiver{ nullptr };
 
    std::vector<std::string> mTypeFilter;
+   std::string mTooltip;
+   bool mTooltipShowsTargetName{ true };
    std::vector<IClickable*> mValidTargets;
 
    NoteHistory mNoteHistory;

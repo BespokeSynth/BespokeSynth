@@ -851,6 +851,8 @@ target_sources(BespokeSynth PRIVATE
     TimerDisplay.h
     TitleBar.cpp
     TitleBar.h
+    Tooltip.cpp
+    Tooltip.h
     TrackOrganizer.cpp
     TrackOrganizer.h
     Transport.cpp

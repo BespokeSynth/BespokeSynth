@@ -89,7 +89,6 @@ private:
 
    //IDrawableModule
    void DrawModule() override;
-   void DrawModuleUnclipped() override;
    void GetModuleDimensions(float& width, float& height) override;
    void OnClicked(float x, float y, bool right) override;
 

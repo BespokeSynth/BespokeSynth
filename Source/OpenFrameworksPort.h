@@ -225,6 +225,7 @@ public:
    ofRectangle DrawStringWrap(std::string str, float size, float x, float y, float width);
    float GetStringWidth(std::string str, float size);
    float GetStringHeight(std::string str, float size);
+   ofRectangle GetStringWrapBounds(const std::string& str, float size, float width); //as laid out by DrawStringWrap() at (0,0)
    bool IsLoaded() { return mLoaded; }
    int GetFontHandle() const { return mFontHandle; }
    std::string GetFontPath() const { return mFontPath; }

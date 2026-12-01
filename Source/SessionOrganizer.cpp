@@ -73,6 +73,7 @@ void SessionOrganizer::CreateUIControls()
       mTrackCables[i] = new PatchCableSource(this, kConnectionType_Special);
       mTrackCables[i]->AddTypeFilter("trackorganizer");
       mTrackCables[i]->SetManualPosition(8 + (int)i * 12, 8);
+      mTrackCables[i]->SetTooltip("track " + ofToString(i));
       AddPatchCableSource(mTrackCables[i]);
    }
 
@@ -83,12 +84,14 @@ void SessionOrganizer::CreateUIControls()
    mDefaultOutputTargetCable->SetPredicateFilter(IsOfType<IAudioReceiver*>);
    mDefaultOutputTargetCable->SetManualPosition(95, 25);
    mDefaultOutputTargetCable->SetColor(cableColor);
+   mDefaultOutputTargetCable->SetTooltip("default output target");
    AddPatchCableSource(mDefaultOutputTargetCable);
 
    mDefaultSendTargetCable = new PatchCableSource(this, kConnectionType_Special);
    mDefaultSendTargetCable->SetPredicateFilter(IsOfType<IAudioReceiver*>);
    mDefaultSendTargetCable->SetManualPosition(110, 25);
    mDefaultSendTargetCable->SetColor(cableColor);
+   mDefaultSendTargetCable->SetTooltip("default send target");
    AddPatchCableSource(mDefaultSendTargetCable);
 
    for (int i = 0; i < (int)mTrackColumns.size(); ++i)
@@ -179,56 +182,6 @@ void SessionOrganizer::TrackColumn::Draw(SessionOrganizer* sessionOrganizer, int
       mSnapshotSelector->SetShowing(false);
       mGainSlider->SetShowing(false);
       mSendSlider->SetShowing(false);
-   }
-}
-
-void SessionOrganizer::DrawModuleUnclipped()
-{
-   std::string tooltip = "";
-   const PatchCableSource* hoverCable = nullptr;
-
-   for (int i = 0; i < (int)mTrackCables.size(); ++i)
-   {
-      if (mTrackCables[i]->IsHovered())
-      {
-         hoverCable = mTrackCables[i];
-         tooltip = "track " + ofToString(i);
-      }
-   }
-
-   if (mDefaultOutputTargetCable->IsHovered())
-   {
-      hoverCable = mDefaultOutputTargetCable;
-      tooltip = "default output target";
-   }
-
-   if (mDefaultSendTargetCable->IsHovered())
-   {
-      hoverCable = mDefaultSendTargetCable;
-      tooltip = "default send target";
-   }
-
-   if (hoverCable != nullptr)
-   {
-      IClickable* target = hoverCable->GetTarget();
-      if (target != nullptr)
-         tooltip += std::string(": ") + target->Name();
-
-      float width = GetStringWidth(tooltip);
-
-      const ofVec2f kTooltipOffset(15, 8);
-      ofVec2f pos = hoverCable->GetPosition() - GetPosition() + kTooltipOffset;
-
-      ofFill();
-      ofSetColor(50, 50, 50);
-      ofRect(pos.x, pos.y, width + 10, 15);
-
-      ofNoFill();
-      ofSetColor(255, 255, 255);
-      ofRect(pos.x, pos.y, width + 10, 15);
-
-      ofSetColor(255, 255, 255);
-      DrawTextNormal(tooltip, pos.x + 5, pos.y + 12);
    }
 }
 
