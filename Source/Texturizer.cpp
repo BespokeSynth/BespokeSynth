@@ -97,8 +97,6 @@ void Texturizer::CreateUIControls()
    float headerHeight;
    UIBLOCK(3, 3, 120);
    DROPDOWN(mVariantSelector, "variant", (int*)&mVariant, 30);
-   UIBLOCK_NEWCOLUMN();
-   FLOATSLIDER(mInputGainSlider, "input gain", &mInputGain, 0, 4);
    ENDUIBLOCK(mWidth, headerHeight);
 
    //"c" variant layout
@@ -292,8 +290,8 @@ void Texturizer::ProcessBlockC(const float* const* input, float* const* output, 
    clouds::ShortFrame out[kBlockSizeC];
    for (int i = 0; i < kBlockSizeC; ++i)
    {
-      in[i].l = FloatToShort(input[0][i] * mInputGain);
-      in[i].r = FloatToShort(input[1][i] * mInputGain);
+      in[i].l = FloatToShort(input[0][i]);
+      in[i].r = FloatToShort(input[1][i]);
    }
 
    clouds::Parameters* parameters = mProcessorC->mutable_parameters();
@@ -337,8 +335,8 @@ void Texturizer::ProcessBlockB(const float* const* input, float* const* output, 
    stmlib::GateFlags seed[kMaxBlockSizeB];
    for (int i = 0; i < blockSize; ++i)
    {
-      in[i].l = std::clamp(input[0][i] * mInputGain, -1.0f, 1.0f);
-      in[i].r = std::clamp(input[1][i] * mInputGain, -1.0f, 1.0f);
+      in[i].l = std::clamp(input[0][i], -1.0f, 1.0f);
+      in[i].r = std::clamp(input[1][i], -1.0f, 1.0f);
       freeze[i] = mFreeze;
       bool seedHigh = mSeedGateSamplesB > 0;
       if (mSeedGateSamplesB > 0)
@@ -414,7 +412,6 @@ void Texturizer::DrawModule()
    UpdateLayout();
 
    mVariantSelector->Draw();
-   mInputGainSlider->Draw();
    mSizeSlider->Draw();
    mPitchSlider->Draw();
    mDensitySlider->Draw();

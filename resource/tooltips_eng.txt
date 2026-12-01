@@ -2265,7 +2265,6 @@ macrosynth~polyphonic macro oscillator with two variants. "p" has 24 synthesis m
 
 texturizer~granular texture processor with two variants. both record incoming audio into a buffer and play it back as grains. "b" can also act as a delay or as a wavetable synth. "c" can also time-stretch, act as a looping delay, or make spectral textures. pulses trigger grains. (adapted from emilie gillet's "beads" and "clouds")
 ~variant~which processor to use
-~input gain~input level
 ~size~grain size. in "b", fully right gives a delay, and reversed grains on the left. in "c", the loop or window size in some modes.
 ~pitch~transposition in semitones. "b" is limited to +/-24.
 ~density~grain density. left of the middle, grains are randomly timed, right of the middle, they are regular. around the middle, grains only play when pulses trigger them. in "b" with "ext seed" on, this divides or randomly skips the incoming pulses instead.

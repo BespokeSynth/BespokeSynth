@@ -68,7 +68,7 @@ public:
    };
 
    int mEngine{ 8 };
-   float mHarmonics{ .5f };
+   float mHarmonics{ .25f };
    float mTimbre{ .5f };
    float mMorph{ .5f };
    float mDecay{ .5f };

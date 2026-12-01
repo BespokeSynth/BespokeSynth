@@ -48,8 +48,23 @@ int PolyphonyMgr::Start(double time, int pitch, float amount, int voiceIdx, Modu
 {
    assert(voiceIdx < kNumVoices);
 
-   bool preserveVoice = voiceIdx != -1 && //we specified a voice
-                        mVoices[voiceIdx].mPitch != -1; //there is a note playing from that voice
+   //the incoming voice index (e.g. an MPE channel) can be beyond our voice limit, so map it onto one of our voices
+   const int noteVoiceIdx = voiceIdx;
+   voiceIdx = -1;
+
+   bool preserveVoice = false;
+   if (noteVoiceIdx != -1) //we specified a voice
+   {
+      for (int i = 0; i < mVoiceLimit; ++i)
+      {
+         if (mVoices[i].mNoteVoiceIdx == noteVoiceIdx && mVoices[i].mPitch != -1) //there is a note playing from that voice
+         {
+            voiceIdx = i;
+            preserveVoice = true;
+            break;
+         }
+      }
+   }
 
    if (voiceIdx == -1) //need a new voice
    {
@@ -111,13 +126,28 @@ int PolyphonyMgr::Start(double time, int pitch, float amount, int voiceIdx, Modu
    mVoices[voiceIdx].mPitch = pitch;
    mVoices[voiceIdx].mTime = time;
    mVoices[voiceIdx].mNoteOn = true;
+   mVoices[voiceIdx].mNoteVoiceIdx = noteVoiceIdx;
 
    return voiceIdx;
 }
 
 void PolyphonyMgr::Stop(double time, int pitch, int voiceIdx)
 {
-   if (voiceIdx == -1)
+   if (voiceIdx != -1)
+   {
+      //map the incoming voice index onto the voice that it started
+      const int noteVoiceIdx = voiceIdx;
+      voiceIdx = -1;
+      for (int i = 0; i < mVoiceLimit; ++i)
+      {
+         if (mVoices[i].mNoteVoiceIdx == noteVoiceIdx && mVoices[i].mPitch == pitch && mVoices[i].mNoteOn)
+         {
+            voiceIdx = i;
+            break;
+         }
+      }
+   }
+   else
    {
       double oldest = std::numeric_limits<double>::max();
       for (int i = 0; i < mVoiceLimit; ++i)
@@ -142,6 +172,7 @@ void PolyphonyMgr::KillAll()
    {
       mVoices[i].mVoice->ClearVoice();
       mVoices[i].mNoteOn = false;
+      mVoices[i].mNoteVoiceIdx = -1;
    }
 }
 

@@ -105,7 +105,6 @@ private:
    float mFeedback{ 0 };
    float mDryWet{ .5f };
    float mReverb{ .2f };
-   float mInputGain{ 1 };
    DropdownList* mVariantSelector{ nullptr };
    FloatSlider* mSizeSlider{ nullptr };
    FloatSlider* mPitchSlider{ nullptr };
@@ -114,7 +113,6 @@ private:
    FloatSlider* mFeedbackSlider{ nullptr };
    FloatSlider* mDryWetSlider{ nullptr };
    FloatSlider* mReverbSlider{ nullptr };
-   FloatSlider* mInputGainSlider{ nullptr };
 
    struct SharedPositions
    {
