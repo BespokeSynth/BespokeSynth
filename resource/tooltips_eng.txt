@@ -560,6 +560,32 @@ notesequencer~looping sequence of notes at an interval. pair with a "pulser" mod
 
 
 
+basslinesequencer~303-style sequencer: one note per step, with ties and accents. a tie holds the note into the next step.\n\nin the note display: click a row to place the note, drag to change its pitch, quick-click a note to erase it, right-click for a rest. click a note's left edge to cycle normal/accent/ghost, its right edge to toggle its tie. with the mouse over a step: up/down arrows change pitch (shift: octave), left/right arrows clear/set the tie, shift+left/right arrows move the note, return toggles accent, delete makes a rest, "\" ties into the next step and holds the note there.\n\non the velocity squares under the note display: click to toggle the note, shift+drag for any velocity, up/down arrows step through off/ghost/normal/accent.
+~interval~length of each step
+~length~number of steps in the sequence
+~octave~octave of the bottom pitch
+~notemode~which set of pitches should the rows represent?
+~glide~slide time between tied notes, in pitchbend mode
+~clear~clear all steps
+~<~shift the sequence one step earlier
+~>~shift the sequence one step later
+~glidemode~how tied notes connect. "pitchbend" holds the note and slides to the next pitch (best for polyphonic synths), "legato" overlaps the notes, "slideCC" also sends CC 102 for synths that slide on that CC
+~edit page~which 16 steps the controls below show
+~randomize~randomize the whole sequence
+~r density~when randomizing, the share of steps that get a note
+~r variety~when randomizing, how many different pitches to use
+~r accents~when randomizing, the share of notes that are accents
+~r ties~when randomizing, the share of notes that are tied
+~edit step~which step of this page the controls below edit, for mapping to a controller. -1 for none
+~gridsquare_edit~velocity of the step chosen by "edit step"
+~tone_edit~pitch of the step chosen by "edit step"
+~tie_edit~tie of the step chosen by "edit step"
+~gridsquare*~velocity for this step
+~tone*~pitch for this step
+~tie*~hold this step's note into the next step
+
+
+
 notetable~map a pitch (starting from zero) to a scale pitch
 ~random pitch~randomize pitches in the sequence. hold shift to constrain the randomization to only pick roots and fifths.
 ~length~the number of pitches
