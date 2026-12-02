@@ -49,9 +49,12 @@ class Plucker {
     comb_filter_.Init();
     remaining_samples_ = 0;
     comb_filter_period_ = 0.0f;
+    amplitude_ = 1.0f;
   }
   
-  void Trigger(float frequency, float cutoff, float position) {
+  // Modified for BespokeSynth: added the amplitude of the noise burst.
+  void Trigger(float frequency, float cutoff, float position, float amplitude = 1.0f) {
+    amplitude_ = amplitude;
     float ratio = position * 0.9f + 0.05f;
     float comb_period = 1.0f / frequency * ratio;
     remaining_samples_ = static_cast<size_t>(comb_period);
@@ -69,7 +72,7 @@ class Plucker {
     for (size_t i = 0; i < size; ++i) {
       float in = 0.0f;
       if (remaining_samples_) {
-        in = 2.0f * Random::GetFloat() - 1.0f;
+        in = (2.0f * Random::GetFloat() - 1.0f) * amplitude_;
         --remaining_samples_;
       }
       out[i] = in + comb_gain * comb_filter_.Read(comb_delay);
@@ -84,6 +87,7 @@ class Plucker {
   size_t remaining_samples_;
   float comb_filter_period_;
   float comb_filter_gain_;
+  float amplitude_;
   
   DISALLOW_COPY_AND_ASSIGN(Plucker);
 };

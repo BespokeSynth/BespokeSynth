@@ -43,6 +43,13 @@ struct PerformanceState {
   float note;
   float fm;
   int32_t chord;
+
+  // Added for BespokeSynth: how hard a strum strikes (0 to 1, from the note
+  // velocity), and how much a softer strike darkens the internal exciter
+  // (0 to 1). They only affect the voice being struck, so notes that are
+  // still ringing keep their level and tone.
+  float strength = 1.0f;
+  float strength_to_brightness = 0.0f;
 };
 
 }  // namespace rings

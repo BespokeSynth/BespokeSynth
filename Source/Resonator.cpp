@@ -81,6 +81,7 @@ void Resonator::CreateUIControls()
    FLOATSLIDER(mBrightnessSlider, "brightness", &mBrightness, 0, 1);
    FLOATSLIDER(mDampingSlider, "damping", &mDamping, 0, 1);
    FLOATSLIDER(mPositionSlider, "position", &mPosition, 0, 1);
+   FLOATSLIDER(mVelocityToBrightnessSlider, "vel>bright", &mVelocityToBrightness, 0, 1);
    FLOATSLIDER(mVolumeSlider, "vol", &mVolume, 0, 2);
    DROPDOWN(mOutputModeSelector, "output", (int*)&mOutputMode, 70);
    ENDUIBLOCK(mWidth, mHeight);
@@ -151,6 +152,7 @@ void Resonator::Process(double time)
             mModulation = event.mModulation;
          }
          mStrumPending = true;
+         mStrumStrength = event.mValue;
          ++eventIdx;
       }
 
@@ -207,6 +209,9 @@ void Resonator::ProcessBlock(const float* const* input, float* const* output, in
    state.internal_strum = mExciterMode == kExciter_AudioOnsets;
    state.internal_note = mExciterMode == kExciter_AudioOnsets;
    state.strum = mStrumPending;
+   //strums detected from the audio input carry no velocity
+   state.strength = mExciterMode == kExciter_AudioOnsets ? 1.0f : mStrumStrength;
+   state.strength_to_brightness = mVelocityToBrightness;
    mStrumPending = false;
 
    float in[kBlockSize];
@@ -273,6 +278,7 @@ void Resonator::DrawModule()
    mExciterModeSelector->Draw();
    mStructureSlider->Draw();
    mBrightnessSlider->Draw();
+   mVelocityToBrightnessSlider->Draw();
    mDampingSlider->Draw();
    mPositionSlider->Draw();
    mVolumeSlider->Draw();

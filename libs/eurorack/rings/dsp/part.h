@@ -170,6 +170,7 @@ class Part {
   Plucker plucker_[kMaxPolyphony];
 
   float note_[kMaxPolyphony];
+  float strength_[kMaxPolyphony];  // Added for BespokeSynth
   NoteFilter note_filter_;
   
   float resonator_input_[kMaxBlockSize];

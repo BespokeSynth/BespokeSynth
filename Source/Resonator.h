@@ -104,6 +104,7 @@ private:
    EurorackEventQueue mEvents;
    std::vector<EurorackEvent> mEventScratch;
    bool mStrumPending{ false };
+   float mStrumStrength{ 1 };
    int mPitch{ 48 };
    float mPitchBend{ 0 };
    float mModWheel{ 0 };
@@ -119,6 +120,7 @@ private:
    ExciterMode mExciterMode{ kExciter_Internal };
    float mStructure{ .25f };
    float mBrightness{ .5f };
+   float mVelocityToBrightness{ 0.2f };
    float mDamping{ .5f };
    float mPosition{ .5f };
    float mVolume{ 1 };
@@ -130,6 +132,7 @@ private:
    DropdownList* mExciterModeSelector{ nullptr };
    FloatSlider* mStructureSlider{ nullptr };
    FloatSlider* mBrightnessSlider{ nullptr };
+   FloatSlider* mVelocityToBrightnessSlider{ nullptr };
    FloatSlider* mDampingSlider{ nullptr };
    FloatSlider* mPositionSlider{ nullptr };
    FloatSlider* mVolumeSlider{ nullptr };

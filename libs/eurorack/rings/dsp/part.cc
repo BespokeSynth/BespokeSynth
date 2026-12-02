@@ -51,6 +51,7 @@ void Part::Init(uint16_t* reverb_buffer) {
     excitation_filter_[i].Init();
     plucker_[i].Init();
     dc_blocker_[i].Init(1.0f - 10.0f / kSampleRate);
+    strength_[i] = 1.0f;
   }
   
   reverb_.Init(reverb_buffer);
@@ -307,7 +308,7 @@ void Part::RenderModalVoice(
   if (performance_state.internal_exciter &&
       voice == active_voice_ &&
       performance_state.strum) {
-    resonator_input_[0] += 0.25f * SemitonesToRatio(
+    resonator_input_[0] += strength_[voice] * 0.25f * SemitonesToRatio(
         filter_cutoff * filter_cutoff * 24.0f) / filter_cutoff;
   }
   
@@ -335,7 +336,7 @@ void Part::RenderFMVoice(
   if (performance_state.internal_exciter &&
       voice == active_voice_ &&
       performance_state.strum) {
-    v.TriggerInternalEnvelope();
+    v.TriggerInternalEnvelope(strength_[voice]);
   }
 
   v.set_frequency(frequency);
@@ -391,7 +392,8 @@ void Part::RenderStringVoice(
   // Add noise burst.
   if (performance_state.internal_exciter) {
     if (voice == active_voice_ && performance_state.strum) {
-      plucker_[voice].Trigger(frequency, filter_cutoff * 8.0f, patch.position);
+      plucker_[voice].Trigger(
+          frequency, filter_cutoff * 8.0f, patch.position, strength_[voice]);
     }
     plucker_[voice].Process(noise_burst_buffer_, size);
     for (size_t i = 0; i < size; ++i) {
@@ -489,6 +491,8 @@ void Part::Process(
     } else {
       active_voice_ = (active_voice_ + 1) % polyphony_;
     }
+    // Added for BespokeSynth: remember how hard the new voice was struck.
+    strength_[active_voice_] = performance_state.strength;
   }
   
   note_[active_voice_] = note_filter_.note();
@@ -498,7 +502,14 @@ void Part::Process(
   for (int32_t voice = 0; voice < polyphony_; ++voice) {
     // Compute MIDI note value, frequency, and cutoff frequency for excitation
     // filter.
-    float cutoff = patch.brightness * (2.0f - patch.brightness);
+    // Modified for BespokeSynth: a softer strike darkens the internal exciter.
+    float brightness = patch.brightness;
+    if (performance_state.internal_exciter) {
+      brightness += performance_state.strength_to_brightness *
+          (strength_[voice] - 1.0f);
+      CONSTRAIN(brightness, 0.0f, 1.0f);
+    }
+    float cutoff = brightness * (2.0f - brightness);
     float note = note_[voice] + performance_state.tonic + performance_state.fm;
     float frequency = SemitonesToRatio(note - 69.0f) * a3;
     float filter_cutoff_range = performance_state.internal_exciter

@@ -49,6 +49,7 @@ void StringSynthPart::Init(uint16_t* reverb_buffer) {
   for (int32_t i = 0; i < kMaxStringSynthPolyphony; ++i) {
     group_[i].tonic = 0.0f;
     group_[i].envelope.Init();
+    group_[i].strength = 1.0f;
   }
   
   for (int32_t i = 0; i < kNumFormants; ++i) {
@@ -321,6 +322,8 @@ void StringSynthPart::Process(
     envelope_flags[active_group_] = ENVELOPE_FLAG_FALLING_EDGE;
     active_group_ = (active_group_ + 1) % polyphony_;
     envelope_flags[active_group_] = ENVELOPE_FLAG_RISING_EDGE;
+    // Added for BespokeSynth: remember how hard the new group was struck.
+    group_[active_group_].strength = performance_state.strength;
     acquisition_delay_ = 3;
   }
   if (acquisition_delay_) {
@@ -343,9 +346,15 @@ void StringSynthPart::Process(
     ChordNote notes[kMaxChordSize];
     float harmonics[kNumHarmonics * 2];
     
+    // Modified for BespokeSynth: the strike strength scales the group's level,
+    // and a softer strike darkens its registration.
+    float brightness = patch.brightness +
+        performance_state.strength_to_brightness *
+        (group_[group].strength - 1.0f);
+    CONSTRAIN(brightness, 0.0f, 1.0f);
     ComputeRegistration(
-        envelope_values[group] * 0.25f,
-        patch.brightness,
+        envelope_values[group] * group_[group].strength * 0.25f,
+        brightness,
         harmonics);
     
     // Note enough polyphony for smooth transition between chords.

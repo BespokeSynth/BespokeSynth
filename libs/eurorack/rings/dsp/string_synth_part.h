@@ -67,6 +67,7 @@ struct VoiceGroup {
   StringSynthEnvelope envelope;
   int32_t chord;
   float structure;
+  float strength;  // Added for BespokeSynth
 };
 
 class StringSynthPart {

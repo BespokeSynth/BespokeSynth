@@ -2332,6 +2332,7 @@ resonator~modal and sympathetic string resonator. notes pluck the resonator with
 ~exciter~"internal" plucks the resonator with each note or pulse. "audio" uses input audio as the exciter, with notes and pulses setting the pitch. "audio onsets" also triggers new voices from onsets in the input audio.
 ~structure~harmonic structure of the resonator, or the chord for the quantized model
 ~brightness~brightness of the resonator
+~vel>bright~how much darker quieter notes strike the resonator
 ~damping~how quickly the resonator decays
 ~position~position on the resonating object where it is excited
 ~vol~output volume

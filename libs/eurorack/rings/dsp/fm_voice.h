@@ -80,9 +80,10 @@ class FMVoice {
     feedback_amount_ = feedback_amount;
   }
   
-  inline void TriggerInternalEnvelope() {
-    amplitude_envelope_ = 1.0f;
-    brightness_envelope_ = 1.0f;
+  // Modified for BespokeSynth: added the strength of the strike.
+  inline void TriggerInternalEnvelope(float strength = 1.0f) {
+    amplitude_envelope_ = strength;
+    brightness_envelope_ = strength;
   }
   
   inline float SineFm(uint32_t phase, float fm) const {

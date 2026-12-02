@@ -86,6 +86,13 @@ upstream:
   the same reason. Freezing waits until the envelopes have captured signal
   for a moment, so that the vocoder doesn't freeze silence (for example, when
   a patch loads with the algorithm at the end of its range).
+- `rings/dsp/`: `PerformanceState` gained a strike `strength` and a
+  `strength_to_brightness` amount, so that note velocity sets how hard the
+  internal exciter strikes, and optionally darkens softer strikes. `part.*`
+  remembers the strength of each voice and applies it to the modal impulse,
+  the plucker (`plucker.h`, which gained an amplitude), and the fm voice's
+  internal envelope (`fm_voice.h`). `string_synth_part.*` applies it to the
+  level and registration of each chord group.
 - `plaits/dsp/voice.*`: added `lpg_bypassed()` and `lpg_gain()` accessors,
   so that the host can tell when the low pass gate has closed and a note has
   finished.
