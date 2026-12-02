@@ -57,6 +57,17 @@ public:
       kEnvelope_Gate
    };
 
+   //parameters that the notes' modwheel and pressure can be added to
+   enum ModTarget
+   {
+      kModTarget_None,
+      kModTarget_Harmonics,
+      kModTarget_Timbre,
+      kModTarget_Morph,
+      kModTarget_AuxMix,
+      kNumModTargets
+   };
+
    int mEngine{ 8 };
    float mHarmonics{ .25f };
    float mTimbre{ .5f };
@@ -69,6 +80,8 @@ public:
    float mAuxMix{ 0 };
    EnvelopeMode mEnvelopeMode{ kEnvelope_LPG };
    float mGateRelease{ 50 };
+   ModTarget mModWheelTarget{ kModTarget_None };
+   ModTarget mPressureTarget{ kModTarget_None };
 };
 
 class MacroSynthVoice : public EurorackNoteVoice
@@ -153,4 +166,6 @@ private:
    FloatSlider* mFrequencyModSlider{ nullptr };
    FloatSlider* mTimbreModSlider{ nullptr };
    FloatSlider* mMorphModSlider{ nullptr };
+   DropdownList* mModWheelTargetSelector{ nullptr };
+   DropdownList* mPressureTargetSelector{ nullptr };
 };

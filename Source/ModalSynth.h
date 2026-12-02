@@ -79,6 +79,19 @@ private:
       kInput_Both
    };
 
+   //parameters that the notes' modwheel and pressure can be added to
+   enum ModTarget
+   {
+      kModTarget_None,
+      kModTarget_Geometry,
+      kModTarget_Brightness,
+      kModTarget_Position,
+      kModTarget_BowTimbre,
+      kModTarget_BlowTimbre,
+      kModTarget_Flow,
+      kNumModTargets
+   };
+
    //IDrawableModule
    void DrawModule() override;
 
@@ -92,6 +105,8 @@ private:
    EurorackNoteStack mNoteStack;
    bool mRetrigger{ false };
    float mPitchBend{ 0 };
+   float mModWheel{ 0 };
+   float mPressure{ 0 };
    float mStrikeInputLevel{ 0 };
    float mBlowInputLevel{ 0 };
 
@@ -113,6 +128,8 @@ private:
    float mVolume{ 1 };
    bool mLegato{ false };
    InputRouting mInputRouting{ kInput_Strike };
+   ModTarget mModWheelTarget{ kModTarget_None };
+   ModTarget mPressureTarget{ kModTarget_None };
 
    DropdownList* mModelSelector{ nullptr };
    FloatSlider* mContourSlider{ nullptr };
@@ -132,4 +149,6 @@ private:
    FloatSlider* mVolumeSlider{ nullptr };
    Checkbox* mLegatoCheckbox{ nullptr };
    DropdownList* mInputRoutingSelector{ nullptr };
+   DropdownList* mModWheelTargetSelector{ nullptr };
+   DropdownList* mPressureTargetSelector{ nullptr };
 };

@@ -368,6 +368,8 @@ bool EurorackNoteVoice::Process(double time, ChannelBuffer* out, int oversamplin
 void EurorackNoteVoice::RenderSegment(float* output, int numFrames, int samplesIn)
 {
    mPitch = GetPitch(samplesIn);
+   mModWheel = GetModWheelAmount(GetModulators(), samplesIn);
+   mPressure = GetPressureAmount(GetModulators(), samplesIn);
    float* outputs[1] = { output };
    mBlockProcessor.Process(nullptr, outputs, numFrames, [this](const float* const*, float* const* blockOut, int blockSize)
                            {
@@ -494,7 +496,7 @@ void EurorackNoteStack::NoteOff(int pitch)
 
 float EurorackNoteStack::GetPitchBend(int samplesIn) const
 {
-   const ModulationParameters& modulation = mNumNotes > 0 ? mNotes[mNumNotes - 1].mModulation : mLastModulation;
+   const ModulationParameters& modulation = GetModulation();
    return modulation.pitchBend ? modulation.pitchBend->GetValue(samplesIn) : ModulationParameters::kDefaultPitchBend;
 }
 

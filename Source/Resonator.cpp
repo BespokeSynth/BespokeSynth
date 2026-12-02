@@ -156,6 +156,8 @@ void Resonator::Process(double time)
 
       int segmentEnd = eventIdx < mEventScratch.size() ? mEventScratch[eventIdx].mSampleOffset : bufferSize;
       mPitchBend = mModulation.pitchBend ? mModulation.pitchBend->GetValue(pos) : 0;
+      mModWheel = GetModWheelAmount(mModulation, pos);
+      mPressure = GetPressureAmount(mModulation, pos);
       const float* segmentIn[2] = { inputs[0] + pos, inputs[1] + pos };
       float* segmentOut[2] = { outputs[0] + pos, outputs[1] + pos };
       mBlockProcessor.Process(segmentIn, segmentOut, segmentEnd - pos, [this](const float* const* blockIn, float* const* blockOut, int blockSize)
@@ -188,9 +190,10 @@ void Resonator::ProcessBlock(const float* const* input, float* const* output, in
 
    rings::Patch patch;
    patch.structure = std::min(mStructure, .9995f);
-   patch.brightness = mBrightness;
+   //modwheel adds to position, pressure adds to brightness
+   patch.brightness = std::clamp(mBrightness + mPressure, 0.0f, 1.0f);
    patch.damping = mDamping;
-   patch.position = mPosition;
+   patch.position = std::clamp(mPosition + mModWheel, 0.0f, 1.0f);
 
    //the tonic sets the key of the quantized sympathetic strings. use the global scale root for that.
    float tonic = 36 + TheScale->ScaleRoot();

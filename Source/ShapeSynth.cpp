@@ -116,8 +116,9 @@ void ShapeSynthVoice::RenderBlock(float* output, int blockSize)
 
    mOscillator->set_shape((braids::MacroOscillatorShape)std::clamp(params.mShape, 0, (int)braids::MACRO_OSC_SHAPE_LAST - 1));
 
-   int32_t timbre = (int32_t)(params.mTimbre * 32767) + (int32_t)(adValue * params.mADToTimbre * .5f);
-   int32_t color = (int32_t)(params.mColor * 32767) + (int32_t)(adValue * params.mADToColor * .5f);
+   //modwheel adds to timbre, pressure adds to color
+   int32_t timbre = (int32_t)((params.mTimbre + mModWheel) * 32767) + (int32_t)(adValue * params.mADToTimbre * .5f);
+   int32_t color = (int32_t)((params.mColor + mPressure) * 32767) + (int32_t)(adValue * params.mADToColor * .5f);
    mOscillator->set_parameters((int16_t)std::clamp(timbre, 0, 32767), (int16_t)std::clamp(color, 0, 32767));
 
    int32_t pitch = (int32_t)(mPitch * 128);

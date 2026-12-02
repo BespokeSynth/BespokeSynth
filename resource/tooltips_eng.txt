@@ -2243,6 +2243,7 @@ macrosynth~polyphonic macro oscillator with 24 synthesis models, from virtual an
 ~morph~model-dependent parameter, typically the waveform or a crossfade
 ~aux mix~crossfade between the main output and the auxiliary output, which carries a variant of the sound for each model
 ~vol~output volume
+~modwheel~which parameter the incoming notes' modwheel is added to
 ~env~"ping" triggers the lowpass gate with each note, "lowpass gate" opens the lowpass gate while notes are held, "gate" bypasses the lowpass gate and uses a simple gate instead
 ~decay~decay time of the internal envelope and lowpass gate
 ~lpg color~lowpass gate response, from vca to lowpass filter
@@ -2250,8 +2251,9 @@ macrosynth~polyphonic macro oscillator with 24 synthesis models, from virtual an
 ~env>freq~amount of internal envelope applied to pitch
 ~env>timbre~amount of internal envelope applied to timbre
 ~env>morph~amount of internal envelope applied to morph
+~pressure~which parameter the incoming notes' pressure is added to
 
-shapesynth~polyphonic macro oscillator with 48 synthesis models, from analog waveforms to physical models, formants, noise, and wavetables, with lo-fi bit depth and sample rate reduction. (adapted from emilie gillet's "braids")
+shapesynth~polyphonic macro oscillator with 48 synthesis models, from analog waveforms to physical models, formants, noise, and wavetables, with lo-fi bit depth and sample rate reduction. incoming notes' modwheel is added to timbre, and pressure to color. (adapted from emilie gillet's "braids")
 ~shape~synthesis model
 ~timbre~model-dependent parameter
 ~color~model-dependent parameter
@@ -2314,6 +2316,8 @@ modalsynth~monophonic modal synthesis voice. bow, blow, and strike exciters (and
 ~blow timbre~brightness of the blowing exciter
 ~strike timbre~brightness of the striking exciter
 ~input~which exciter the audio input is fed into
+~modwheel~which parameter the incoming notes' modwheel is added to
+~pressure~which parameter the incoming notes' pressure is added to
 ~geometry~shape of the resonating object
 ~brightness~brightness of the resonator
 ~damping~how quickly the resonator decays
@@ -2321,7 +2325,7 @@ modalsynth~monophonic modal synthesis voice. bow, blow, and strike exciters (and
 ~space~stereo width and reverb amount. fully right freezes the reverb.
 ~vol~output volume
 
-resonator~modal and sympathetic string resonator. notes pluck the resonator with an internal exciter, or input audio excites it. (adapted from emilie gillet's "rings")
+resonator~modal and sympathetic string resonator. notes pluck the resonator with an internal exciter, or input audio excites it. incoming notes' modwheel is added to position, and pressure to brightness. (adapted from emilie gillet's "rings")
 ~model~resonator model. "string synth" replaces the resonator with a polyphonic string synth.
 ~fx~effect for the string synth
 ~poly~number of voices. new notes go to the next voice, and let the previous ones ring.

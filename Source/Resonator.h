@@ -106,6 +106,8 @@ private:
    bool mStrumPending{ false };
    int mPitch{ 48 };
    float mPitchBend{ 0 };
+   float mModWheel{ 0 };
+   float mPressure{ 0 };
    ModulationParameters mModulation;
    float mInputLevel{ 0 };
    double mLastStrumTime{ -9999 };

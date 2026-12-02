@@ -68,11 +68,15 @@ void MacroSynthVoice::RenderBlock(float* output, int blockSize)
 {
    const MacroSynthVoiceParams& params = *mVoiceParams;
 
+   float modOffsets[MacroSynthVoiceParams::kNumModTargets]{};
+   modOffsets[params.mModWheelTarget] += mModWheel;
+   modOffsets[params.mPressureTarget] += mPressure;
+
    plaits::Patch patch{};
    patch.note = mPitch;
-   patch.harmonics = params.mHarmonics;
-   patch.timbre = params.mTimbre;
-   patch.morph = params.mMorph;
+   patch.harmonics = std::clamp(params.mHarmonics + modOffsets[MacroSynthVoiceParams::kModTarget_Harmonics], 0.0f, 1.0f);
+   patch.timbre = std::clamp(params.mTimbre + modOffsets[MacroSynthVoiceParams::kModTarget_Timbre], 0.0f, 1.0f);
+   patch.morph = std::clamp(params.mMorph + modOffsets[MacroSynthVoiceParams::kModTarget_Morph], 0.0f, 1.0f);
    patch.frequency_modulation_amount = params.mFrequencyModAmount;
    patch.timbre_modulation_amount = params.mTimbreModAmount;
    patch.morph_modulation_amount = params.mMorphModAmount;
@@ -130,7 +134,7 @@ void MacroSynthVoice::RenderBlock(float* output, int blockSize)
       EndVoice();
 
    //plaits adds one lsb of dc offset to its output, remove it so that silence is actually silent
-   float auxMix = params.mAuxMix;
+   float auxMix = std::clamp(params.mAuxMix + modOffsets[MacroSynthVoiceParams::kModTarget_AuxMix], 0.0f, 1.0f);
    for (int i = 0; i < blockSize; ++i)
    {
       float main = -(frames[i].out - 1) / 32768.0f;
@@ -166,6 +170,8 @@ void MacroSynth::CreateUIControls()
    FLOATSLIDER(mMorphSlider, "morph", &mVoiceParams.mMorph, 0, 1);
    FLOATSLIDER(mAuxMixSlider, "aux mix", &mVoiceParams.mAuxMix, 0, 1);
    FLOATSLIDER(mVolumeSlider, "vol", &mVolume, 0, 2);
+   DROPDOWN(mModWheelTargetSelector, "modwheel", (int*)&mVoiceParams.mModWheelTarget, 70);
+   mModWheelTargetSelector->DrawLabel(true);
    UIBLOCK_NEWCOLUMN();
    DROPDOWN(mEnvelopeModeSelector, "env", (int*)&mVoiceParams.mEnvelopeMode, 90);
    FLOATSLIDER(mDecaySlider, "decay", &mVoiceParams.mDecay, 0, 1);
@@ -175,6 +181,8 @@ void MacroSynth::CreateUIControls()
    FLOATSLIDER(mFrequencyModSlider, "env>freq", &mVoiceParams.mFrequencyModAmount, -1, 1);
    FLOATSLIDER(mTimbreModSlider, "env>timbre", &mVoiceParams.mTimbreModAmount, -1, 1);
    FLOATSLIDER(mMorphModSlider, "env>morph", &mVoiceParams.mMorphModAmount, -1, 1);
+   DROPDOWN(mPressureTargetSelector, "pressure", (int*)&mVoiceParams.mPressureTarget, 70);
+   mPressureTargetSelector->DrawLabel(true);
    ENDUIBLOCK(mWidth, mHeight);
 
    mFrequencyModSlider->AddDetent(0);
@@ -189,6 +197,15 @@ void MacroSynth::CreateUIControls()
    mEnvelopeModeSelector->AddLabel("ping", MacroSynthVoiceParams::kEnvelope_Ping);
    mEnvelopeModeSelector->AddLabel("lowpass gate", MacroSynthVoiceParams::kEnvelope_LPG);
    mEnvelopeModeSelector->AddLabel("gate", MacroSynthVoiceParams::kEnvelope_Gate);
+
+   for (auto* selector : { mModWheelTargetSelector, mPressureTargetSelector })
+   {
+      selector->AddLabel("none", MacroSynthVoiceParams::kModTarget_None);
+      selector->AddLabel("harmonics", MacroSynthVoiceParams::kModTarget_Harmonics);
+      selector->AddLabel("timbre", MacroSynthVoiceParams::kModTarget_Timbre);
+      selector->AddLabel("morph", MacroSynthVoiceParams::kModTarget_Morph);
+      selector->AddLabel("aux mix", MacroSynthVoiceParams::kModTarget_AuxMix);
+   }
 
    mGateReleaseSlider->SetMode(FloatSlider::kSquare);
 }
@@ -260,6 +277,8 @@ void MacroSynth::DrawModule()
    mFrequencyModSlider->Draw();
    mTimbreModSlider->Draw();
    mMorphModSlider->Draw();
+   mModWheelTargetSelector->Draw();
+   mPressureTargetSelector->Draw();
 }
 
 void MacroSynth::DrawModuleUnclipped()

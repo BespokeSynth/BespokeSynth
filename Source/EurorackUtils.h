@@ -96,6 +96,16 @@ private:
    std::vector<float*> mBlockOutputPtrs;
 };
 
+//a note's modwheel and pressure, for adding to parameters. 0 if the note doesn't carry that modulation.
+inline float GetModWheelAmount(const ModulationParameters& modulation, int samplesIn)
+{
+   return modulation.modWheel ? modulation.modWheel->GetValue(samplesIn) : 0;
+}
+inline float GetPressureAmount(const ModulationParameters& modulation, int samplesIn)
+{
+   return modulation.pressure ? modulation.pressure->GetValue(samplesIn) : 0;
+}
+
 //base for polyphonic voices that render mono audio in fixed-size blocks at a fixed internal sample rate.
 //handles note start/stop timing within the buffer, sample rate conversion, panning, and ending the voice once it falls silent.
 class EurorackNoteVoice : public IMidiVoice
@@ -119,6 +129,8 @@ protected:
    bool mGate{ false };
    float mVelocity{ 0 };
    float mPitch{ 60 }; //pitch (including bend) at the start of the current render segment
+   float mModWheel{ 0 }; //modwheel at the start of the current render segment
+   float mPressure{ 0 }; //pressure at the start of the current render segment
 
 private:
    void RenderSegment(float* output, int numFrames, int samplesIn);
@@ -198,8 +210,12 @@ public:
    int GetPitch() const { return mNumNotes > 0 ? mNotes[mNumNotes - 1].mPitch : mLastPitch; }
    float GetVelocity() const { return mNumNotes > 0 ? mNotes[mNumNotes - 1].mVelocity : mLastVelocity; }
    float GetPitchBend(int samplesIn) const;
+   float GetModWheel(int samplesIn) const { return GetModWheelAmount(GetModulation(), samplesIn); }
+   float GetPressure(int samplesIn) const { return GetPressureAmount(GetModulation(), samplesIn); }
 
 private:
+   const ModulationParameters& GetModulation() const { return mNumNotes > 0 ? mNotes[mNumNotes - 1].mModulation : mLastModulation; }
+
    struct HeldNote
    {
       int mPitch{ 0 };

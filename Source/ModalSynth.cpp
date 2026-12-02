@@ -114,9 +114,17 @@ void ModalSynth::CreateUIControls()
    FLOATSLIDER(mVolumeSlider, "vol", &mVolume, 0, 2);
    UIBLOCK_NEWCOLUMN();
    DROPDOWN(mInputRoutingSelector, "input", (int*)&mInputRouting, 50);
+   mInputRoutingSelector->DrawLabel(true);
+   DROPDOWN(mModWheelTargetSelector, "modwheel", (int*)&mModWheelTarget, 85);
+   mModWheelTargetSelector->DrawLabel(true);
+   DROPDOWN(mPressureTargetSelector, "pressure", (int*)&mPressureTarget, 85);
+   mPressureTargetSelector->DrawLabel(true);
    ENDUIBLOCK(width, height);
    mWidth = MAX(width, mWidth);
    mHeight = MAX(height, mHeight);
+   //the labeled dropdowns are wider than the block's column width
+   for (auto* selector : { mModWheelTargetSelector, mPressureTargetSelector })
+      mWidth = MAX(mWidth, selector->GetRect(K(local)).getMaxX() + 3);
 
    mWidth += 5;
 
@@ -128,6 +136,17 @@ void ModalSynth::CreateUIControls()
    mInputRoutingSelector->AddLabel("strike", kInput_Strike);
    mInputRoutingSelector->AddLabel("blow", kInput_Blow);
    mInputRoutingSelector->AddLabel("both", kInput_Both);
+
+   for (auto* selector : { mModWheelTargetSelector, mPressureTargetSelector })
+   {
+      selector->AddLabel("none", kModTarget_None);
+      selector->AddLabel("geometry", kModTarget_Geometry);
+      selector->AddLabel("brightness", kModTarget_Brightness);
+      selector->AddLabel("position", kModTarget_Position);
+      selector->AddLabel("bow timbre", kModTarget_BowTimbre);
+      selector->AddLabel("blow timbre", kModTarget_BlowTimbre);
+      selector->AddLabel("flow", kModTarget_Flow);
+   }
 }
 
 void ModalSynth::Process(double time)
@@ -178,6 +197,8 @@ void ModalSynth::Process(double time)
 
       int segmentEnd = eventIdx < mEventScratch.size() ? mEventScratch[eventIdx].mSampleOffset : bufferSize;
       mPitchBend = mNoteStack.GetPitchBend(pos);
+      mModWheel = mNoteStack.GetModWheel(pos);
+      mPressure = mNoteStack.GetPressure(pos);
       const float* segmentIn[2] = { inputs[0] + pos, inputs[1] + pos };
       float* segmentOut[2] = { outputs[0] + pos, outputs[1] + pos };
       mBlockProcessor.Process(segmentIn, segmentOut, segmentEnd - pos, [this](const float* const* blockIn, float* const* blockOut, int blockSize)
@@ -201,20 +222,28 @@ void ModalSynth::ProcessBlock(const float* const* input, float* const* output, i
 {
    assert(blockSize == kBlockSize);
 
+   float modOffsets[kNumModTargets]{};
+   modOffsets[mModWheelTarget] += mModWheel;
+   modOffsets[mPressureTarget] += mPressure;
+   auto modulated = [&modOffsets](float value, ModTarget target)
+   {
+      return std::clamp(value + modOffsets[target], 0.0f, .9995f);
+   };
+
    elements::Patch* patch = mPart->mutable_patch();
    patch->exciter_envelope_shape = mContour;
    patch->exciter_bow_level = mBowLevel;
    patch->exciter_blow_level = mBlowLevel;
    patch->exciter_strike_level = mStrikeLevel;
-   patch->exciter_blow_meta = std::min(mFlow, .9995f);
+   patch->exciter_blow_meta = modulated(mFlow, kModTarget_Flow);
    patch->exciter_strike_meta = std::min(mMallet, .9995f);
-   patch->exciter_bow_timbre = std::min(mBowTimbre, .9995f);
-   patch->exciter_blow_timbre = std::min(mBlowTimbre, .9995f);
+   patch->exciter_bow_timbre = modulated(mBowTimbre, kModTarget_BowTimbre);
+   patch->exciter_blow_timbre = modulated(mBlowTimbre, kModTarget_BlowTimbre);
    patch->exciter_strike_timbre = std::min(mStrikeTimbre, .995f);
-   patch->resonator_geometry = std::min(mGeometry, .9995f);
-   patch->resonator_brightness = std::min(mBrightness, .9995f);
+   patch->resonator_geometry = modulated(mGeometry, kModTarget_Geometry);
+   patch->resonator_brightness = modulated(mBrightness, kModTarget_Brightness);
    patch->resonator_damping = std::min(mDamping, .9995f);
-   patch->resonator_position = std::min(mPosition, .9995f);
+   patch->resonator_position = modulated(mPosition, kModTarget_Position);
    patch->space = mSpace;
 
    mPart->set_easter_egg(mModel == kModelOminous);
@@ -267,6 +296,8 @@ void ModalSynth::DrawModule()
    mBlowTimbreSlider->Draw();
    mStrikeTimbreSlider->Draw();
    mInputRoutingSelector->Draw();
+   mModWheelTargetSelector->Draw();
+   mPressureTargetSelector->Draw();
    mGeometrySlider->Draw();
    mBrightnessSlider->Draw();
    mDampingSlider->Draw();
