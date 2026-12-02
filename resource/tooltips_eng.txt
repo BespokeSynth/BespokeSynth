@@ -2236,45 +2236,60 @@ velocitytoduration~use a note's velocity to set its duration
 
 zerocrossrate~measure the zero-cross rate of input audio
 
-macrosynth~polyphonic macro oscillator with two variants. "p" has 24 synthesis models, from virtual analog and fm to physical models, speech, and drums. "b" has 48 synthesis models, from analog waveforms to physical models, formants, noise, and wavetables. (adapted from emilie gillet's "plaits" and "braids")
-~variant~which set of synthesis models to use
-~vol~output volume
-~timbre~model-dependent parameter, typically brightness or cutoff
-~decay~in "p", decay time of the internal envelope and lowpass gate. in "b", decay time of the ad envelope.
-~release~release time in ms, in "gate" mode
-~model~synthesis model of the "p" variant
+macrosynth~polyphonic macro oscillator with 24 synthesis models, from virtual analog and fm to physical models, speech, and drums. each voice has an internal envelope and lowpass gate. (adapted from emilie gillet's "plaits")
+~model~synthesis model
 ~harmonics~model-dependent parameter, typically harmonic content or frequency ratio
+~timbre~model-dependent parameter, typically brightness or cutoff
 ~morph~model-dependent parameter, typically the waveform or a crossfade
 ~aux mix~crossfade between the main output and the auxiliary output, which carries a variant of the sound for each model
+~vol~output volume
 ~env~"ping" triggers the lowpass gate with each note, "lowpass gate" opens the lowpass gate while notes are held, "gate" bypasses the lowpass gate and uses a simple gate instead
+~decay~decay time of the internal envelope and lowpass gate
 ~lpg color~lowpass gate response, from vca to lowpass filter
+~release~release time in ms, in "gate" mode
 ~env>freq~amount of internal envelope applied to pitch
 ~env>timbre~amount of internal envelope applied to timbre
 ~env>morph~amount of internal envelope applied to morph
-~shape~synthesis model of the "b" variant
+
+shapesynth~polyphonic macro oscillator with 48 synthesis models, from analog waveforms to physical models, formants, noise, and wavetables, with lo-fi bit depth and sample rate reduction. (adapted from emilie gillet's "braids")
+~shape~synthesis model
+~timbre~model-dependent parameter
 ~color~model-dependent parameter
 ~bits~bit depth reduction
 ~rate~sample rate reduction
 ~signature~amount of a randomized waveshaper, imitating the imperfections of a hardware unit
 ~drift~amount of slow random pitch drift
+~vol~output volume
 ~vca~"gate" opens while notes are held, "ad" plays the attack/decay envelope with each note
+~release~release time in ms, in "gate" mode
 ~attack~attack time of the ad envelope
+~decay~decay time of the ad envelope
 ~ad>timbre~amount of ad envelope applied to timbre
 ~ad>color~amount of ad envelope applied to color
 ~ad>pitch~amount of ad envelope applied to pitch
 
-texturizer~granular texture processor with two variants. both record incoming audio into a buffer and play it back as grains. "b" can also act as a delay or as a wavetable synth. "c" can also time-stretch, act as a looping delay, or make spectral textures. pulses trigger grains. (adapted from emilie gillet's "beads" and "clouds")
-~variant~which processor to use
-~size~grain size. in "b", fully right gives a delay, and reversed grains on the left. in "c", the loop or window size in some modes.
-~pitch~transposition in semitones. "b" is limited to +/-24.
-~density~grain density. left of the middle, grains are randomly timed, right of the middle, they are regular. around the middle, grains only play when pulses trigger them. in "b" with "ext seed" on, this divides or randomly skips the incoming pulses instead.
+texturizer~granular texture processor. records incoming audio into a buffer and plays it back as grains, or time-stretches it, uses it as a looping delay, or makes spectral textures from it. pulses trigger grains. (adapted from emilie gillet's "clouds")
+~mode~playback mode
+~position~position in the recorded buffer that grains are played from
+~size~grain size, or the loop or window size in some modes
+~pitch~transposition in semitones
+~density~grain density. left of the middle, grains are randomly timed, right of the middle, they are regular. around the middle, grains only play when pulses trigger them.
+~texture~grain envelope shape, or a filter depending on the mode
 ~freeze~stop recording incoming audio, to keep playing from the frozen buffer
-~feedback~amount of output fed back into the buffer
+~buffer~bit depth and channel count of the buffer. lower quality gives a longer buffer.
 ~dry/wet~dry/wet mix
+~spread~stereo spread of the grains
+~feedback~amount of output fed back into the buffer
 ~reverb~amount of reverb
-~quality~recording quality of the "b" variant. tape modes add saturation and wow and flutter, digital modes add quantization.
+
+graindelay~granular processor that records incoming audio onto a simulated tape or digital buffer and plays it back as grains. it becomes a delay with size fully right, and a wavetable synth in "synth" mode. pulses trigger grains. (adapted from emilie gillet's "beads")
+~quality~recording quality. tape modes add saturation and wow and flutter, digital modes add quantization.
 ~time~position of the grains in the buffer, or delay time
+~size~grain size. fully right gives a delay, and reversed grains on the left.
 ~shape~grain envelope shape
+~pitch~transposition in semitones
+~density~grain density. left of the middle, grains are randomly timed, right of the middle, they are regular. around the middle, grains only play when pulses trigger them. with "ext seed" on, this divides or randomly skips the incoming pulses instead.
+~freeze~stop recording incoming audio, to keep playing from the frozen buffer
 ~mono~record in mono, for a longer buffer
 ~ext seed~only trigger grains from incoming pulses
 ~synth~ignore the input, and play grains from internal wavetables
@@ -2282,11 +2297,9 @@ texturizer~granular texture processor with two variants. both record incoming au
 ~size rnd~randomization of size. right of center gives smooth random drift, left gives a random value for each grain.
 ~shape rnd~randomization of shape. right of center gives smooth random drift, left gives a random value for each grain.
 ~pitch rnd~randomization of pitch. right of center gives smooth random drift, left gives a random value for each grain.
-~mode~playback mode of the "c" variant
-~position~position in the recorded buffer that grains are played from
-~texture~grain envelope shape, or a filter depending on the mode
-~buffer~bit depth and channel count of the "c" variant's buffer. lower quality gives a longer buffer.
-~spread~stereo spread of the grains
+~feedback~amount of output fed back into the buffer
+~dry/wet~dry/wet mix
+~reverb~amount of reverb
 
 modalsynth~monophonic modal synthesis voice. bow, blow, and strike exciters (and audio input) excite a modal or string resonator. (adapted from emilie gillet's "elements")
 ~model~resonator model. "ominous" replaces the resonator with a dark drone voice.

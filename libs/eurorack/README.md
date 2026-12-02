@@ -28,10 +28,10 @@ the "Mutable Instruments" name anywhere in the UI.
 
 | Directory | BespokeSynth module | Source file |
 |---|---|---|
-| `plaits/` | `macrosynth` (variant "p") | `Source/MacroSynth.cpp` |
-| `braids/` | `macrosynth` (variant "b") | `Source/MacroSynth.cpp` |
-| `clouds/` | `texturizer` (variant "c") | `Source/Texturizer.cpp` |
-| `beads/` | `texturizer` (variant "b") | `Source/Texturizer.cpp` |
+| `plaits/` | `macrosynth` | `Source/MacroSynth.cpp` |
+| `braids/` | `shapesynth` | `Source/ShapeSynth.cpp` |
+| `clouds/` | `texturizer` | `Source/Texturizer.cpp` |
+| `beads/` | `graindelay` | `Source/GrainDelay.cpp` |
 | `elements/` | `modalsynth` | `Source/ModalSynth.cpp` |
 | `rings/` | `resonator` | `Source/Resonator.cpp` |
 | `warps/` | `crossmodulator` | `Source/CrossModulator.cpp` |

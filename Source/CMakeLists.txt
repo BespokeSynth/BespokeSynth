@@ -388,6 +388,8 @@ target_sources(BespokeSynth PRIVATE
     GateEffect.h
     GlobalControls.cpp
     GlobalControls.h
+    GrainDelay.cpp
+    GrainDelay.h
     Granulator.cpp
     Granulator.h
     GridController.cpp
@@ -852,6 +854,8 @@ target_sources(BespokeSynth PRIVATE
     SessionOrganizer.h
     Selector.cpp
     Selector.h
+    ShapeSynth.cpp
+    ShapeSynth.h
     SignalClamp.cpp
     SignalClamp.h
     SignalGenerator.cpp

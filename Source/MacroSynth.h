@@ -21,10 +21,9 @@
     MacroSynth.h
     Created: 12 Oct 2026
 
-    polyphonic macro oscillator with two variants: "p", with 24 synthesis
-    models built on the open source "plaits" firmware DSP code, and "b", with
-    48 synthesis models built on the open source "braids" firmware DSP code.
-    both by Emilie Gillet (MIT license, see libs/eurorack/README.md)
+    polyphonic macro oscillator with 24 synthesis models, an internal envelope
+    and a lowpass gate, built on the open source "plaits" firmware DSP code by
+    Emilie Gillet (MIT license, see libs/eurorack/README.md)
 
   ==============================================================================
 */
@@ -48,16 +47,7 @@ namespace plaits
    class Voice;
 }
 
-namespace braids
-{
-   class MacroOscillator;
-   class Envelope;
-   class VcoJitterSource;
-   class SignatureWaveshaper;
-}
-
-//parameters for the "p" variant
-class MacroSynthVoiceParamsP : public IVoiceParams
+class MacroSynthVoiceParams : public IVoiceParams
 {
 public:
    enum EnvelopeMode
@@ -81,11 +71,11 @@ public:
    float mGateRelease{ 50 };
 };
 
-class MacroSynthVoiceP : public EurorackNoteVoice
+class MacroSynthVoice : public EurorackNoteVoice
 {
 public:
-   MacroSynthVoiceP(IDrawableModule* owner = nullptr);
-   ~MacroSynthVoiceP();
+   MacroSynthVoice(IDrawableModule* owner = nullptr);
+   ~MacroSynthVoice();
 
    //IMidiVoice
    void SetVoiceParams(IVoiceParams* params) override;
@@ -100,67 +90,12 @@ private:
    }
    void OnClear() override { mGateLevel = 0; }
 
-   MacroSynthVoiceParamsP* mVoiceParams{ nullptr };
+   MacroSynthVoiceParams* mVoiceParams{ nullptr };
    std::unique_ptr<plaits::Voice> mVoice;
    std::unique_ptr<char[]> mSharedBuffer;
    bool mRetrigger{ false };
    int mBlocksSinceNoteOn{ 0 };
    float mGateLevel{ 0 };
-};
-
-//parameters for the "b" variant
-class MacroSynthVoiceParamsB : public IVoiceParams
-{
-public:
-   MacroSynthVoiceParamsB();
-   ~MacroSynthVoiceParamsB();
-
-   enum VCAMode
-   {
-      kVCA_Gate,
-      kVCA_AD
-   };
-
-   int mShape{ 0 };
-   float mTimbre{ .5f };
-   float mColor{ .5f };
-   VCAMode mVCAMode{ kVCA_Gate };
-   float mGateRelease{ 50 };
-   float mAttack{ 0 };
-   float mDecay{ .5f };
-   float mADToTimbre{ 0 };
-   float mADToColor{ 0 };
-   float mADToPitch{ 0 };
-   int mBitDepth{ 6 };
-   int mSampleRate{ 6 };
-   float mSignature{ 0 };
-   float mDrift{ 0 };
-
-   std::unique_ptr<braids::SignatureWaveshaper> mWaveshaper;
-};
-
-class MacroSynthVoiceB : public EurorackNoteVoice
-{
-public:
-   MacroSynthVoiceB(IDrawableModule* owner = nullptr);
-   ~MacroSynthVoiceB();
-
-   //IMidiVoice
-   void SetVoiceParams(IVoiceParams* params) override;
-
-private:
-   //EurorackNoteVoice
-   void RenderBlock(float* output, int blockSize) override;
-   void OnNoteOn(bool retrigger) override;
-   void OnClear() override;
-
-   MacroSynthVoiceParamsB* mVoiceParams{ nullptr };
-   std::unique_ptr<braids::MacroOscillator> mOscillator;
-   std::unique_ptr<braids::Envelope> mEnvelope;
-   std::unique_ptr<braids::VcoJitterSource> mJitterSource;
-   bool mStrike{ false };
-   float mGateLevel{ 0 };
-   uint16_t mGainLowpass{ 0 };
 };
 
 class MacroSynth : public IAudioSource, public INoteReceiver, public IDrawableModule, public IDropdownListener, public IFloatSliderListener
@@ -183,7 +118,7 @@ public:
    void PlayNote(NoteMessage note) override;
    void SendCC(int control, int value, int voiceIdx = -1) override {}
 
-   void DropdownUpdated(DropdownList* list, int oldVal, double time) override;
+   void DropdownUpdated(DropdownList* list, int oldVal, double time) override {}
    void FloatSliderUpdated(FloatSlider* slider, float oldVal, double time) override {}
    void CheckboxUpdated(Checkbox* checkbox, double time) override;
 
@@ -195,67 +130,27 @@ public:
    bool IsEnabled() const override { return mEnabled; }
 
 private:
-   enum Variant
-   {
-      kVariant_B,
-      kVariant_P
-   };
-
    //IDrawableModule
    void DrawModule() override;
    void DrawModuleUnclipped() override;
 
-   void UpdateLayout();
-   PolyphonyMgr& GetActivePolyMgr() { return mVariant == kVariant_P ? mPolyMgrP : mPolyMgrB; }
-
-   PolyphonyMgr mPolyMgrP;
-   PolyphonyMgr mPolyMgrB;
+   PolyphonyMgr mPolyMgr;
    NoteInputBuffer mNoteInputBuffer;
-   MacroSynthVoiceParamsP mVoiceParamsP;
-   MacroSynthVoiceParamsB mVoiceParamsB;
+   MacroSynthVoiceParams mVoiceParams;
    ChannelBuffer mWriteBuffer;
-   Variant mVariant{ kVariant_P };
-   Variant mProcessedVariant{ kVariant_P };
-
-   //shared between the variants
    float mVolume{ 1.0f };
-   float mTimbre{ .5f };
-   float mDecay{ .5f };
-   float mGateRelease{ 50 };
 
-   DropdownList* mVariantSelector{ nullptr };
-   FloatSlider* mVolumeSlider{ nullptr };
-   FloatSlider* mTimbreSlider{ nullptr };
-   FloatSlider* mDecaySlider{ nullptr };
-   FloatSlider* mGateReleaseSlider{ nullptr };
-
-   //"p" variant
    DropdownList* mEngineSelector{ nullptr };
    FloatSlider* mHarmonicsSlider{ nullptr };
+   FloatSlider* mTimbreSlider{ nullptr };
    FloatSlider* mMorphSlider{ nullptr };
    FloatSlider* mAuxMixSlider{ nullptr };
+   FloatSlider* mVolumeSlider{ nullptr };
    DropdownList* mEnvelopeModeSelector{ nullptr };
+   FloatSlider* mDecaySlider{ nullptr };
    FloatSlider* mLPGColorSlider{ nullptr };
+   FloatSlider* mGateReleaseSlider{ nullptr };
    FloatSlider* mFrequencyModSlider{ nullptr };
    FloatSlider* mTimbreModSlider{ nullptr };
    FloatSlider* mMorphModSlider{ nullptr };
-   std::vector<IUIControl*> mControlsP;
-   ofVec2f mTimbrePositionP, mDecayPositionP, mGateReleasePositionP;
-   float mHeightP{ 0 };
-
-   //"b" variant
-   DropdownList* mShapeSelector{ nullptr };
-   FloatSlider* mColorSlider{ nullptr };
-   DropdownList* mBitDepthSelector{ nullptr };
-   DropdownList* mSampleRateSelector{ nullptr };
-   FloatSlider* mSignatureSlider{ nullptr };
-   FloatSlider* mDriftSlider{ nullptr };
-   DropdownList* mVCAModeSelector{ nullptr };
-   FloatSlider* mAttackSlider{ nullptr };
-   FloatSlider* mADToTimbreSlider{ nullptr };
-   FloatSlider* mADToColorSlider{ nullptr };
-   FloatSlider* mADToPitchSlider{ nullptr };
-   std::vector<IUIControl*> mControlsB;
-   ofVec2f mTimbrePositionB, mDecayPositionB, mGateReleasePositionB;
-   float mHeightB{ 0 };
 };

@@ -289,6 +289,8 @@
 #include "FreqSplitter.h"
 #include "MacroSynth.h"
 #include "Texturizer.h"
+#include "ShapeSynth.h"
+#include "GrainDelay.h"
 #include "ModalSynth.h"
 #include "Resonator.h"
 #include "CrossModulator.h"
@@ -544,7 +546,9 @@ ModuleFactory::ModuleFactory()
    REGISTER(ControlSurface, controlsurface, kModuleCategory_Other);
    REGISTER(FreqSplitter, freqsplitter, kModuleCategory_Audio);
    REGISTER(MacroSynth, macrosynth, kModuleCategory_Synth);
+   REGISTER(ShapeSynth, shapesynth, kModuleCategory_Synth);
    REGISTER(Texturizer, texturizer, kModuleCategory_Audio);
+   REGISTER(GrainDelay, graindelay, kModuleCategory_Audio);
    REGISTER(ModalSynth, modalsynth, kModuleCategory_Synth);
    REGISTER(Resonator, resonator, kModuleCategory_Synth);
    REGISTER(CrossModulator, crossmodulator, kModuleCategory_Audio);
@@ -836,9 +840,11 @@ ModuleFactory::ModuleInfo ModuleFactory::GetModuleInfo(std::string typeName)
 bool ModuleFactory::IsMutablePort(const std::string& typeName)
 {
    //modules that are ports of open source Mutable Instruments modules (see libs/eurorack), which display an icon next to their names
-   static const std::array<std::string, 15> kMutablePorts = {
+   static const std::array<std::string, 17> kMutablePorts = {
       "macrosynth",
+      "shapesynth",
       "texturizer",
+      "graindelay",
       "modalsynth",
       "resonator",
       "crossmodulator",

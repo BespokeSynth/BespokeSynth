@@ -21,11 +21,9 @@
     Texturizer.h
     Created: 12 Oct 2026
 
-    granular texture processor with two variants: "b", with delay and
-    wavetable synth modes, built on the open source "beads" firmware DSP code,
-    and "c", with stretch, looping delay and spectral modes, built on the open
-    source "clouds" firmware DSP code. both by Emilie Gillet (MIT license, see
-    libs/eurorack/README.md)
+    granular texture processor with granular, time stretch, looping delay and
+    spectral modes, built on the open source "clouds" firmware DSP code by
+    Emilie Gillet (MIT license, see libs/eurorack/README.md)
 
   ==============================================================================
 */
@@ -48,12 +46,6 @@ namespace clouds
    class GranularProcessor;
 }
 
-namespace beads
-{
-   class Processor;
-   class Synth;
-}
-
 class Texturizer : public IAudioProcessor, public IDrawableModule, public IPulseReceiver, public IFloatSliderListener, public IDropdownListener
 {
 public:
@@ -74,104 +66,46 @@ public:
    void OnPulse(double time, float velocity, int flags) override;
 
    void FloatSliderUpdated(FloatSlider* slider, float oldVal, double time) override {}
-   void DropdownUpdated(DropdownList* list, int oldVal, double time) override;
+   void DropdownUpdated(DropdownList* list, int oldVal, double time) override {}
 
    bool IsEnabled() const override { return mEnabled; }
 
 private:
-   enum Variant
-   {
-      kVariant_C,
-      kVariant_B
-   };
-
    //IDrawableModule
    void DrawModule() override;
 
-   void UpdateLayout();
-   void ConfigureB();
-   void ProcessBlockC(const float* const* input, float* const* output, int blockSize);
-   void ProcessBlockB(const float* const* input, float* const* output, int blockSize);
+   void ProcessBlock(const float* const* input, float* const* output, int blockSize);
 
-   Variant mVariant{ kVariant_C };
-   Variant mProcessedVariant{ kVariant_C };
+   std::unique_ptr<clouds::GranularProcessor> mProcessor;
+   std::vector<uint8_t> mLargeBuffer;
+   std::vector<uint8_t> mSmallBuffer;
+   EurorackBlockProcessor mBlockProcessor;
+   bool mTriggerPending{ false };
    double mLastTriggerTime{ -9999 };
 
-   //shared between the variants
+   int mMode{ 0 };
+   int mBufferQuality{ 0 };
+   float mPosition{ .5f };
    float mSize{ .5f };
    float mPitch{ 0 };
    float mDensity{ -0.3f };
+   float mTexture{ .5f };
    bool mFreeze{ false };
-   float mFeedback{ 0 };
    float mDryWet{ .5f };
+   float mSpread{ .5f };
+   float mFeedback{ 0 };
    float mReverb{ .2f };
-   DropdownList* mVariantSelector{ nullptr };
+
+   DropdownList* mModeSelector{ nullptr };
+   FloatSlider* mPositionSlider{ nullptr };
    FloatSlider* mSizeSlider{ nullptr };
    FloatSlider* mPitchSlider{ nullptr };
    FloatSlider* mDensitySlider{ nullptr };
+   FloatSlider* mTextureSlider{ nullptr };
    Checkbox* mFreezeCheckbox{ nullptr };
-   FloatSlider* mFeedbackSlider{ nullptr };
+   DropdownList* mBufferQualitySelector{ nullptr };
    FloatSlider* mDryWetSlider{ nullptr };
+   FloatSlider* mSpreadSlider{ nullptr };
+   FloatSlider* mFeedbackSlider{ nullptr };
    FloatSlider* mReverbSlider{ nullptr };
-
-   struct SharedPositions
-   {
-      ofVec2f mSize, mPitch, mDensity, mFreeze, mFeedback, mDryWet, mReverb;
-   };
-
-   //"c" variant
-   std::unique_ptr<clouds::GranularProcessor> mProcessorC;
-   std::vector<uint8_t> mLargeBufferC;
-   std::vector<uint8_t> mSmallBufferC;
-   EurorackBlockProcessor mBlockProcessorC;
-   bool mTriggerPendingC{ false };
-   int mModeC{ 0 };
-   int mBufferQualityC{ 0 };
-   float mPositionC{ .5f };
-   float mTextureC{ .5f };
-   float mSpreadC{ .5f };
-   DropdownList* mModeSelectorC{ nullptr };
-   DropdownList* mBufferQualitySelectorC{ nullptr };
-   FloatSlider* mPositionSliderC{ nullptr };
-   FloatSlider* mTextureSliderC{ nullptr };
-   FloatSlider* mSpreadSliderC{ nullptr };
-   std::vector<IUIControl*> mControlsC;
-   SharedPositions mPositionsC;
-   float mHeightC{ 0 };
-
-   //"b" variant
-   std::unique_ptr<beads::Processor> mProcessorB;
-   std::unique_ptr<beads::Synth> mSynthB;
-   std::vector<uint8_t> mDelayBufferB;
-   std::vector<uint16_t> mReverbBufferB;
-   EurorackBlockProcessor mBlockProcessorB;
-   int mConfiguredMediaB{ -1 };
-   bool mConfiguredMonoB{ false };
-   bool mConfiguredSynthModeB{ false };
-   bool mSeedPendingB{ false };
-   int mSeedGateSamplesB{ 0 };
-   uint8_t mPreviousSeedFlagsB{ 0 };
-   int mMediaB{ 3 };
-   bool mMonoB{ false };
-   bool mSynthModeB{ false };
-   bool mExternalSeedB{ false };
-   float mTimeB{ .5f };
-   float mShapeB{ .5f };
-   float mTimeRandomB{ 0 };
-   float mSizeRandomB{ 0 };
-   float mShapeRandomB{ 0 };
-   float mPitchRandomB{ 0 };
-   DropdownList* mMediaSelectorB{ nullptr };
-   Checkbox* mMonoCheckboxB{ nullptr };
-   Checkbox* mSynthModeCheckboxB{ nullptr };
-   Checkbox* mExternalSeedCheckboxB{ nullptr };
-   FloatSlider* mTimeSliderB{ nullptr };
-   FloatSlider* mShapeSliderB{ nullptr };
-   FloatSlider* mTimeRandomSliderB{ nullptr };
-   FloatSlider* mSizeRandomSliderB{ nullptr };
-   FloatSlider* mShapeRandomSliderB{ nullptr };
-   FloatSlider* mPitchRandomSliderB{ nullptr };
-   std::vector<IUIControl*> mControlsB;
-   SharedPositions mPositionsB;
-   float mHeightB{ 0 };
 };
