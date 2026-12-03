@@ -78,9 +78,10 @@ const Ramp::RampData* Ramp::GetCurrentRampData(double time) const
 {
    int ret = 0;
    double latestTime = -1;
-   for (int i = 0; i < (int)mRampDatas.size(); ++i)
+   for (int offset = 0; offset < (int)mRampDatas.size(); ++offset) //oldest first, so a later ramp started at the same time wins
    {
-      if (mRampDatas[i].mStartTime < time && mRampDatas[i].mStartTime > latestTime)
+      int i = (mRampDataPointer + offset) % (int)mRampDatas.size();
+      if (mRampDatas[i].mStartTime < time && mRampDatas[i].mStartTime >= latestTime)
       {
          ret = i;
          latestTime = mRampDatas[i].mStartTime;

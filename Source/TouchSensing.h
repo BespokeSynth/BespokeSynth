@@ -37,6 +37,11 @@ namespace TouchSensing
    };
 
 #if BESPOKE_IOS
+   inline bool IsPressureSupported()
+   {
+      return true;
+   }
+
    //how hard a touch is pressing, 0-1, from how much of the finger touches the screen. the screen reports that in
    //coarse steps, so this jumps between a few values. forVelocity uses the smaller range of sizes that fingers have as
    //they land, rather than the range while held. -1 if the touch is unknown
@@ -52,6 +57,10 @@ namespace TouchSensing
    //readings that cover the touch, which usually arrive within about 10ms
    ImpactState GetImpact(int touchId, bool force, float& impact);
 #else
+   inline bool IsPressureSupported()
+   {
+      return false;
+   }
    inline float GetPressAmount(int touchId, bool forVelocity)
    {
       return -1;
