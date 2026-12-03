@@ -31,9 +31,15 @@
 #include "QwertyToPitchMapping.h"
 #include "ModularSynth.h"
 #include "UIControlMacros.h"
+#include "TouchSensing.h"
 
 namespace
 {
+   int TouchAmountToVelocity(float amount)
+   {
+      return (int)ofLerp(60, 127, amount);
+   }
+
    const int kMaxOctave = 10; //octaves past this are above midi's range. the keyboard can extend past it, those keys draw empty
 
    bool IsBlackKey(int pitch)
@@ -51,6 +57,12 @@ KeyboardDisplay::KeyboardDisplay()
       mLastOnTime[i] = 0;
       mLastOffTime[i] = 0;
    }
+   mPitchVoices.fill(-1);
+   for (int i = 0; i < kNumVoices; ++i) //a note's bend is its glide plus its drag, so a press can wobble while it glides
+      mModulation.GetPitchBend(i)->SetSidechain(mDragBends.GetPitchBend(i));
+
+   mBehaviorPopup.SetName("behavior");
+   mBehaviorPopup.SetTypeName("keyboarddisplaybehavior", kModuleCategory_Other);
 
    if (TheSynth != nullptr)
       TheSynth->AddTouchListener(this);
@@ -58,6 +70,10 @@ KeyboardDisplay::KeyboardDisplay()
 
 KeyboardDisplay::~KeyboardDisplay()
 {
+   while (IsBehaviorPopupOpen())
+      TheSynth->PopModalFocusItem();
+   if (mListeningForImpacts)
+      TouchSensing::RemoveImpactListener(this);
    if (TheSynth != nullptr)
       TheSynth->RemoveTouchListener(this);
 }
@@ -77,19 +93,28 @@ void KeyboardDisplay::CreateUIControls()
    mNumOctavesSelector->DrawLabel(true);
    UIBLOCK_SHIFTRIGHT();
    UIBLOCK_SHIFTX(5);
-   DROPDOWN(mLatchModeSelector, "latch", (int*)&mLatchMode, 50);
-   mLatchModeSelector->DrawLabel(true);
-   UIBLOCK_SHIFTRIGHT();
-   CHECKBOX(mSlideCheckbox, "slide", &mSlide);
-   UIBLOCK_SHIFTRIGHT();
    CHECKBOX(mShowScaleCheckbox, "show scale", &mShowScale);
    UIBLOCK_SHIFTRIGHT();
    UIBLOCK_SHIFTX(5);
-   DROPDOWN(mVelocityModeSelector, "velocity", (int*)&mVelocityMode, 80);
-   mVelocityModeSelector->DrawLabel(true);
+   BUTTON(mBehaviorButton, "behavior");
    ENDUIBLOCK1(mControlsHeight);
 
-   mWidth = mVelocityModeSelector->GetRect(K(local)).getMaxX() + 3;
+   mWidth = mBehaviorButton->GetRect(K(local)).getMaxX() + 3;
+
+   //the behavior popup's controls, in a column under the behavior button
+   ofRectangle buttonRect = mBehaviorButton->GetRect(K(local));
+   mBehaviorArea.x = buttonRect.x;
+   mBehaviorArea.y = buttonRect.getMaxY() + 2;
+   UIBLOCK(mBehaviorArea.x + 3, mBehaviorArea.y + 3);
+   DROPDOWN(mLatchModeSelector, "latch", (int*)&mLatchMode, 50);
+   DROPDOWN(mVelocityModeSelector, "velocity", (int*)&mVelocityMode, 90);
+   DROPDOWN(mDragModeSelector, "drag", (int*)&mDragMode, 115);
+   FLOATSLIDER(mGlideTimeSlider, "glide time", &mGlideTime, 0, 500);
+   DROPDOWN(mPitchBendSelector, "pitchbend", (int*)&mPitchBendMode, 40);
+   DROPDOWN(mModWheelSelector, "modwheel", (int*)&mModWheelMode, 60);
+   DROPDOWN(mPressureSelector, "pressure", (int*)&mPressureMode, 40);
+   ENDUIBLOCK0();
+   mGlideTimeSlider->SetMode(FloatSlider::kSquare);
 
    mLayoutSelector->AddLabel("keyboard", (int)Layout::Keyboard);
    mLayoutSelector->AddLabel("linear", (int)Layout::Linear);
@@ -111,10 +136,174 @@ void KeyboardDisplay::CreateUIControls()
    mLatchModeSelector->AddLabel("off", (int)LatchMode::Off);
    mLatchModeSelector->AddLabel("mono", (int)LatchMode::Mono);
    mLatchModeSelector->AddLabel("poly", (int)LatchMode::Poly);
+   mDragModeSelector->AddLabel("stay", (int)DragMode::Stay);
+   mDragModeSelector->AddLabel("horizontal", (int)DragMode::Horizontal);
+   mDragModeSelector->AddLabel("all", (int)DragMode::All);
+   mDragModeSelector->AddLabel("glide to horizontal", (int)DragMode::GlideToHorizontal);
+   mDragModeSelector->AddLabel("glide to all", (int)DragMode::GlideToAll);
    mVelocityModeSelector->AddLabel("fixed", (int)VelocityMode::Fixed);
    mVelocityModeSelector->AddLabel("click height", (int)VelocityMode::ClickHeight);
+   mVelocityModeSelector->AddLabel("touch size", (int)VelocityMode::TouchSize);
+   mVelocityModeSelector->AddLabel("accelerometer", (int)VelocityMode::Accelerometer);
+   for (auto* selector : { mPitchBendSelector, mPressureSelector })
+   {
+      selector->AddLabel("off", (int)OffOn::Off);
+      selector->AddLabel("on", (int)OffOn::On);
+   }
+   mModWheelSelector->AddLabel("off", (int)ModWheelMode::Off);
+   mModWheelSelector->AddLabel("up", (int)ModWheelMode::Up);
+   mModWheelSelector->AddLabel("down", (int)ModWheelMode::Down);
+   mModWheelSelector->AddLabel("bipolar", (int)ModWheelMode::Bipolar);
 
-   mControls = { mLayoutSelector, mRootOctaveSelector, mNumOctavesSelector, mLatchModeSelector, mSlideCheckbox, mShowScaleCheckbox, mVelocityModeSelector };
+   mControls = { mLayoutSelector, mRootOctaveSelector, mNumOctavesSelector, mShowScaleCheckbox, mBehaviorButton };
+   mBehaviorControls = { mLatchModeSelector, mVelocityModeSelector, mDragModeSelector, mGlideTimeSlider, mPitchBendSelector, mModWheelSelector, mPressureSelector };
+   for (auto* control : mBehaviorControls)
+   {
+      if (auto* dropdown = dynamic_cast<DropdownList*>(control))
+         dropdown->DrawLabel(true);
+   }
+   UpdateBehaviorControlsVisibility();
+}
+
+bool KeyboardDisplay::IsBehaviorPopupOpen() const
+{
+   return TheSynth != nullptr && TheSynth->IsModalFocusItem((IDrawableModule*)&mBehaviorPopup);
+}
+
+//the behavior controls only take clicks while their popup is up
+void KeyboardDisplay::UpdateBehaviorControlsVisibility()
+{
+   bool open = IsBehaviorPopupOpen();
+   for (auto* control : mBehaviorControls)
+      control->SetShowing(open && (control != mGlideTimeSlider || IsGliding()));
+   LayoutBehaviorControls();
+}
+
+//a column of the showing controls, with the dropdowns lined up after their labels
+void KeyboardDisplay::LayoutBehaviorControls()
+{
+   float columnX = mBehaviorArea.x + 3;
+   float labelWidth = 0;
+   for (auto* control : mBehaviorControls)
+   {
+      if (control != mGlideTimeSlider) //the slider draws its name inside itself
+         labelWidth = std::max(labelWidth, GetStringWidth(control->Name()));
+   }
+   float right = 0;
+   for (auto* control : mBehaviorControls)
+   {
+      if (control != mGlideTimeSlider)
+         right = std::max(right, columnX + labelWidth - GetStringWidth(control->Name()) + control->GetRect(K(local)).width);
+   }
+   float y = mBehaviorArea.y + 3;
+   for (auto* control : mBehaviorControls)
+   {
+      if (control == mGlideTimeSlider)
+      {
+         if (!IsGliding())
+            continue;
+         mGlideTimeSlider->SetDimensions(right - columnX, 15);
+         mGlideTimeSlider->SetPosition(columnX, y);
+      }
+      else
+      {
+         control->SetPosition(columnX + labelWidth - GetStringWidth(control->Name()), y);
+      }
+      y += control->GetRect(K(local)).height + 2;
+      if (control == mGlideTimeSlider || (control == mDragModeSelector && !IsGliding()))
+      {
+         y += 4;
+         mMPEHeaderY = y;
+         y += 14;
+      }
+   }
+   mBehaviorArea.width = right + 3 - mBehaviorArea.x;
+   mBehaviorArea.height = y - mBehaviorArea.y + 1;
+}
+
+void KeyboardDisplay::DrawBehaviorHeaders()
+{
+   ofPushStyle();
+   ofSetColor(255, 255, 255, 120);
+   ofLine(mBehaviorArea.x + 3, mMPEHeaderY + 1, mBehaviorArea.getMaxX() - 3, mMPEHeaderY + 1);
+   ofSetColor(255, 255, 255);
+   DrawTextBold("MPE", mBehaviorArea.x + 3, mMPEHeaderY + 13);
+   ofPopStyle();
+}
+
+void KeyboardDisplay::ButtonClicked(ClickButton* button, double time)
+{
+   if (button == mBehaviorButton && !mBehaviorPopupWasOpen) //clicking the button while the popup is open just closes it
+   {
+      mBehaviorPopup.Open(this);
+      UpdateBehaviorControlsVisibility();
+   }
+}
+
+void KeyboardDisplayBehaviorPopup::Open(KeyboardDisplay* owner)
+{
+   mOwner = owner;
+   SetOwningContainer(owner->GetOwningContainer());
+   ofVec2f ownerPos = owner->GetPosition();
+   SetPosition(ownerPos.x + owner->mBehaviorArea.x, ownerPos.y + owner->mBehaviorArea.y);
+   TheSynth->PushModalFocusItem(this);
+}
+
+void KeyboardDisplayBehaviorPopup::GetDimensions(float& width, float& height)
+{
+   width = mOwner ? mOwner->mBehaviorArea.width : 0;
+   height = mOwner ? mOwner->mBehaviorArea.height : 0;
+}
+
+IDrawableModule* KeyboardDisplayBehaviorPopup::GetControlsOwner()
+{
+   return mOwner;
+}
+
+void KeyboardDisplayBehaviorPopup::DrawModule()
+{
+   const ofRectangle& area = mOwner->mBehaviorArea;
+   ofPushStyle();
+   ofFill();
+   ofSetColor(40, 40, 40); //solid, since module backgrounds let what's behind show through
+   ofRect(0, 0, area.width, area.height);
+   ofPopStyle();
+
+   ofPushMatrix();
+   ofTranslate(-area.x, -area.y);
+   for (auto* control : mOwner->mBehaviorControls)
+      control->Draw();
+   mOwner->DrawBehaviorHeaders();
+   ofPopMatrix();
+}
+
+void KeyboardDisplayBehaviorPopup::OnClicked(float x, float y, bool right)
+{
+   const ofRectangle& area = mOwner->mBehaviorArea;
+   for (auto* control : mOwner->mBehaviorControls)
+   {
+      if (control->TestClick(x + area.x, y + area.y, right))
+         break;
+   }
+}
+
+bool KeyboardDisplayBehaviorPopup::MouseMoved(float x, float y)
+{
+   const ofRectangle& area = mOwner->mBehaviorArea;
+   for (auto* control : mOwner->mBehaviorControls)
+   {
+      control->NotifyMouseMoved(x + area.x, y + area.y);
+      //the controls' own hover checks look for their module under the mouse, which this covers up, so hover them here for tooltips
+      if (control->IsShowing() && control->GetRect(K(local)).contains(x + area.x, y + area.y) && (gHoveredUIControl == nullptr || !gHoveredUIControl->IsMouseDown()))
+         gHoveredUIControl = control;
+   }
+   return false;
+}
+
+void KeyboardDisplayBehaviorPopup::MouseReleased()
+{
+   for (auto* control : mOwner->mBehaviorControls)
+      control->MouseReleased();
 }
 
 void KeyboardDisplay::UpdateControlsVisibility()
@@ -139,6 +328,150 @@ void KeyboardDisplay::DrawModule()
 
    UpdateDrawOptions();
    DrawKeyboard(0, GetKeyboardYOffset(), mDrawOptions, &mLastOnTime, &mLastOffTime);
+
+   if (IsExpressionDragging() || mPressureMode == OffOn::On)
+      DrawDrags();
+}
+
+//drags shape each note's MPE expression, measured from where the note started (or slid onto its key)
+bool KeyboardDisplay::IsExpressionDragging() const
+{
+   return mPitchBendMode == OffOn::On || mModWheelMode != ModWheelMode::Off;
+}
+
+//each note gets its own voice, so its expression can be its own
+bool KeyboardDisplay::IsMPE() const
+{
+   return IsExpressionDragging() || mPressureMode == OffOn::On || IsGliding();
+}
+
+ofVec2f KeyboardDisplay::GetDragOffset(const Drag& drag) const
+{
+   float dx = mPitchBendMode == OffOn::On ? drag.mPosition.x - drag.mOrigin.x : 0;
+   float dy = drag.mPosition.y - drag.mOrigin.y;
+   if (mModWheelMode == ModWheelMode::Off)
+      dy = 0;
+   else if (mModWheelMode == ModWheelMode::Up)
+      dy = std::min(dy, 0.0f);
+   else if (mModWheelMode == ModWheelMode::Down)
+      dy = std::max(dy, 0.0f);
+   return ofVec2f(dx, dy);
+}
+
+//a cross where each press started, and a circle where its expression is now, joined by a line. the circle grows with pressure
+void KeyboardDisplay::DrawDrags()
+{
+   ofPushStyle();
+   ofNoFill();
+   ofSetLineWidth(1.5f);
+   ofSetColor(255, 255, 255, 200);
+
+   const float kNonPressureCircleRadius = 14;
+   const float kPressureRadiusMin = 22;
+   const float kPressureRadiusMax = 38;
+
+   for (const auto& entry : mDrags)
+   {
+      const Drag& drag = entry.second;
+      float radius = kNonPressureCircleRadius;
+      auto held = mHeldPitches.find(entry.first);
+      if (TouchSensing::IsPressureSupported() && mPressureMode == OffOn::On &&
+          held != mHeldPitches.end() && held->second != -1 && mPitchVoices[held->second] != -1)
+      {
+         radius = ofLerp(kPressureRadiusMin, kPressureRadiusMax, mModulation.GetPressure(mPitchVoices[held->second])->GetIndividualValue(0));
+      }
+
+      ofVec2f offset = GetDragOffset(drag);
+      ofVec2f circle(drag.mOrigin.x + offset.x, drag.mOrigin.y + offset.y);
+      ofLine(drag.mOrigin.x - kDragDeadZone, drag.mOrigin.y, drag.mOrigin.x + kDragDeadZone, drag.mOrigin.y);
+      ofLine(drag.mOrigin.x, drag.mOrigin.y - kDragDeadZone, drag.mOrigin.x, drag.mOrigin.y + kDragDeadZone);
+      ofPushStyle();
+      ofSetColor(255, 255, 255, 80);
+      ofFill();
+      ofCircle(circle.x, circle.y, radius);
+      ofPopStyle();
+      ofCircle(circle.x, circle.y, radius);
+      float distance = sqrtf(offset.x * offset.x + offset.y * offset.y);
+      if (distance > radius) //stop at the circle's edge
+      {
+         float toEdge = 1 - radius / distance;
+         ofLine(drag.mOrigin.x, drag.mOrigin.y, drag.mOrigin.x + offset.x * toEdge, drag.mOrigin.y + offset.y * toEdge);
+      }
+   }
+   ofPopStyle();
+}
+
+void KeyboardDisplay::Poll()
+{
+   IDrawableModule::Poll();
+
+   UpdateImpactListening();
+   ResolvePendingPresses(!K(force)); //in case the accelerometer stopped sending readings
+
+   bool popupOpen = IsBehaviorPopupOpen();
+   if (popupOpen != mBehaviorPopupWasOpen) //it closes from clicks elsewhere, without telling us
+      UpdateBehaviorControlsVisibility();
+   mBehaviorPopupWasOpen = popupOpen;
+
+   //fingers press harder without moving, so keep pressure up to date here rather than when the touch moves
+   if (mPressureMode == OffOn::On)
+   {
+      for (const auto& press : mHeldPitches)
+      {
+         int pitch = press.second;
+         if (pitch == -1 || mPitchVoices[pitch] == -1)
+            continue;
+         float amount = TouchSensing::GetPressAmount(press.first, !K(forVelocity));
+         int voiceIdx = mPitchVoices[pitch];
+         if (amount >= 0 && amount != mPressureTargets[voiceIdx])
+         {
+            mPressureTargets[voiceIdx] = amount;
+            ModulationChain* pressure = mModulation.GetPressure(voiceIdx);
+            pressure->RampValue(gTime, pressure->GetIndividualValue(0), amount, mPressureSmoothing);
+         }
+      }
+   }
+}
+
+//sends a note from pressing keys. with MPE, each note gets its own voice, so its expression can be its own
+void KeyboardDisplay::SendKeyNote(double time, int pitch, int velocity, int pressId)
+{
+   int voiceIdx = -1;
+   if (velocity > 0)
+   {
+      if (IsMPE())
+      {
+         for (int i = 0; i < kNumVoices && voiceIdx == -1; ++i) //take turns through the voices, to let released notes ring out
+         {
+            int check = (mNextVoice + i) % kNumVoices;
+            if (std::find(mPitchVoices.begin(), mPitchVoices.end(), check) == mPitchVoices.end())
+               voiceIdx = check;
+         }
+         if (voiceIdx != -1)
+         {
+            mNextVoice = (voiceIdx + 1) % kNumVoices;
+            float pressure = mPressureMode == OffOn::On ? TouchSensing::GetPressAmount(pressId, !K(forVelocity)) : -1;
+            if (pressure < 0) //unknown, or not following touches
+               pressure = ModulationParameters::kDefaultPressure;
+            mModulation.GetPressure(voiceIdx)->SetValue(pressure); //a new note starts at its touch's pressure, without gliding
+            mPressureTargets[voiceIdx] = pressure;
+            mModulation.GetPitchBend(voiceIdx)->SetValue(ModulationParameters::kDefaultPitchBend);
+            mDragBends.GetPitchBend(voiceIdx)->SetValue(0);
+            mModulation.GetModWheel(voiceIdx)->SetValue(ModulationParameters::kDefaultModWheel);
+         }
+      }
+      mPitchVoices[pitch] = voiceIdx;
+   }
+   else
+   {
+      voiceIdx = mPitchVoices[pitch];
+      mPitchVoices[pitch] = -1;
+   }
+
+   ModulationParameters modulation;
+   if (voiceIdx != -1)
+      modulation = ModulationParameters(mModulation.GetPitchBend(voiceIdx), mModulation.GetModWheel(voiceIdx), mModulation.GetPressure(voiceIdx), 0);
+   PlayNote(NoteMessage(time, pitch, velocity, voiceIdx, modulation));
 }
 
 void KeyboardDisplay::UpdateDrawOptions()
@@ -173,6 +506,8 @@ void KeyboardDisplay::PlayNote(NoteMessage note)
 
 void KeyboardDisplay::OnClicked(float x, float y, bool right)
 {
+   UpdateBehaviorControlsVisibility(); //a click outside the behavior popup closes it, then carries on to here, where its controls shouldn't take it
+
    IDrawableModule::OnClicked(x, y, right);
 
    if (IsHoveringOverResizeHandle() || !IsEnabled())
@@ -194,27 +529,29 @@ void KeyboardDisplay::MouseReleased()
    ReleaseKey(kMousePressId);
 }
 
-int KeyboardDisplay::GetPitchAt(float x, float y, int& velocity)
+const KeyboardDisplay::Key* KeyboardDisplay::GetKeyAt(float x, float y)
 {
    UpdateDrawOptions();
    GetKeys(mDrawOptions, mKeys);
-   float keyboardY = y - GetKeyboardYOffset();
-
    for (auto it = mKeys.rbegin(); it != mKeys.rend(); ++it) //topmost first
    {
-      if (it->Contains(x, keyboardY))
-      {
-         if (it->mPitch < 0 || it->mPitch > 127)
-            return -1;
-
-         velocity = int(kVelocityNormal * 127);
-         if (mVelocityMode == VelocityMode::ClickHeight)
-            velocity = (int)ofMap(keyboardY, it->mVelocityMinY, it->mVelocityMaxY, 20, 127, K(clamp));
-         return it->mPitch;
-      }
+      if (it->Contains(x, y))
+         return &*it;
    }
+   return nullptr;
+}
 
-   return -1;
+int KeyboardDisplay::GetPitchAt(float x, float y, int& velocity)
+{
+   float keyboardY = y - GetKeyboardYOffset();
+   const Key* key = GetKeyAt(x, keyboardY);
+   if (key == nullptr || key->mPitch < 0 || key->mPitch > 127)
+      return -1;
+
+   velocity = int(kVelocityNormal * 127);
+   if (mVelocityMode == VelocityMode::ClickHeight)
+      velocity = (int)ofMap(keyboardY, key->mVelocityMinY, key->mVelocityMaxY, 20, 127, K(clamp));
+   return key->mPitch;
 }
 
 bool KeyboardDisplay::IsPitchHeld(int pitch) const
@@ -232,10 +569,81 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
 {
    ReleaseKey(pressId); //in case we missed the release
 
+   if (mVelocityMode == VelocityMode::Accelerometer && pressId != kMousePressId)
+   {
+      mPendingPresses[pressId] = ofVec2f(x, y);
+      ResolvePendingPress(pressId, !K(force));
+   }
+   else
+   {
+      StartPress(pressId, x, y, -1);
+   }
+}
+
+//the note waits until the accelerometer readings around the touch arrive, which is usually within about 10ms
+void KeyboardDisplay::ResolvePendingPress(int pressId, bool force)
+{
+   auto it = mPendingPresses.find(pressId);
+   if (it == mPendingPresses.end())
+      return;
+
+   float impact = 0;
+   TouchSensing::ImpactState state = TouchSensing::GetImpact(pressId, force, impact);
+   if (state == TouchSensing::ImpactState::Waiting)
+      return;
+
+   ofVec2f pos = it->second;
+   mPendingPresses.erase(it);
+
+   int velocity = -1;
+   if (state == TouchSensing::ImpactState::Ready && mImpactMax > mImpactMin && mImpactMin > 0) //logarithmic, since taps range from feather light to very hard
+      velocity = TouchAmountToVelocity(ofMap(log(std::max(impact, 1e-6f)), log(mImpactMin), log(mImpactMax), 0, 1, K(clamp)));
+   StartPress(pressId, pos.x, pos.y, velocity);
+}
+
+void KeyboardDisplay::ResolvePendingPresses(bool force)
+{
+   std::vector<int> pressIds;
+   for (const auto& press : mPendingPresses)
+      pressIds.push_back(press.first);
+   for (int pressId : pressIds)
+      ResolvePendingPress(pressId, force);
+}
+
+void KeyboardDisplay::UpdateImpactListening()
+{
+   bool listen = mVelocityMode == VelocityMode::Accelerometer && IsEnabled();
+   if (listen == mListeningForImpacts)
+      return;
+   mListeningForImpacts = listen;
+   if (listen)
+      TouchSensing::AddImpactListener(this, [this]()
+                                      {
+                                         ResolvePendingPresses(!K(force));
+                                      });
+   else
+      TouchSensing::RemoveImpactListener(this);
+   ResolvePendingPresses(K(force));
+}
+
+void KeyboardDisplay::StartPress(int pressId, float x, float y, int velocityOverride)
+{
    int velocity = 127;
    int pitch = GetPitchAt(x, y, velocity);
    if (pitch == -1)
       return;
+
+   if (mVelocityMode == VelocityMode::TouchSize)
+   {
+      float amount = TouchSensing::GetPressAmount(pressId, K(forVelocity));
+      if (amount >= 0)
+         velocity = TouchAmountToVelocity(amount);
+   }
+   if (velocityOverride >= 0)
+      velocity = velocityOverride;
+   mPressVelocities[pressId] = velocity;
+
+   StartDrag(pressId, x, y);
 
    double time = NextBufferTime(false);
    if (mLatchMode == LatchMode::Mono)
@@ -253,7 +661,7 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
       }
 
       if (!IsPitchSounding(pitch))
-         PlayNote(NoteMessage(time, pitch, velocity));
+         SendKeyNote(time, pitch, velocity, pressId);
       mLatchedPitches[pitch] = true;
    }
    else if (mLatchMode == LatchMode::Poly) //each key toggles its own latch
@@ -262,45 +670,186 @@ void KeyboardDisplay::PressKey(int pressId, float x, float y)
       {
          mLatchedPitches[pitch] = false;
          if (!IsPitchHeld(pitch))
-            PlayNote(NoteMessage(time, pitch, 0));
+            SendKeyNote(time, pitch, 0, pressId);
          mHeldPitches[pressId] = -1;
          return;
       }
 
       if (!IsPitchSounding(pitch))
-         PlayNote(NoteMessage(time, pitch, velocity));
+         SendKeyNote(time, pitch, velocity, pressId);
       mLatchedPitches[pitch] = true;
    }
    else
    {
       if (!IsPitchSounding(pitch))
-         PlayNote(NoteMessage(time, pitch, velocity));
+         SendKeyNote(time, pitch, velocity, pressId);
    }
 
    mHeldPitches[pressId] = pitch;
 }
 
-//with slide enabled, moving a press onto another key moves its note there
+//every press tracks its drag, for expression and for horizontal slides
+void KeyboardDisplay::StartDrag(int pressId, float x, float y)
+{
+   const Key* key = GetKeyAt(x, y - GetKeyboardYOffset());
+   if (key == nullptr)
+      return;
+   Drag drag;
+   drag.mOrigin.set(x, y);
+   drag.mPosition.set(x, y);
+   drag.mModulationRange = std::max(key->mRect.height, 40.0f);
+
+   //bend by the average pitch change across this key's row, so a drag lands on about the pitch of the key under it
+   float minX = key->mRect.getCenter().x, maxX = minX;
+   int minPitch = key->mPitch, maxPitch = minPitch;
+   for (const auto& other : mKeys)
+   {
+      if (std::abs(other.mRect.y - key->mRect.y) > 1)
+         continue;
+      float otherX = other.mRect.getCenter().x;
+      if (otherX < minX)
+      {
+         minX = otherX;
+         minPitch = other.mPitch;
+      }
+      if (otherX > maxX)
+      {
+         maxX = otherX;
+         maxPitch = other.mPitch;
+      }
+   }
+   if (maxX - minX > 1 && maxPitch > minPitch)
+      drag.mSemitonesPerPixel = (maxPitch - minPitch) / (maxX - minX);
+   else
+      drag.mSemitonesPerPixel = 1 / std::max(key->mRect.width, 1.0f);
+   mDrags[pressId] = drag;
+}
+
+//dragging a press can move its note to another key, and shape the note's pitch bend and modulation
 void KeyboardDisplay::SlideKey(int pressId, float x, float y)
 {
-   if (!mSlide || !IsEnabled())
+   auto pending = mPendingPresses.find(pressId);
+   if (pending != mPendingPresses.end())
+   {
+      pending->second.set(x, y);
+      return;
+   }
+
+   if (!IsEnabled())
       return;
 
+   auto drag = mDrags.find(pressId);
+   if (drag == mDrags.end())
+      return;
+   drag->second.mPosition.set(x, y);
+
+   if (IsGliding())
+   {
+      bool horizontal = mDragMode == DragMode::GlideToHorizontal;
+      float glideY = horizontal ? drag->second.mOrigin.y : y;
+      float oldDragBend = GetDragBend(drag->second);
+      if (GlideToKey(pressId, x, glideY))
+      {
+         if (!horizontal) //otherwise it stays in the row, so keep modulating from where the press started
+            StartDrag(pressId, x, y);
+         //bend from the middle of the new key, so the finger plays it unbent there
+         const Key* key = GetKeyAt(x, glideY - GetKeyboardYOffset());
+         mDrags[pressId].mOrigin.x = key != nullptr ? key->mRect.getCenter().x : x;
+         //that makes the drag bend jump, so start the glide offset by the jump, to glide through it rather than lurch
+         StartGlide(pressId, oldDragBend - GetDragBend(mDrags[pressId]));
+      }
+   }
+   else if (mDragMode != DragMode::Stay)
+   {
+      //the pitch sounding at this position before the note changes, so a bent note's pitch can carry on into the new note
+      auto held = mHeldPitches.find(pressId);
+      int oldPitch = held != mHeldPitches.end() ? held->second : -1;
+      float oldBend = GetDragBend(drag->second);
+
+      if (SlideToKey(pressId, x, mDragMode == DragMode::Horizontal ? drag->second.mOrigin.y : y))
+      {
+         if (mDragMode == DragMode::All) //expression starts over on the new key
+            StartDrag(pressId, x, y);
+         Drag& newDrag = mDrags[pressId];
+         newDrag.mOrigin.x = x;
+         if (mPitchBendMode == OffOn::On && oldPitch != -1 && newDrag.mSemitonesPerPixel > 0)
+         {
+            //move the origin so the new note starts bent to the same pitch the old note was at
+            float distance = (oldPitch + oldBend - mHeldPitches[pressId]) / newDrag.mSemitonesPerPixel;
+            if (distance > 0)
+               distance += kDragDeadZone;
+            else if (distance < 0)
+               distance -= kDragDeadZone;
+            newDrag.mOrigin.x = x - distance;
+         }
+      }
+   }
+
+   if (IsExpressionDragging())
+      UpdateExpression(pressId);
+}
+
+//picks the key at x, y for a press's note to glide to, and lights it instead. returns whether it changed keys
+bool KeyboardDisplay::GlideToKey(int pressId, float x, float y)
+{
+   auto held = mHeldPitches.find(pressId);
+   if (held == mHeldPitches.end() || held->second == -1 || mPitchVoices[held->second] == -1)
+      return false;
+
+   int velocity;
+   int pitch = GetPitchAt(x, y, velocity);
+   int startPitch = held->second;
+   auto glide = mGlidePitches.find(pressId);
+   int currentPitch = glide != mGlidePitches.end() ? glide->second : startPitch;
+   if (pitch == -1 || pitch == currentPitch) //off the keyboard, stay bent to the last key
+      return false;
+
+   mLastOffTime[currentPitch] = gTime;
+   mLastOnTime[pitch] = gTime;
+   mLastOffTime[pitch] = 0;
+   mGlidePitches[pressId] = pitch;
+   return true;
+}
+
+//bends a press's note from where it is (offset by carry) to the key it's gliding to
+void KeyboardDisplay::StartGlide(int pressId, float carry)
+{
+   int startPitch = mHeldPitches[pressId];
+   ModulationChain* bend = mModulation.GetPitchBend(mPitchVoices[startPitch]);
+   bend->RampValue(gTime, bend->GetIndividualValue(0) + carry, mGlidePitches[pressId] - startPitch, mGlideTime);
+}
+
+//unlights the key a press glided to
+void KeyboardDisplay::StopGlide(int pressId)
+{
+   auto glide = mGlidePitches.find(pressId);
+   if (glide == mGlidePitches.end())
+      return;
+   mLastOffTime[glide->second] = gTime;
+   mGlidePitches.erase(glide);
+}
+
+//moves a press's note to the key at x, y. returns whether it moved
+bool KeyboardDisplay::SlideToKey(int pressId, float x, float y)
+{
    auto it = mHeldPitches.find(pressId);
    if (it == mHeldPitches.end())
-      return;
+      return false;
 
    int velocity = 127;
    int pitch = GetPitchAt(x, y, velocity);
+   bool velocityFromLanding = mVelocityMode == VelocityMode::TouchSize || mVelocityMode == VelocityMode::Accelerometer;
+   if (velocityFromLanding && mPressVelocities.count(pressId) > 0)
+      velocity = mPressVelocities[pressId];
    int oldPitch = it->second;
    if (oldPitch == -1) //this press turned a latched note off, so it has nothing to slide
-      return;
+      return false;
    if (pitch == -1 || pitch == oldPitch) //off the keyboard, keep the last key
-      return;
+      return false;
 
    double time = NextBufferTime(false);
    if (!IsPitchSounding(pitch))
-      PlayNote(NoteMessage(time, pitch, velocity));
+      SendKeyNote(time, pitch, velocity, pressId);
    it->second = pitch;
    if (mLatchMode != LatchMode::Off) //the latched note slides along with the press
    {
@@ -308,11 +857,45 @@ void KeyboardDisplay::SlideKey(int pressId, float x, float y)
       mLatchedPitches[oldPitch] = false;
    }
    if (!IsPitchSounding(oldPitch))
-      PlayNote(NoteMessage(time, oldPitch, 0));
+      SendKeyNote(time, oldPitch, 0, pressId);
+   return true;
+}
+
+//semitones a drag bends its note by
+float KeyboardDisplay::GetDragBend(const Drag& drag) const
+{
+   return ApplyDragDeadZone(GetDragOffset(drag).x) * drag.mSemitonesPerPixel;
+}
+
+//static
+//so a finger can wobble on its key without bending or modulating
+float KeyboardDisplay::ApplyDragDeadZone(float distance)
+{
+   return distance > 0 ? std::max(distance - kDragDeadZone, 0.0f) : std::min(distance + kDragDeadZone, 0.0f);
+}
+
+void KeyboardDisplay::UpdateExpression(int pressId)
+{
+   auto held = mHeldPitches.find(pressId);
+   if (held == mHeldPitches.end() || held->second == -1 || mPitchVoices[held->second] == -1)
+      return;
+
+   const Drag& drag = mDrags[pressId];
+   int voiceIdx = mPitchVoices[held->second];
+   ofVec2f offset = GetDragOffset(drag);
+   if (mPitchBendMode == OffOn::On)
+      mDragBends.GetPitchBend(voiceIdx)->SetValue(GetDragBend(drag));
+   if (mModWheelMode != ModWheelMode::Off) //the offset only goes the directions this mode modulates for
+      mModulation.GetModWheel(voiceIdx)->SetValue(ofClamp(std::abs(ApplyDragDeadZone(offset.y)) / drag.mModulationRange, 0, 1));
 }
 
 void KeyboardDisplay::ReleaseKey(int pressId)
 {
+   ResolvePendingPress(pressId, K(force)); //a quick tap can end before its impact is known, it still gets its note
+   mPressVelocities.erase(pressId);
+   mDrags.erase(pressId);
+   StopGlide(pressId);
+
    auto it = mHeldPitches.find(pressId);
    if (it == mHeldPitches.end())
       return;
@@ -320,7 +903,7 @@ void KeyboardDisplay::ReleaseKey(int pressId)
    int pitch = it->second;
    mHeldPitches.erase(it);
    if (pitch != -1 && !IsPitchSounding(pitch))
-      PlayNote(NoteMessage(NextBufferTime(false), pitch, 0));
+      SendKeyNote(NextBufferTime(false), pitch, 0, pressId);
 }
 
 bool KeyboardDisplay::WantsTouch(float x, float y)
@@ -769,7 +1352,12 @@ void KeyboardDisplay::CheckboxUpdated(Checkbox* checkbox, double time)
          mNoteOutput.Flush(NextBufferTime(false));
          mKeyPressRegister.clear();
          mHeldPitches.clear();
+         mPendingPresses.clear();
+         mPressVelocities.clear();
+         mDrags.clear();
+         mGlidePitches.clear();
          mLatchedPitches.fill(false);
+         mPitchVoices.fill(-1);
          for (int i = 0; i < 128; ++i)
          {
             mLastOnTime[i] = 0;
@@ -783,6 +1371,8 @@ void KeyboardDisplay::DropdownUpdated(DropdownList* list, int oldVal, double tim
 {
    if (list == mLatchModeSelector && mLatchMode == LatchMode::Off)
       ReleaseLatchedPitches();
+   if (list == mDragModeSelector) //shows or hides glide time
+      UpdateBehaviorControlsVisibility();
 }
 
 void KeyboardDisplay::ReleaseLatchedPitches()
@@ -794,7 +1384,7 @@ void KeyboardDisplay::ReleaseLatchedPitches()
       {
          mLatchedPitches[pitch] = false;
          if (!IsPitchHeld(pitch))
-            PlayNote(NoteMessage(time, pitch, 0));
+            SendKeyNote(time, pitch, 0, kMousePressId);
       }
    }
 }
@@ -814,6 +1404,9 @@ void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
    mModuleSaveData.LoadEnum<LabelMode>("label_mode", moduleInfo, (int)defaultLabelMode, nullptr, &labelModeMap);
    mModuleSaveData.LoadBool("allow_hover_typing_input", moduleInfo, true);
    mModuleSaveData.LoadBool("hide_controls", moduleInfo, false);
+   mModuleSaveData.LoadFloat("pressure_smoothing", moduleInfo, 150, 0, 1000, K(isTextField));
+   mModuleSaveData.LoadFloat("impact_min", moduleInfo, .05f, 0, 10, K(isTextField)); //the softest taps measured on an iPhone and iPad resting on a table
+   mModuleSaveData.LoadFloat("impact_max", moduleInfo, .15f, 0, 10, K(isTextField)); //hard taps measured above .1
 
    //these used to be save data settings, before they were controls on the module
    if (!moduleInfo["latch"].isNull())
@@ -832,6 +1425,9 @@ void KeyboardDisplay::SetUpFromSaveData()
    mLabelMode = mModuleSaveData.GetEnum<LabelMode>("label_mode");
    mAllowHoverTypingInput = mModuleSaveData.GetBool("allow_hover_typing_input");
    mHideControls = mModuleSaveData.GetBool("hide_controls");
+   mPressureSmoothing = mModuleSaveData.GetFloat("pressure_smoothing");
+   mImpactMin = mModuleSaveData.GetFloat("impact_min");
+   mImpactMax = mModuleSaveData.GetFloat("impact_max");
 
    UpdateControlsVisibility();
 }

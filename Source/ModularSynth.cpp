@@ -831,7 +831,7 @@ void ModularSynth::Draw()
 
       bool hasValidHoveredControl = gHoveredUIControl && gHoveredUIControl->GetModuleParent() && !gHoveredUIControl->GetModuleParent()->IsDeleted() && std::string(gHoveredUIControl->Name()) != "enabled";
 
-      if (gHoveredModule && (!hasValidHoveredControl || (gHoveredUIControl != nullptr && gHoveredUIControl->GetModuleParent() != gHoveredModule)))
+      if (gHoveredModule && (!hasValidHoveredControl || (gHoveredUIControl != nullptr && gHoveredUIControl->GetModuleParent() != gHoveredModule->GetControlsOwner())))
       {
          if (gHoveredModule == mQuickSpawn)
          {
@@ -2306,7 +2306,7 @@ IDrawableModule* ModularSynth::GetTopModalFocusItem() const
 
 bool ModularSynth::IsModalFocusItem(IDrawableModule* item) const
 {
-   return std::find(mModalFocusItemStack.begin(), mModalFocusItemStack.end(), item) == mModalFocusItemStack.end();
+   return std::find(mModalFocusItemStack.begin(), mModalFocusItemStack.end(), item) != mModalFocusItemStack.end();
 }
 
 IDrawableModule* ModularSynth::GetModuleAtScreenPos(float screenX, float screenY)

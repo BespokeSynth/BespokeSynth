@@ -676,9 +676,14 @@ keyboarddisplay~displays input notes on a keyboard, and allows you to click the 
 ~octave~the lowest octave on the keyboard
 ~range~how many octaves to display
 ~latch~latch key presses, so notes keep playing after you let go. "mono" latches one note at a time, replacing the latched note when you press a new key. "poly" lets each key be latched and released independently.
-~slide~slide a finger or the mouse across the keys to move its note to the key it's on
+~drag~what dragging a finger or the mouse does after pressing a key. "stay" keeps the note on its key, "horizontal" moves the note to the key you drag onto in the same row, "all" moves the note to any key you drag onto, "glide to horizontal" and "glide to all" keep the note playing and bend it to the pitch of the key you drag onto, in the same row or any key (pitchbend from dragging adds onto the glide, so you can wobble a press for vibrato). MPE expression from dragging works with all of these, measured from where the note landed on its key
+~glide time~how long the "glide to" drags take to bend a note to the key you drag onto, in milliseconds
 ~show scale~color the keys to show the current scale
-~velocity~how to choose the velocity of notes you play on the keyboard. "fixed" always plays normal velocity, "click height" plays louder the lower on the key you press.
+~behavior~open a popup with settings for how playing the keyboard works: latch, velocity, drag, and MPE expression
+~velocity~how to choose the velocity of notes you play on the keyboard. "fixed" always plays normal velocity, "click height" plays louder the lower on the key you press, "touch size" plays louder the more of your finger touches the screen (iOS only), "accelerometer" plays louder the harder a tap jolts the device, which works best with it resting on a surface (iOS only, and notes wait about 10ms for the reading).
+~pitchbend~bend each note's pitch as you drag it left and right, about as far as the keys you drag across. with any MPE setting on, each note gets its own voice, so with "use voice as channel" on a midioutput, this sends MPE
+~modwheel~send each note's modulation from dragging it vertically. "up" modulates as you drag up, "down" as you drag down, "bipolar" as you drag either way
+~pressure~send pressure that follows how much of each finger touches the screen, as you press harder or flatten your finger (iOS only)
 
 
 

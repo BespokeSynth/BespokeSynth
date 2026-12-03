@@ -30,10 +30,38 @@
 #include "ITouchListener.h"
 #include "DropdownList.h"
 #include "Checkbox.h"
+#include "ClickButton.h"
+#include "Slider.h"
+#include "ModulationChain.h"
 #include <unordered_map>
 
-class KeyboardDisplay : public IDrawableModule, public NoteEffectBase, public IKeyboardFocusListener, public ITouchListener, public IDropdownListener
+class KeyboardDisplay;
+
+//a popup that shows some of keyboarddisplay's controls. the controls still belong to the keyboarddisplay (so they save
+//and load with it), and keep positions relative to it. this sits over them, draws them, and passes them its mouse input
+class KeyboardDisplayBehaviorPopup : public IDrawableModule
 {
+public:
+   void Open(KeyboardDisplay* owner);
+   bool HasTitleBar() const override { return false; }
+   void GetDimensions(float& width, float& height) override;
+   bool IsSaveable() override { return false; }
+   IDrawableModule* GetControlsOwner() override;
+
+   void MouseReleased() override;
+
+private:
+   void DrawModule() override;
+   void OnClicked(float x, float y, bool right) override;
+   bool MouseMoved(float x, float y) override;
+
+   KeyboardDisplay* mOwner{ nullptr };
+};
+
+class KeyboardDisplay : public IDrawableModule, public NoteEffectBase, public IKeyboardFocusListener, public ITouchListener, public IDropdownListener, public IButtonListener, public IFloatSliderListener
+{
+   friend class KeyboardDisplayBehaviorPopup;
+
 public:
    KeyboardDisplay();
    ~KeyboardDisplay();
@@ -65,6 +93,8 @@ public:
 
    void CheckboxUpdated(Checkbox* checkbox, double time) override;
    void DropdownUpdated(DropdownList* list, int oldVal, double time) override;
+   void ButtonClicked(ClickButton* button, double time) override;
+   void FloatSliderUpdated(FloatSlider* slider, float oldVal, double time) override {}
 
    void LoadLayout(const ofxJSONElement& moduleInfo) override;
    void SetUpFromSaveData() override;
@@ -128,22 +158,48 @@ public:
 private:
    //IDrawableModule
    void DrawModule() override;
+   void Poll() override;
    void OnClicked(float x, float y, bool right) override;
    bool MouseMoved(float x, float y) override;
    bool IsResizable() const override { return true; }
    void UpdateDrawOptions();
    float GetKeyboardYOffset() const { return mHideControls ? 0 : mControlsHeight; }
    void UpdateControlsVisibility();
+   bool IsBehaviorPopupOpen() const;
+   void UpdateBehaviorControlsVisibility();
+   void LayoutBehaviorControls(); //stacks the popup's controls, which changes with which ones are showing
+   void DrawBehaviorHeaders();
    void ClampOctaveRange();
    void ReleaseLatchedPitches();
    int GetPitchAt(float x, float y, int& velocity);
+   const Key* GetKeyAt(float x, float y); //the topmost key, or null. y is relative to the keyboard
    bool IsPitchSounding(int pitch) const { return mLatchedPitches[pitch] || IsPitchHeld(pitch); }
    void PressKey(int pressId, float x, float y);
+   void StartPress(int pressId, float x, float y, int velocityOverride);
+   void ResolvePendingPress(int pressId, bool force);
+   void ResolvePendingPresses(bool force);
+   void UpdateImpactListening();
    void ReleaseKey(int pressId);
    void SlideKey(int pressId, float x, float y);
+   bool SlideToKey(int pressId, float x, float y);
+   bool GlideToKey(int pressId, float x, float y);
+   void StartGlide(int pressId, float carry);
+   bool IsGliding() const { return mDragMode == DragMode::GlideToHorizontal || mDragMode == DragMode::GlideToAll; }
+   void StopGlide(int pressId);
+   void StartDrag(int pressId, float x, float y);
    bool IsPitchHeld(int pitch) const;
+   void SendKeyNote(double time, int pitch, int velocity, int pressId);
+   void UpdateExpression(int pressId);
+   static float ApplyDragDeadZone(float distance);
+   bool IsExpressionDragging() const;
+   bool IsMPE() const;
+   struct Drag;
+   ofVec2f GetDragOffset(const Drag& drag) const; //how far a drag has moved, along the axes that have expression on
+   float GetDragBend(const Drag& drag) const; //semitones a drag bends its note by
+   void DrawDrags();
 
    static constexpr int kMousePressId = -1; //touch ids are >= 0
+   static constexpr float kDragDeadZone = 8; //how far an expression drag goes before it bends or modulates, the size of the cross drawn at its start
 
    static void SetPitchColor(int pitch, const KeyboardDrawOptions& options);
    static void DrawKeyShape(const Key& key);
@@ -157,10 +213,35 @@ private:
       Poly
    };
 
+   enum class DragMode
+   {
+      Stay, //notes stay on their key
+      Horizontal, //moves the note to the key it's dragged onto in the same row
+      All, //moves the note to the key it's dragged onto
+      GlideToHorizontal, //bends the note to the pitch of the key it's dragged onto in the same row
+      GlideToAll //bends the note to the pitch of the key it's dragged onto
+   };
+
+   enum class OffOn
+   {
+      Off,
+      On
+   };
+
+   enum class ModWheelMode
+   {
+      Off,
+      Up, //from dragging up
+      Down, //from dragging down
+      Bipolar //from dragging up or down
+   };
+
    enum class VelocityMode
    {
       Fixed,
-      ClickHeight
+      ClickHeight,
+      TouchSize,
+      Accelerometer
    };
 
    Layout mLayout{ Layout::Keyboard };
@@ -169,14 +250,31 @@ private:
    DropdownList* mRootOctaveSelector{ nullptr };
    int mNumOctaves{ 2 };
    DropdownList* mNumOctavesSelector{ nullptr };
+   Checkbox* mShowScaleCheckbox{ nullptr };
+   ClickButton* mBehaviorButton{ nullptr };
+   std::array<IUIControl*, 5> mControls{}; //the row of controls above the keyboard
+
+   //in the behavior popup
    LatchMode mLatchMode{ LatchMode::Off };
    DropdownList* mLatchModeSelector{ nullptr };
-   bool mSlide{ false };
-   Checkbox* mSlideCheckbox{ nullptr };
-   Checkbox* mShowScaleCheckbox{ nullptr };
    VelocityMode mVelocityMode{ VelocityMode::Fixed };
    DropdownList* mVelocityModeSelector{ nullptr };
-   std::array<IUIControl*, 7> mControls{}; //the row of controls above the keyboard
+   DragMode mDragMode{ DragMode::Stay };
+   DropdownList* mDragModeSelector{ nullptr };
+   float mGlideTime{ 50 }; //ms
+   FloatSlider* mGlideTimeSlider{ nullptr };
+   OffOn mPitchBendMode{ OffOn::Off };
+   DropdownList* mPitchBendSelector{ nullptr };
+   ModWheelMode mModWheelMode{ ModWheelMode::Off };
+   DropdownList* mModWheelSelector{ nullptr };
+   OffOn mPressureMode{ OffOn::Off };
+   DropdownList* mPressureSelector{ nullptr };
+   std::vector<IUIControl*> mBehaviorControls;
+   ofRectangle mBehaviorArea; //where the behavior popup sits, relative to this module
+   float mMPEHeaderY{ 0 };
+   KeyboardDisplayBehaviorPopup mBehaviorPopup;
+   bool mBehaviorPopupWasOpen{ false }; //as of the last poll
+
    bool mHideControls{ false };
    float mControlsHeight{ 0 };
    std::unordered_map<int, int> mHeldPitches{}; //press id (a touch, or the mouse) -> pitch it's holding down
@@ -189,4 +287,24 @@ private:
    std::unordered_map<int, int> mKeyPressRegister{};
    KeyboardDrawOptions mDrawOptions;
    std::vector<Key> mKeys; //reused for hit testing
+   struct Drag
+   {
+      ofVec2f mOrigin; //where the press started. x moves to where expression restarts when it slides to a new key; y stays, so horizontal drags keep to its row
+      ofVec2f mPosition;
+      float mSemitonesPerPixel{ 0 }; //so dragging across the keys bends to roughly the keys you pass
+      float mModulationRange{ 0 }; //how far to drag for full modulation
+   };
+   std::unordered_map<int, Drag> mDrags{}; //press id -> its drag
+   Modulations mModulation{ false }; //per voice, for MPE. pitch bends here are from gliding
+   Modulations mDragBends{ false }; //pitch bends from dragging, added onto mModulation's
+   std::array<int, 128> mPitchVoices{}; //the voice each sounding pitch was sent with, for MPE. -1 for none
+   int mNextVoice{ 0 };
+   std::array<float, kNumVoices> mPressureTargets{};
+   float mPressureSmoothing{ 150 }; //ms to glide between pressures, since touch sizes change in coarse steps
+   std::unordered_map<int, ofVec2f> mPendingPresses{}; //touches waiting for the accelerometer to tell how hard they landed -> where they are
+   std::unordered_map<int, int> mPressVelocities{}; //so slides keep the velocity their press landed with
+   std::unordered_map<int, int> mGlidePitches{}; //press id -> the key its note is bending to, for the glide to modes
+   bool mListeningForImpacts{ false };
+   float mImpactMin{ .05f }; //jolts in g, see TouchSensing::GetImpact
+   float mImpactMax{ .15f };
 };
