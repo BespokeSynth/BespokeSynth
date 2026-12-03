@@ -183,6 +183,7 @@ private:
    void SlideKey(int pressId, float x, float y);
    bool SlideToKey(int pressId, float x, float y);
    bool GlideToKey(int pressId, float x, float y);
+   void StartGlide(int pressId, float carry);
    bool IsGliding() const { return mDragMode == DragMode::GlideToHorizontal || mDragMode == DragMode::GlideToAll; }
    void StopGlide(int pressId);
    void StartDrag(int pressId, float x, float y);
@@ -194,6 +195,7 @@ private:
    bool IsMPE() const;
    struct Drag;
    ofVec2f GetDragOffset(const Drag& drag) const; //how far a drag has moved, along the axes that have expression on
+   float GetDragBend(const Drag& drag) const; //semitones a drag bends its note by
    void DrawDrags();
 
    static constexpr int kMousePressId = -1; //touch ids are >= 0

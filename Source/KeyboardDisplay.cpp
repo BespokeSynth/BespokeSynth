@@ -747,6 +747,7 @@ void KeyboardDisplay::SlideKey(int pressId, float x, float y)
    {
       bool horizontal = mDragMode == DragMode::GlideToHorizontal;
       float glideY = horizontal ? drag->second.mOrigin.y : y;
+      float oldDragBend = GetDragBend(drag->second);
       if (GlideToKey(pressId, x, glideY))
       {
          if (!horizontal) //otherwise it stays in the row, so keep modulating from where the press started
@@ -754,6 +755,8 @@ void KeyboardDisplay::SlideKey(int pressId, float x, float y)
          //bend from the middle of the new key, so the finger plays it unbent there
          const Key* key = GetKeyAt(x, glideY - GetKeyboardYOffset());
          mDrags[pressId].mOrigin.x = key != nullptr ? key->mRect.getCenter().x : x;
+         //that makes the drag bend jump, so start the glide offset by the jump, to glide through it rather than lurch
+         StartGlide(pressId, oldDragBend - GetDragBend(mDrags[pressId]));
       }
    }
    else if (mDragMode != DragMode::Stay)
@@ -761,7 +764,7 @@ void KeyboardDisplay::SlideKey(int pressId, float x, float y)
       //the pitch sounding at this position before the note changes, so a bent note's pitch can carry on into the new note
       auto held = mHeldPitches.find(pressId);
       int oldPitch = held != mHeldPitches.end() ? held->second : -1;
-      float oldBend = mPitchBendMode == OffOn::On ? ApplyDragDeadZone(x - drag->second.mOrigin.x) * drag->second.mSemitonesPerPixel : 0;
+      float oldBend = GetDragBend(drag->second);
 
       if (SlideToKey(pressId, x, mDragMode == DragMode::Horizontal ? drag->second.mOrigin.y : y))
       {
@@ -786,7 +789,7 @@ void KeyboardDisplay::SlideKey(int pressId, float x, float y)
       UpdateExpression(pressId);
 }
 
-//bends a press's note to the pitch of the key at x, y, and lights that key instead. returns whether it changed keys
+//picks the key at x, y for a press's note to glide to, and lights it instead. returns whether it changed keys
 bool KeyboardDisplay::GlideToKey(int pressId, float x, float y)
 {
    auto held = mHeldPitches.find(pressId);
@@ -801,14 +804,19 @@ bool KeyboardDisplay::GlideToKey(int pressId, float x, float y)
    if (pitch == -1 || pitch == currentPitch) //off the keyboard, stay bent to the last key
       return false;
 
-   ModulationChain* bend = mModulation.GetPitchBend(mPitchVoices[startPitch]);
-   bend->RampValue(gTime, bend->GetIndividualValue(0), pitch - startPitch, mGlideTime);
-
    mLastOffTime[currentPitch] = gTime;
    mLastOnTime[pitch] = gTime;
    mLastOffTime[pitch] = 0;
    mGlidePitches[pressId] = pitch;
    return true;
+}
+
+//bends a press's note from where it is (offset by carry) to the key it's gliding to
+void KeyboardDisplay::StartGlide(int pressId, float carry)
+{
+   int startPitch = mHeldPitches[pressId];
+   ModulationChain* bend = mModulation.GetPitchBend(mPitchVoices[startPitch]);
+   bend->RampValue(gTime, bend->GetIndividualValue(0) + carry, mGlidePitches[pressId] - startPitch, mGlideTime);
 }
 
 //unlights the key a press glided to
@@ -853,6 +861,12 @@ bool KeyboardDisplay::SlideToKey(int pressId, float x, float y)
    return true;
 }
 
+//semitones a drag bends its note by
+float KeyboardDisplay::GetDragBend(const Drag& drag) const
+{
+   return ApplyDragDeadZone(GetDragOffset(drag).x) * drag.mSemitonesPerPixel;
+}
+
 //static
 //so a finger can wobble on its key without bending or modulating
 float KeyboardDisplay::ApplyDragDeadZone(float distance)
@@ -870,7 +884,7 @@ void KeyboardDisplay::UpdateExpression(int pressId)
    int voiceIdx = mPitchVoices[held->second];
    ofVec2f offset = GetDragOffset(drag);
    if (mPitchBendMode == OffOn::On)
-      mDragBends.GetPitchBend(voiceIdx)->SetValue(ApplyDragDeadZone(offset.x) * drag.mSemitonesPerPixel);
+      mDragBends.GetPitchBend(voiceIdx)->SetValue(GetDragBend(drag));
    if (mModWheelMode != ModWheelMode::Off) //the offset only goes the directions this mode modulates for
       mModulation.GetModWheel(voiceIdx)->SetValue(ofClamp(std::abs(ApplyDragDeadZone(offset.y)) / drag.mModulationRange, 0, 1));
 }
