@@ -154,6 +154,6 @@ ANDROID_HOME=<path to sdk> ./gradlew assembleRelease
 adb install -r ../../build/android/app/outputs/apk/release/app-release.apk
 ```
 
-You can also open `scripts/android` in Android Studio. The release build is signed with the debug key, so it can be
-installed for testing but not published. Bespoke's user data folder is `Android/data/com.ryanchallinor.bespokesynth/files/BespokeSynth`
+You can also open `scripts/android` in Android Studio. A local release build is signed with your debug key; the
+nightly APKs are signed with the project's release key, so switching between the two needs an uninstall first. Bespoke's user data folder is `Android/data/com.ryanchallinor.bespokesynth/files/BespokeSynth`
 on the device's shared storage, and its log goes to logcat (`adb logcat -s bespoke`).

@@ -39,6 +39,24 @@ android {
                 // JUCE expects char to be signed, which it isn't by default on arm
                 cFlags '-fsigned-char'
                 cppFlags '-fsigned-char'
+                // the azure pipeline's nightly build passes -PbespokeNightly=true
+                if (project.findProperty('bespokeNightly') == 'true') {
+                    arguments '-DBESPOKE_NIGHTLY=True'
+                }
+            }
+        }
+    }
+
+    // nightly builds are signed with the release key, so each nightly installs over the last one. the azure pipeline
+    // provides the keystore (a secure file) and its passwords through these environment variables
+    def releaseKeystore = System.getenv('BESPOKE_ANDROID_KEYSTORE')
+    signingConfigs {
+        release {
+            if (releaseKeystore) {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv('BESPOKE_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('BESPOKE_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('BESPOKE_ANDROID_KEY_PASSWORD')
             }
         }
     }
@@ -48,8 +66,8 @@ android {
             jniDebuggable true
         }
         release {
-            // signed with the debug key until there's a release keystore, so it can be installed for testing
-            signingConfig signingConfigs.debug
+            // without the release keystore (local builds), sign with the debug key so it can still be installed
+            signingConfig releaseKeystore ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
         }
     }

@@ -6,6 +6,7 @@ trigger:
 variables:
   - group: mac-signing
   - group: libraries
+  - group: android-signing
 
 pr:
   - main
@@ -265,8 +266,93 @@ jobs:
 
 
 
+  # android is built by gradle (scripts/android), which drives the top level CMakeLists.txt with the NDK, so it
+  # doesn't fit the cmake matrix above
+  - job: BuildAndroid
+    timeoutInMinutes: 120
+    pool:
+      vmImage: 'ubuntu-22.04'
+
+    steps:
+      - checkout: self
+        fetchDepth: 5
+
+      - bash: |
+          git submodule update --init --recursive --depth 1
+        displayName: android - submodule init
+
+      # JUCE builds its juceaide helper for the host during configure, which needs the linux graphics headers
+      - bash: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y \
+              libfreetype6-dev \
+              libfontconfig1-dev \
+              libx11-dev \
+              libxrandr-dev \
+              libxinerama-dev \
+              libxcursor-dev \
+              libasound2-dev
+        displayName: android - run apt-get for host tools
+
+      # versions must match scripts/android/app/build.gradle
+      - bash: |
+          set -e
+          echo "##vso[task.setvariable variable=JAVA_HOME]$JAVA_HOME_17_X64"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+              "platforms;android-35" \
+              "ndk;27.2.12479018" \
+              "cmake;3.31.6" > /dev/null
+        displayName: android - install sdk packages
+
+      # nightlies are signed with the release key so they install over each other. the keystore is a secure file,
+      # and its alias and passwords are secret variables in the android-signing variable group
+      - task: DownloadSecureFile@1
+        name: android_keystore
+        inputs:
+          secureFile: bespoke-android-release.jks
+        condition: ne(variables['Build.Reason'], 'PullRequest')
+        displayName: android - download release keystore
+
+      - bash: |
+          set -e
+          cd scripts/android
+          ./gradlew --no-daemon --stacktrace assembleRelease -PbespokeNightly=false
+        condition: eq(variables['Build.Reason'], 'PullRequest')
+        displayName: android - build with gradle for PR
+
+      - bash: |
+          set -e
+          cd scripts/android
+          ./gradlew --no-daemon --stacktrace assembleRelease -PbespokeNightly=true
+        condition: ne(variables['Build.Reason'], 'PullRequest')
+        displayName: android - build with gradle for nightly
+        env:
+          BESPOKE_ANDROID_KEYSTORE: $(android_keystore.secureFilePath)
+          BESPOKE_ANDROID_KEYSTORE_PASSWORD: $(ANDROID_KEYSTORE_PASSWORD)
+          BESPOKE_ANDROID_KEY_ALIAS: $(ANDROID_KEY_ALIAS)
+          BESPOKE_ANDROID_KEY_PASSWORD: $(ANDROID_KEY_PASSWORD)
+
+      - bash: |
+          set -e
+          mkdir -p build/nightly
+          cp build/android/app/outputs/apk/release/app-release.apk build/nightly/BespokeSynth-Android.apk
+        condition: ne(variables['Build.Reason'], 'PullRequest')
+        displayName: android - copy android artifact
+
+      - task: PublishPipelineArtifact@0
+        inputs:
+          artifactName: 'INSTALLER_ANDROID_NIGHTLY'
+          targetPath: 'build/nightly'
+        condition: ne(variables['Build.Reason'], 'PullRequest')
+        displayName: android - publish android artifact
+
+
+
   - job: Release
-    dependsOn: Build
+    dependsOn:
+      - Build
+      - BuildAndroid
     condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
     pool:
       vmImage: 'macos-14'
@@ -296,6 +382,11 @@ jobs:
 
       - task: DownloadPipelineArtifact@0
         inputs:
+          artifactName: 'INSTALLER_ANDROID_NIGHTLY'
+          targetPath: $(System.DefaultWorkingDirectory)
+
+      - task: DownloadPipelineArtifact@0
+        inputs:
           artifactName: 'GIT_INFO'
           targetPath: $(System.DefaultWorkingDirectory)
 
@@ -308,7 +399,7 @@ jobs:
           mkdir -p releases
           ls $(System.DefaultWorkingDirectory)/git_info
           
-          mv *.zip *.dmg *.gz releases
+          mv *.zip *.dmg *.gz *.apk releases
           
           cd releases
           for f in *.*; do mv -- "$f" "${f%.*}_${short_hash}_$(date +%F).${f##*.}"; done
