@@ -128,12 +128,6 @@ jobs:
           certPwd: '$(MAC_EXPORTED_CERT_PW)'
         condition: variables.isMac
 
-      - task: InstallAppleCertificate@2
-        inputs:
-          certSecureFile: 'bespoke_dev_id_inst.p12'
-          certPwd: '$(MAC_EXPORTED_CERT_PW)'
-        condition : variables.isMac
-
       - task: DownloadSecureFile@1
         name: extra_apis
         inputs:
@@ -172,7 +166,6 @@ jobs:
         displayName: mac - build with cmake
         condition: variables.isMac
         env:
-          MAC_INSTALLING_CERT: $(MAC_INSTALLING_CERT)
           MAC_SIGNING_1UPW: $(MAC_SIGNING_1UPW)
           MAC_SIGNING_CERT: $(MAC_SIGNING_CERT)
           MAC_SIGNING_ID: $(MAC_SIGNING_ID)
