@@ -574,13 +574,31 @@ void BassLineSequencer::ResetStep()
 
 void BassLineSequencer::UpdateStepControls()
 {
-   for (int i = 0; i < (int)mStepControls.size(); ++i)
+   for (int i = 0; i < mNumVisibleStepControls; ++i)
    {
-      mStepControls[i].mTone = mSteps[i + mEditPage * mNumVisibleStepControls].mTone;
-      mStepControls[i].mVelocity = mSteps[i + mEditPage * mNumVisibleStepControls].mVelocity;
-      mStepControls[i].mTie = mSteps[i + mEditPage * mNumVisibleStepControls].mTie;
+      int stepIdx = i + mEditPage * mNumVisibleStepControls;
+      if (stepIdx >= kMaxSteps)
+         break;
+      mStepControls[i].mTone = mSteps[stepIdx].mTone;
+      mStepControls[i].mVelocity = mSteps[stepIdx].mVelocity;
+      mStepControls[i].mTie = mSteps[stepIdx].mTie;
       mStepControls[i].mGridSquare->SetVal(0, 0, mStepControls[i].mVelocity);
    }
+
+   UpdateEditStepControl();
+}
+
+void BassLineSequencer::UpdateEditStepControl()
+{
+   int stepIdx = mEditStepControl + mEditPage * mNumVisibleStepControls;
+   if (mEditStepControl < 0 || stepIdx >= kMaxSteps)
+      return;
+
+   const Step& step = mSteps[stepIdx];
+   mStepControls[kEditStepControlIndex].mTone = step.mTone;
+   mStepControls[kEditStepControlIndex].mVelocity = step.mVelocity;
+   mStepControls[kEditStepControlIndex].mTie = step.mTie;
+   mStepControls[kEditStepControlIndex].mGridSquare->SetVal(0, 0, step.mVelocity);
 }
 
 void BassLineSequencer::OnEditStepUpdated()
@@ -601,6 +619,11 @@ void BassLineSequencer::UpdatePitchLabels()
    if (TheSynth->IsLoadingModule())
       return;
 
+   BuildPitchLabels();
+}
+
+void BassLineSequencer::BuildPitchLabels()
+{
    for (auto& stepControl : mStepControls)
    {
       stepControl.mToneDropdown->Clear();
@@ -708,6 +731,9 @@ void BassLineSequencer::MouseReleased()
       if (mStepToEraseOnMouseRelease != -1)
          mSteps[mStepToEraseOnMouseRelease].mVelocity = 0;
    }
+
+   //a drag in the note display or a quick click erasing a note changed mSteps
+   UpdateStepControls();
 }
 
 bool BassLineSequencer::MouseMoved(float x, float y)
@@ -1086,15 +1112,7 @@ void BassLineSequencer::IntSliderUpdated(IntSlider* slider, int oldVal, double t
       UpdateStepControls();
    }
    if (slider == mEditStepControlSlider || slider == mEditPageSlider)
-   {
-      if (mEditStepControl >= 0)
-      {
-         mStepControls[kEditStepControlIndex].mTone = mSteps[mEditStepControl + mEditPage * mNumVisibleStepControls].mTone;
-         mStepControls[kEditStepControlIndex].mVelocity = mSteps[mEditStepControl + mEditPage * mNumVisibleStepControls].mVelocity;
-         mStepControls[kEditStepControlIndex].mTie = mSteps[mEditStepControl + mEditPage * mNumVisibleStepControls].mTie;
-         mStepControls[kEditStepControlIndex].mGridSquare->SetVal(0, 0, mSteps[mEditStepControl + mEditPage * mNumVisibleStepControls].mVelocity);
-      }
-   }
+      UpdateEditStepControl();
 }
 
 void BassLineSequencer::FloatSliderUpdated(FloatSlider* slider, float oldVal, double time)
@@ -1199,6 +1217,8 @@ void BassLineSequencer::LoadState(FileStreamIn& in, int rev)
       Resize(width, height);
    }
 
+   //UpdatePitchLabels() skips while loading, so the labels still use the default octave and note mode
+   BuildPitchLabels();
    UpdateStepControls();
 }
 
