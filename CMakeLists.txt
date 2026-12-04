@@ -62,9 +62,17 @@ option(BESPOKE_USE_CCACHE "Use ccache to speed up rebuilds, if it is installed" 
 if(BESPOKE_USE_CCACHE)
     find_program(BESPOKE_CCACHE_PROGRAM ccache)
     if(BESPOKE_CCACHE_PROGRAM)
+        # ccache only caches files built with a precompiled header (BESPOKE_USE_PCH) with these sloppiness settings.
+        # time_macros is safe because the build date comes from the generated VersionInfoBld.cpp, not __DATE__.
+        # ccache takes settings ahead of the compiler from 4.8 on, older versions just don't cache those files.
+        set(bespokeCcacheLauncher "${BESPOKE_CCACHE_PROGRAM}")
+        execute_process(COMMAND "${BESPOKE_CCACHE_PROGRAM}" --version OUTPUT_VARIABLE bespokeCcacheVersionText ERROR_QUIET)
+        if(bespokeCcacheVersionText MATCHES "version ([0-9]+\\.[0-9]+)" AND CMAKE_MATCH_1 VERSION_GREATER_EQUAL 4.8)
+            list(APPEND bespokeCcacheLauncher "sloppiness=pch_defines,time_macros")
+        endif()
         foreach(lang C CXX)
             if(NOT CMAKE_${lang}_COMPILER_LAUNCHER)
-                set(CMAKE_${lang}_COMPILER_LAUNCHER "${BESPOKE_CCACHE_PROGRAM}")
+                set(CMAKE_${lang}_COMPILER_LAUNCHER "${bespokeCcacheLauncher}")
             endif()
         endforeach()
         message(STATUS "Using ccache: ${BESPOKE_CCACHE_PROGRAM}")

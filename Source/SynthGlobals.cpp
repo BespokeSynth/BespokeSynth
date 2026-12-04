@@ -39,6 +39,7 @@
 #include "exprtk.hpp"
 #include "UserPrefs.h"
 #include "SimplexFont.h"
+#include "VersionInfo.h"
 
 #include "juce_audio_formats/juce_audio_formats.h"
 #include "juce_gui_basics/juce_gui_basics.h"
@@ -140,7 +141,7 @@ std::string GetBuildInfoString()
 #if BESPOKE_NIGHTLY && !BESPOKE_SUPPRESS_NIGHTLY_LABEL
    "NIGHTLY " +
 #endif
-   juce::JUCEApplication::getInstance()->getApplicationVersion().toStdString() + " (" + std::string(__DATE__) + " " + std::string(__TIME__) + ")";
+   juce::JUCEApplication::getInstance()->getApplicationVersion().toStdString() + " (" + std::string(Bespoke::BUILD_DATE) + " " + std::string(Bespoke::BUILD_TIME) + ")";
 }
 
 void DrawAudioBuffer(float width, float height, ChannelBuffer* buffer, float start, float end, float pos, float vol /*=1*/, ofColor color /*=ofColor::black*/, int wraparoundFrom /*= -1*/, int wraparoundTo /*= 0*/, bool drawBackground /*=true*/)
