@@ -47,6 +47,7 @@ void VinylTempoControl::CreateUIControls()
 {
    IDrawableModule::CreateUIControls();
    mUseVinylControlCheckbox = new Checkbox(this, "control", 4, 2, &mUseVinylControl);
+   mSmoothingSlider = new IntSlider(this, "smoothing", 4, 20, 82, 15, &mSmoothing, 1, 50);
 
    mTargetCableSource = new PatchCableSource(this, kConnectionType_Modulator);
    mTargetCableSource->SetModulatorOwner(this);
@@ -59,6 +60,7 @@ void VinylTempoControl::DrawModule()
       return;
 
    mUseVinylControlCheckbox->Draw();
+   mSmoothingSlider->Draw();
 
    if (CanStartVinylControl())
       DrawTextNormal(ofToString(mVinylProcessor.GetPitch(), 2), 60, 14);
@@ -78,6 +80,7 @@ void VinylTempoControl::Process(double time)
 
    if (GetBuffer()->NumActiveChannels() >= 2)
    {
+      mVinylProcessor.SetSmoothingIterations(mSmoothing);
       mVinylProcessor.Process(GetBuffer()->GetChannel(0), GetBuffer()->GetChannel(1), gBufferSize);
 
       if (mUseVinylControl)
@@ -203,5 +206,21 @@ void VinylProcessor::Process(float* left, float* right, int numSamples)
 
    timecoder_submit(&mTimecoder, data, numSamples);
 
-   mPitch = timecoder_get_pitch(&mTimecoder);
+   // we have a signal if xwax has decoded a valid timecode position recently
+   double secondsSinceValidTimecode = 0;
+   bool validTimecode = timecoder_get_position(&mTimecoder, &secondsSinceValidTimecode) != -1;
+   mHasSignal = validTimecode && secondsSinceValidTimecode < kSignalTimeoutSeconds;
+
+   // smooth pitch by averaging it over mSmoothingIterations buffers
+   if (mHasSignal)
+   {
+      mPitchAccum += timecoder_get_pitch(&mTimecoder);
+      ++mPitchAccumCount;
+      if (mPitchAccumCount >= mSmoothingIterations)
+      {
+         mPitch = mPitchAccum / mPitchAccumCount;
+         mPitchAccum = 0;
+         mPitchAccumCount = 0;
+      }
+   }
 }

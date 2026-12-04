@@ -28,6 +28,7 @@
 #include "IDrawableModule.h"
 #include "IAudioProcessor.h"
 #include "IModulator.h"
+#include "Slider.h"
 // clang-format off
 extern "C"
 {
@@ -42,20 +43,26 @@ public:
    ~VinylProcessor();
 
    void Process(float* left, float* right, int numSamples);
+   void SetSmoothingIterations(int iterations) { mSmoothingIterations = std::max(iterations, 1); }
 
    float GetPitch() { return mPitch; }
-   bool GetStopped() { return mHasSignal == false; } //@TODO(Noxy): There is no way for mHasSignal to go true so GetStopped() (which is used in other places) is always true.
+   bool GetStopped() { return mHasSignal == false; }
 
 private:
+   static constexpr double kSignalTimeoutSeconds{ .25 };
+
    int mSampleRate;
 
    float mPitch{ 0 };
+   float mPitchAccum{ 0 };
+   int mPitchAccumCount{ 0 };
+   int mSmoothingIterations{ 10 };
    bool mHasSignal{ false };
 
    timecoder mTimecoder;
 };
 
-class VinylTempoControl : public IDrawableModule, public IAudioProcessor, public IModulator
+class VinylTempoControl : public IDrawableModule, public IAudioProcessor, public IModulator, public IIntSliderListener
 {
 public:
    VinylTempoControl();
@@ -79,6 +86,7 @@ public:
    bool CanAdjustRange() const override { return false; }
 
    void CheckboxUpdated(Checkbox* checkbox, double time) override;
+   void IntSliderUpdated(IntSlider* slider, int oldVal, double time) override {}
 
    void SaveLayout(ofxJSONElement& moduleInfo) override;
    void LoadLayout(const ofxJSONElement& moduleInfo) override;
@@ -97,11 +105,13 @@ private:
    void GetModuleDimensions(float& width, float& height) override
    {
       width = 90;
-      height = 20;
+      height = 38;
    }
 
    bool mUseVinylControl{ false };
    Checkbox* mUseVinylControlCheckbox{ nullptr };
+   int mSmoothing{ 10 };
+   IntSlider* mSmoothingSlider{ nullptr };
    float mReferencePitch{ 1 };
    VinylProcessor mVinylProcessor;
    //float* mModulationBuffer;
