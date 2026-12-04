@@ -409,3 +409,7 @@ run_cmake*.bat
 run_cmake*.sh
 
 scripts/installer_macOS/Bespoke-Mac.dmg
+
+# android signing keys (the release keystore lives in azure secure files)
+*.jks
+*.keystore
