@@ -153,6 +153,11 @@ if(BESPOKE_USE_PCH)
         ScriptModule.cpp # these two redefine ssize_t before including python
         ScriptStatus.cpp
         AndroidSupport.cpp # defines JUCE_CORE_INCLUDE_JNI_HELPERS before including juce_core
+        # these include windows.h before JUCE. juce_core.h #undefs windows.h macros that clash with JUCE (like
+        # small), which only works if it comes after windows.h
+        OpenFrameworksPort.cpp
+        SpaceMouseControl.cpp
+        AbletonLink.cpp # built with -ftrivial-auto-var-init on iOS/android (see below), which has to match the pch
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 endif()
 
