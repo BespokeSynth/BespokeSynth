@@ -349,10 +349,65 @@ jobs:
 
 
 
+  # unsigned .ipa for people who sideload with their own Apple ID (Sideloadly, AltStore and the like re-sign it on
+  # install). it has to stay unsigned: Apple's developer agreement doesn't allow handing out builds signed with our
+  # certificates outside the App Store/TestFlight/ad hoc
+  - job: BuildIOS
+    timeoutInMinutes: 120
+    pool:
+      vmImage: 'macos-15'
+
+    steps:
+      - checkout: self
+        fetchDepth: 5
+
+      - bash: |
+          git submodule update --init --recursive --depth 1
+        displayName: ios - submodule init
+
+      # a bundle id of its own, so a sideloaded nightly doesn't replace an App Store install
+      - bash: |
+          set -e
+          cmake -Bbuild-ios -GXcode -DCMAKE_SYSTEM_NAME=iOS -DBESPOKE_NIGHTLY=True \
+              -DBESPOKE_IOS_BUNDLE_ID=com.ryanchallinor.bespokesynth.nightly
+        displayName: ios - configure with cmake
+
+      - bash: |
+          set -e
+          xcodebuild -quiet -project build-ios/BespokeSynth.xcodeproj -scheme BespokeSynth -configuration Release \
+              -destination generic/platform=iOS -derivedDataPath build-ios/DerivedData \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+              build
+        displayName: ios - build unsigned
+
+      - bash: |
+          set -e
+          app=build-ios/Source/BespokeSynth_artefacts/Release/BespokeSynth.app
+          if codesign -dv "$app" 2>/dev/null; then
+            echo "BespokeSynth.app is signed, refusing to publish it"
+            exit 1
+          fi
+          mkdir -p build-ios/ipa/Payload build-ios/nightly
+          cp -R "$app" build-ios/ipa/Payload/
+          (cd build-ios/ipa && zip -qry ../nightly/BespokeSynth-iOS-unsigned.ipa Payload)
+          ls -alFh build-ios/nightly
+        condition: ne(variables['Build.Reason'], 'PullRequest')
+        displayName: ios - package unsigned ipa
+
+      - task: PublishPipelineArtifact@0
+        inputs:
+          artifactName: 'INSTALLER_IOS_NIGHTLY'
+          targetPath: 'build-ios/nightly'
+        condition: ne(variables['Build.Reason'], 'PullRequest')
+        displayName: ios - publish ios artifact
+
+
+
   - job: Release
     dependsOn:
       - Build
       - BuildAndroid
+      - BuildIOS
     condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
     pool:
       vmImage: 'macos-14'
@@ -387,6 +442,11 @@ jobs:
 
       - task: DownloadPipelineArtifact@0
         inputs:
+          artifactName: 'INSTALLER_IOS_NIGHTLY'
+          targetPath: $(System.DefaultWorkingDirectory)
+
+      - task: DownloadPipelineArtifact@0
+        inputs:
           artifactName: 'GIT_INFO'
           targetPath: $(System.DefaultWorkingDirectory)
 
@@ -399,7 +459,7 @@ jobs:
           mkdir -p releases
           ls $(System.DefaultWorkingDirectory)/git_info
           
-          mv *.zip *.dmg *.gz *.apk releases
+          mv *.zip *.dmg *.gz *.apk *.ipa releases
           
           cd releases
           for f in *.*; do mv -- "$f" "${f%.*}_${short_hash}_$(date +%F).${f##*.}"; done
