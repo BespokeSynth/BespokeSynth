@@ -331,6 +331,7 @@ void KeyboardDisplay::DrawModule()
 
    if (IsExpressionDragging() || mPressureMode == OffOn::On)
       DrawDrags();
+   DrawInputExpression();
 }
 
 //drags shape each note's MPE expression, measured from where the note started (or slid onto its key)
@@ -358,45 +359,87 @@ ofVec2f KeyboardDisplay::GetDragOffset(const Drag& drag) const
    return ofVec2f(dx, dy);
 }
 
-//a cross where each press started, and a circle where its expression is now, joined by a line. the circle grows with pressure
+namespace
+{
+   const float kPressureRadiusMin = 4;
+   const float kPressureRadiusMax = 20;
+   const float kPressureFingerAddition = 20; // how much to add when the pressure is the result of a finger touching
+
+   float GetPressureRadius(float pressure)
+   {
+      return ofLerp(kPressureRadiusMin, kPressureRadiusMax, ofClamp(pressure, 0, 1));
+   }
+}
+
+//a cross where each press started, and a circle where its expression is now. the circle grows with pressure
 void KeyboardDisplay::DrawDrags()
+{
+   for (const auto& entry : mDrags)
+   {
+      const Drag& drag = entry.second;
+      float radius = kPressureRadiusMin;
+      auto held = mHeldPitches.find(entry.first);
+      if (mPressureMode == OffOn::On && held != mHeldPitches.end() && held->second != -1 && mPitchVoices[held->second] != -1)
+         radius = GetPressureRadius(mModulation.GetPressure(mPitchVoices[held->second])->GetIndividualValue(0));
+      if (entry.first != kMousePressId) //a finger, which covers more than a mouse pointer
+         radius += kPressureFingerAddition;
+      DrawDrag(drag.mOrigin, GetDragOffset(drag), radius);
+   }
+}
+
+//MPE notes coming in draw like drags from the center of their key's highlight: pitch bend across the keys, modwheel up from it, pressure as the circle's size
+void KeyboardDisplay::DrawInputExpression()
+{
+   if (std::none_of(mInputModulation.begin(), mInputModulation.end(), [](const ModulationParameters& modulation)
+                    {
+                       return modulation.pitchBend != nullptr;
+                    }))
+      return;
+
+   GetKeys(mDrawOptions, mKeys);
+   float keyboardY = GetKeyboardYOffset();
+   std::array<bool, 128> drawn{}; //isomorphic layouts repeat pitches, only show each once
+   for (const auto& key : mKeys)
+   {
+      if (key.mPitch < 0 || key.mPitch >= 128 || drawn[key.mPitch])
+         continue;
+      const ModulationParameters& modulation = mInputModulation[key.mPitch];
+      if (modulation.pitchBend == nullptr)
+         continue;
+      drawn[key.mPitch] = true;
+
+      ofVec2f origin = GetHighlight(key, mDrawOptions).mRect.getCenter() + ofVec2f(0, keyboardY);
+      ofVec2f offset(modulation.pitchBend->GetValue(0) / GetSemitonesPerPixel(key), 0);
+      if (modulation.modWheel != nullptr)
+         offset.y = -modulation.modWheel->GetValue(0) * GetModulationRange(key); //up, like a drag in the "up" modwheel mode
+      float radius = kPressureRadiusMin;
+      if (modulation.pressure != nullptr)
+         radius = GetPressureRadius(modulation.pressure->GetValue(0));
+      DrawDrag(origin, offset, radius);
+   }
+}
+
+//a cross at the origin, and a circle at the offset from it, joined by a line
+void KeyboardDisplay::DrawDrag(ofVec2f origin, ofVec2f offset, float radius)
 {
    ofPushStyle();
    ofNoFill();
    ofSetLineWidth(1.5f);
    ofSetColor(255, 255, 255, 200);
-
-   const float kNonPressureCircleRadius = 14;
-   const float kPressureRadiusMin = 22;
-   const float kPressureRadiusMax = 38;
-
-   for (const auto& entry : mDrags)
+   ofVec2f circle = origin + offset;
+   ofLine(origin.x - kDragDeadZone, origin.y, origin.x + kDragDeadZone, origin.y);
+   ofLine(origin.x, origin.y - kDragDeadZone, origin.x, origin.y + kDragDeadZone);
+   ofPushStyle();
+   ofSetColor(255, 255, 255, 80);
+   ofFill();
+   ofCircle(circle.x, circle.y, radius);
+   ofPopStyle();
+   ofCircle(circle.x, circle.y, radius);
+   float distance = sqrtf(offset.lengthSquared());
+   if (distance > radius) //stop at the circle's edge
    {
-      const Drag& drag = entry.second;
-      float radius = kNonPressureCircleRadius;
-      auto held = mHeldPitches.find(entry.first);
-      if (TouchSensing::IsPressureSupported() && mPressureMode == OffOn::On &&
-          held != mHeldPitches.end() && held->second != -1 && mPitchVoices[held->second] != -1)
-      {
-         radius = ofLerp(kPressureRadiusMin, kPressureRadiusMax, mModulation.GetPressure(mPitchVoices[held->second])->GetIndividualValue(0));
-      }
-
-      ofVec2f offset = GetDragOffset(drag);
-      ofVec2f circle(drag.mOrigin.x + offset.x, drag.mOrigin.y + offset.y);
-      ofLine(drag.mOrigin.x - kDragDeadZone, drag.mOrigin.y, drag.mOrigin.x + kDragDeadZone, drag.mOrigin.y);
-      ofLine(drag.mOrigin.x, drag.mOrigin.y - kDragDeadZone, drag.mOrigin.x, drag.mOrigin.y + kDragDeadZone);
-      ofPushStyle();
-      ofSetColor(255, 255, 255, 80);
-      ofFill();
-      ofCircle(circle.x, circle.y, radius);
-      ofPopStyle();
-      ofCircle(circle.x, circle.y, radius);
-      float distance = sqrtf(offset.x * offset.x + offset.y * offset.y);
-      if (distance > radius) //stop at the circle's edge
-      {
-         float toEdge = 1 - radius / distance;
-         ofLine(drag.mOrigin.x, drag.mOrigin.y, drag.mOrigin.x + offset.x * toEdge, drag.mOrigin.y + offset.y * toEdge);
-      }
+      float toEdge = 1 - radius / distance;
+      ofLine(origin, origin + offset * toEdge);
    }
    ofPopStyle();
 }
@@ -471,7 +514,7 @@ void KeyboardDisplay::SendKeyNote(double time, int pitch, int velocity, int pres
    ModulationParameters modulation;
    if (voiceIdx != -1)
       modulation = ModulationParameters(mModulation.GetPitchBend(voiceIdx), mModulation.GetModWheel(voiceIdx), mModulation.GetPressure(voiceIdx), 0);
-   PlayNote(NoteMessage(time, pitch, velocity, voiceIdx, modulation));
+   OutputNote(NoteMessage(time, pitch, velocity, voiceIdx, modulation));
 }
 
 void KeyboardDisplay::UpdateDrawOptions()
@@ -486,7 +529,21 @@ void KeyboardDisplay::UpdateDrawOptions()
    mDrawOptions.mEnabled = IsEnabled();
 }
 
+//notes coming in from other modules. MPE ones show their expression like drags
 void KeyboardDisplay::PlayNote(NoteMessage note)
+{
+   if (note.pitch >= 0 && note.pitch < 128)
+   {
+      if (note.velocity > 0 && note.voiceIdx != -1 && note.modulation.pitchBend != nullptr)
+         mInputModulation[note.pitch] = note.modulation;
+      else
+         mInputModulation[note.pitch] = ModulationParameters();
+   }
+   OutputNote(note);
+}
+
+//sends a note on, and lights its key
+void KeyboardDisplay::OutputNote(NoteMessage note)
 {
    PlayNoteOutput(note);
 
@@ -697,14 +754,26 @@ void KeyboardDisplay::StartDrag(int pressId, float x, float y)
    Drag drag;
    drag.mOrigin.set(x, y);
    drag.mPosition.set(x, y);
-   drag.mModulationRange = std::max(key->mRect.height, 40.0f);
+   drag.mModulationRange = GetModulationRange(*key);
+   drag.mSemitonesPerPixel = GetSemitonesPerPixel(*key);
+   mDrags[pressId] = drag;
+}
 
-   //bend by the average pitch change across this key's row, so a drag lands on about the pitch of the key under it
-   float minX = key->mRect.getCenter().x, maxX = minX;
-   int minPitch = key->mPitch, maxPitch = minPitch;
+//static
+//how far to drag for full modulation
+float KeyboardDisplay::GetModulationRange(const Key& key)
+{
+   return std::max(key.mRect.height, 40.0f);
+}
+
+//the average pitch change across this key's row, so a drag lands on about the pitch of the key under it. mKeys must be current
+float KeyboardDisplay::GetSemitonesPerPixel(const Key& key) const
+{
+   float minX = key.mRect.getCenter().x, maxX = minX;
+   int minPitch = key.mPitch, maxPitch = minPitch;
    for (const auto& other : mKeys)
    {
-      if (std::abs(other.mRect.y - key->mRect.y) > 1)
+      if (std::abs(other.mRect.y - key.mRect.y) > 1)
          continue;
       float otherX = other.mRect.getCenter().x;
       if (otherX < minX)
@@ -719,10 +788,8 @@ void KeyboardDisplay::StartDrag(int pressId, float x, float y)
       }
    }
    if (maxX - minX > 1 && maxPitch > minPitch)
-      drag.mSemitonesPerPixel = (maxPitch - minPitch) / (maxX - minX);
-   else
-      drag.mSemitonesPerPixel = 1 / std::max(key->mRect.width, 1.0f);
-   mDrags[pressId] = drag;
+      return (maxPitch - minPitch) / (maxX - minX);
+   return 1 / std::max(key.mRect.width, 1.0f);
 }
 
 //dragging a press can move its note to another key, and shape the note's pitch bend and modulation
@@ -937,6 +1004,24 @@ void KeyboardDisplay::TouchReleased(int touchId)
 }
 
 //static
+//the shape lit up on a sounding key
+KeyboardDisplay::Key KeyboardDisplay::GetHighlight(const Key& key, const KeyboardDrawOptions& options)
+{
+   Key highlight = key;
+   if (options.mLayout == Layout::Keyboard) //the bottom third
+   {
+      highlight.mRect.height /= 3;
+      highlight.mRect.y += highlight.mRect.height * 2;
+   }
+   else //a smaller shape in the middle
+   {
+      const float kMargin = .1f;
+      highlight.mRect = ofRectangle(key.mRect.x + key.mRect.width * kMargin, key.mRect.y + key.mRect.height * kMargin, key.mRect.width * (1 - kMargin * 2), key.mRect.height * (1 - kMargin * 2));
+   }
+   return highlight;
+}
+
+//static
 void KeyboardDisplay::SetPitchColor(int pitch, const KeyboardDrawOptions& options)
 {
    if (options.mShowScale)
@@ -1062,18 +1147,7 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
          if (gTime >= _lastOnTimes[pitch] && (gTime <= _lastOffTimes[pitch] || _lastOffTimes[pitch] < _lastOnTimes[pitch]))
          {
             ofSetColor(255, 255, 255, ofLerp(255, 150, ofClamp((gTime - _lastOnTimes[pitch]) / 150.0f, 0, 1)));
-            Key highlight = key;
-            if (options.mLayout == Layout::Keyboard) //highlight the bottom third
-            {
-               highlight.mRect.height /= 3;
-               highlight.mRect.y += highlight.mRect.height * 2;
-            }
-            else //highlight a smaller shape in the middle
-            {
-               const float kMargin = .1f;
-               highlight.mRect = ofRectangle(key.mRect.x + key.mRect.width * kMargin, key.mRect.y + key.mRect.height * kMargin, key.mRect.width * (1 - kMargin * 2), key.mRect.height * (1 - kMargin * 2));
-            }
-            DrawKeyShape(highlight);
+            DrawKeyShape(GetHighlight(key, options));
          }
       }
    }
@@ -1322,7 +1396,7 @@ void KeyboardDisplay::OnKeyPressed(int key, bool isRepeat)
       {
          int pitch = res.mPitch + mRootOctave * 12;
          mKeyPressRegister[key] = pitch;
-         PlayNote(NoteMessage(NextBufferTime(false), pitch, 127));
+         OutputNote(NoteMessage(NextBufferTime(false), pitch, 127));
       }
    }
 }
@@ -1339,7 +1413,7 @@ void KeyboardDisplay::KeyReleased(int key)
 
       mKeyPressRegister.erase(key);
       if (pitch != -1)
-         PlayNote(NoteMessage(NextBufferTime(false), pitch, 0));
+         OutputNote(NoteMessage(NextBufferTime(false), pitch, 0));
    }
 }
 
@@ -1358,6 +1432,7 @@ void KeyboardDisplay::CheckboxUpdated(Checkbox* checkbox, double time)
          mGlidePitches.clear();
          mLatchedPitches.fill(false);
          mPitchVoices.fill(-1);
+         mInputModulation.fill(ModulationParameters());
          for (int i = 0; i < 128; ++i)
          {
             mLastOnTime[i] = 0;
