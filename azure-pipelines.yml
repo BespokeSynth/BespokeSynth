@@ -21,7 +21,7 @@ jobs:
         macOS-x64:
           imageName: 'macos-14'
           isMac: True
-          cmakeArguments: "-GXcode -D\"CMAKE_OSX_ARCHITECTURES='arm64;x86_64'\" -DBESPOKE_SIGN_AS='$(MAC_SIGNING_CERT)' -DBESPOKE_PYTHON_ROOT='/Library/Frameworks/Python.framework/Versions/3.10'"
+          cmakeArguments: "-GNinja -D\"CMAKE_OSX_ARCHITECTURES='arm64;x86_64'\" -DBESPOKE_SIGN_AS='$(MAC_SIGNING_CERT)' -DBESPOKE_PYTHON_ROOT='/Library/Frameworks/Python.framework/Versions/3.10'"
           cmakeTarget: "BespokeSynth"
         windows-x64:
           imageName: 'windows-2025'
@@ -122,6 +122,35 @@ jobs:
         condition: variables.isMac
         displayName: mac - install dependencies needed for distribution build
 
+      # the mac build is a universal binary (every file compiled for arm64 and x86_64) on a slow 3 core runner, so
+      # cache compiler output between runs with ccache. the top level CMakeLists.txt picks ccache up automatically
+      # when it's on the path. this needs a Makefile/Ninja generator, ccache doesn't work with Xcode projects.
+      - bash: |
+          set -e
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ninja ccache
+          echo "##vso[task.setvariable variable=CCACHE_DIR]$(Pipeline.Workspace)/ccache"
+          echo "##vso[task.setvariable variable=CCACHE_BASEDIR]$(Build.SourcesDirectory)"
+          echo "##vso[task.setvariable variable=CCACHE_MAXSIZE]5G"
+        condition: variables.isMac
+        displayName: mac - install ninja and ccache
+
+      # a cache entry can't be overwritten, so each build saves under its own commit's key and restores the newest
+      # entry for the same config. PR builds can restore from main's cache.
+      - task: Cache@2
+        inputs:
+          key: 'ccache | "$(Agent.OS)" | "$(imageName)" | "$(CMAKE_CONFIG)" | "$(Build.SourceVersion)"'
+          restoreKeys: |
+            ccache | "$(Agent.OS)" | "$(imageName)" | "$(CMAKE_CONFIG)"
+          path: $(Pipeline.Workspace)/ccache
+        condition: variables.isMac
+        displayName: mac - restore ccache
+
+      - bash: |
+          ccache --zero-stats
+          ccache --show-config | grep -E "cache_dir|base_dir|max_size"
+        condition: variables.isMac
+        displayName: mac - reset ccache stats
+
       - task: InstallAppleCertificate@2
         inputs:
           certSecureFile: 'bespoke_dev_id_app.p12'
@@ -170,6 +199,11 @@ jobs:
           MAC_SIGNING_CERT: $(MAC_SIGNING_CERT)
           MAC_SIGNING_ID: $(MAC_SIGNING_ID)
           MAC_SIGNING_TEAM: $(MAC_SIGNING_TEAM)
+
+      - bash: |
+          ccache --show-stats
+        condition: and(always(), variables.isMac)
+        displayName: mac - ccache stats
 
       - bash: |
           set -e
