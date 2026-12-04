@@ -21,22 +21,28 @@ jobs:
         macOS-x64:
           imageName: 'macos-14'
           isMac: True
-          cmakeArguments: "-GNinja -D\"CMAKE_OSX_ARCHITECTURES='arm64;x86_64'\" -DBESPOKE_SIGN_AS='$(MAC_SIGNING_CERT)' -DBESPOKE_PYTHON_ROOT='/Library/Frameworks/Python.framework/Versions/3.10'"
+          cmakeArguments: "-GNinja -D\"CMAKE_OSX_ARCHITECTURES='arm64;x86_64'\" -DBESPOKE_PYTHON_ROOT='/Library/Frameworks/Python.framework/Versions/3.10'"
+          # only nightlies get the signing secrets. in PR builds this would be a literal $(MAC_SIGNING_CERT), which
+          # ends up in the generated build.ninja, and ninja refuses to load a file with a stray $
+          nightlyCmakeArguments: "-DBESPOKE_SIGN_AS='$(MAC_SIGNING_CERT)'"
           cmakeTarget: "BespokeSynth"
         windows-x64:
           imageName: 'windows-2025'
           isWindows: True
           cmakeArguments: "-A x64"
+          nightlyCmakeArguments: ""
           cmakeTarget: "BespokeSynth"
         code-formatting:
           imageName: 'ubuntu-22.04'
           isLinux: True
           cmakeArguments: ""
+          nightlyCmakeArguments: ""
           cmakeTarget: "code-quality-pipeline-checks"
         linux-x64:
           imageName: 'ubuntu-22.04'
           isLinux: True
           cmakeArguments: "-GNinja"
+          nightlyCmakeArguments: ""
           cmakeTarget: "BespokeSynth"
 
     pool:
@@ -176,8 +182,8 @@ jobs:
 
       - bash: |
           set -e
-          echo Building with BUILD_TYPE = $CMAKE_CONFIG and arguments = $(cmakeArguments)
-          cmake -Bbuild $(cmakeArguments) $(LIBRARY_PATHS) -DCMAKE_BUILD_TYPE=$CMAKE_CONFIG -DBESPOKE_PORTABLE=True -DBESPOKE_NIGHTLY=True
+          echo Building with BUILD_TYPE = $CMAKE_CONFIG and arguments = $(cmakeArguments) $(nightlyCmakeArguments)
+          cmake -Bbuild $(cmakeArguments) $(nightlyCmakeArguments) $(LIBRARY_PATHS) -DCMAKE_BUILD_TYPE=$CMAKE_CONFIG -DBESPOKE_PORTABLE=True -DBESPOKE_NIGHTLY=True
         displayName: all - configure with cmake for nightly
         condition: ne(variables['Build.Reason'], 'PullRequest')
 
