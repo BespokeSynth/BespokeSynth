@@ -908,9 +908,9 @@ void DrawFallbackText(const char* text, float posX, float posY)
    ofVec2f pen;
    pen.set(posX, posY);
 
-   for (const auto* c = text; *c; ++c)
+   for (juce::CharPointer_UTF8 characters(text); !characters.isEmpty();)
    {
-      const auto ch = *c;
+      const auto ch = characters.getAndAdvance();
 
       if (ch == '\n')
       {
@@ -918,7 +918,8 @@ void DrawFallbackText(const char* text, float posX, float posY)
          continue;
       }
 
-      const auto* it = sSimplexFont[ch - 32];
+      const auto glyph = ch >= ' ' && ch <= '~' ? ch : '?';
+      const auto* it = sSimplexFont[glyph - ' '];
 
       const auto nvtcs = *it++;
       const auto spacing = *it++;
