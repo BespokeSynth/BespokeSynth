@@ -93,7 +93,8 @@ void KeyboardDisplay::CreateUIControls()
    mNumOctavesSelector->DrawLabel(true);
    UIBLOCK_SHIFTRIGHT();
    UIBLOCK_SHIFTX(5);
-   CHECKBOX(mShowScaleCheckbox, "show scale", &mShowScale);
+   DROPDOWN(mColorModeSelector, "color mode", (int*)&mColorMode, 82);
+   mColorModeSelector->DrawLabel(true);
    UIBLOCK_SHIFTRIGHT();
    UIBLOCK_SHIFTX(5);
    BUTTON(mBehaviorButton, "behavior");
@@ -116,12 +117,18 @@ void KeyboardDisplay::CreateUIControls()
    ENDUIBLOCK0();
    mGlideTimeSlider->SetMode(FloatSlider::kSquare);
 
+   mColorModeSelector->AddLabel("none", (int)ColorMode::None);
+   mColorModeSelector->AddLabel("black/white", (int)ColorMode::BlackWhite);
+   mColorModeSelector->AddLabel("scale", (int)ColorMode::Scale);
+
    mLayoutSelector->AddLabel("keyboard", (int)Layout::Keyboard);
    mLayoutSelector->AddLabel("linear", (int)Layout::Linear);
    mLayoutSelector->AddLabel("scale", (int)Layout::Scale);
    mLayoutSelector->AddLabel("scale grid", (int)Layout::ScaleGrid);
-   mLayoutSelector->AddLabel("fourths", (int)Layout::Fourths);
-   mLayoutSelector->AddLabel("fourths scale", (int)Layout::FourthsScale);
+   mLayoutSelector->AddLabel("fourths grid", (int)Layout::FourthsGrid);
+   mLayoutSelector->AddLabel("fourths scale grid", (int)Layout::FourthsScaleGrid);
+   mLayoutSelector->AddLabel("fifths grid", (int)Layout::FifthsGrid);
+   mLayoutSelector->AddLabel("tritone grid", (int)Layout::TritoneGrid);
    mLayoutSelector->AddLabel("harpejji", (int)Layout::Harpejji);
    mLayoutSelector->AddLabel("wicki-hayden", (int)Layout::WickiHayden);
    mLayoutSelector->AddLabel("wicki-hayden scale", (int)Layout::WickiHaydenScale);
@@ -155,7 +162,7 @@ void KeyboardDisplay::CreateUIControls()
    mModWheelSelector->AddLabel("down", (int)ModWheelMode::Down);
    mModWheelSelector->AddLabel("bipolar", (int)ModWheelMode::Bipolar);
 
-   mControls = { mLayoutSelector, mRootOctaveSelector, mNumOctavesSelector, mShowScaleCheckbox, mBehaviorButton };
+   mControls = { mLayoutSelector, mRootOctaveSelector, mNumOctavesSelector, mColorModeSelector, mBehaviorButton };
    mBehaviorControls = { mLatchModeSelector, mVelocityModeSelector, mDragModeSelector, mGlideTimeSlider, mPitchBendSelector, mModWheelSelector, mPressureSelector };
    for (auto* control : mBehaviorControls)
    {
@@ -482,7 +489,7 @@ void KeyboardDisplay::UpdateDrawOptions()
    mDrawOptions.mNumOctaves = mNumOctaves;
    mDrawOptions.mRootOctave = mRootOctave;
    mDrawOptions.mLabelMode = mLabelMode;
-   mDrawOptions.mShowScale = mShowScale;
+   mDrawOptions.mColorMode = mColorMode;
    mDrawOptions.mEnabled = IsEnabled();
 }
 
@@ -939,7 +946,7 @@ void KeyboardDisplay::TouchReleased(int touchId)
 //static
 void KeyboardDisplay::SetPitchColor(int pitch, const KeyboardDrawOptions& options)
 {
-   if (options.mShowScale)
+   if (options.mColorMode == ColorMode::Scale)
    {
       if (TheScale->IsRoot(pitch))
          ofSetColor(0, 200, 0);
@@ -957,7 +964,7 @@ void KeyboardDisplay::SetPitchColor(int pitch, const KeyboardDrawOptions& option
          enableOffset = 80;
 
       ofColor color;
-      if (IsBlackKey(pitch))
+      if (options.mColorMode == ColorMode::BlackWhite && IsBlackKey(pitch))
          color.setHsb(240, 145, 120 - enableOffset);
       else
          color.setHsb(240, 145, 200 - enableOffset);
@@ -1031,13 +1038,13 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
          if (size < 6)
             continue;
 
-         if (options.mShowScale)
+         if (options.mColorMode == ColorMode::Scale)
          {
             ofSetColor(ofColor::black);
          }
          else
          {
-            if (IsBlackKey(key.mPitch))
+            if (options.mColorMode == ColorMode::BlackWhite && IsBlackKey(key.mPitch))
                ofSetColor(220, 170, 190, 255);
             else
                ofSetColor(108, 37, 62, 255);
@@ -1159,8 +1166,10 @@ void KeyboardDisplay::GetKeys(const KeyboardDrawOptions& options, std::vector<Ke
          }
          break;
       }
-      case Layout::Fourths: GetGridKeys(options, 1, 5, false, false, keys); break;
-      case Layout::FourthsScale: GetGridKeys(options, 1, 3, false, true, keys); break;
+      case Layout::FourthsGrid: GetGridKeys(options, 1, 5, false, false, keys); break;
+      case Layout::FourthsScaleGrid: GetGridKeys(options, 1, 3, false, true, keys); break;
+      case Layout::FifthsGrid: GetGridKeys(options, 1, 7, false, false, keys); break;
+      case Layout::TritoneGrid: GetGridKeys(options, 1, 6, false, false, keys); break;
       case Layout::Harpejji:
          GetGridKeys(options, 2, 1, false, false, keys);
          break; //each column is a string
@@ -1411,8 +1420,6 @@ void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
    //these used to be save data settings, before they were controls on the module
    if (!moduleInfo["latch"].isNull())
       mLatchMode = moduleInfo["latch"].asBool() ? LatchMode::Mono : LatchMode::Off;
-   if (!moduleInfo["show_scale"].isNull())
-      mShowScale = moduleInfo["show_scale"].asBool();
    if (!moduleInfo["get_velocity_from_click_height"].isNull())
       mVelocityMode = moduleInfo["get_velocity_from_click_height"].asBool() ? VelocityMode::ClickHeight : VelocityMode::Fixed;
 
