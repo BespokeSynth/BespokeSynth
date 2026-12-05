@@ -810,7 +810,7 @@ void RetinaTrueTypeFont::LoadFont(std::string path)
             mFontBoundsHandle = fontHandle;
       }
 
-      mLoaded = true;
+      mLoaded = mFontHandle >= 0 && mFontBoundsHandle >= 0;
    }
    else
    {
