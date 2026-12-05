@@ -74,8 +74,8 @@ public:
       openGLContext.setComponentPaintingEnabled(false);
 #endif
 
-#if !BESPOKE_WINDOWS && !BESPOKE_ANDROID //windows crash handler is set up in ModularSynth() constructor. on android, the system's crash
-      //reporter writes a full backtrace to logcat, which this would prevent (it can't get a backtrace itself there)
+#if !BESPOKE_WINDOWS && !BESPOKE_ANDROID && !BESPOKE_IOS //windows crash handler is set up in ModularSynth() constructor. on android and ios, the system's crash
+      //reporter writes a full backtrace (logcat / .ips report), which this would prevent: it kills the process with SIGKILL, which iOS doesn't report
       SystemStats::setApplicationCrashHandler(ModularSynth::CrashHandler);
 #endif
 
