@@ -798,7 +798,7 @@ ofColor ofColor::operator+(const ofColor& other)
 void RetinaTrueTypeFont::LoadFont(std::string path)
 {
    mFontPath = ofToDataPath(path);
-   File file(mFontPath.c_str());
+   File file(mFontPath);
    if (file.existsAsFile())
    {
       for (int i = 0; i < (int)NanoVGRenderContext::Num; ++i) // load font in each render context
@@ -810,7 +810,7 @@ void RetinaTrueTypeFont::LoadFont(std::string path)
             mFontBoundsHandle = fontHandle;
       }
 
-      mLoaded = true;
+      mLoaded = mFontHandle >= 0 && mFontBoundsHandle >= 0;
    }
    else
    {
