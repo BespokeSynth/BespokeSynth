@@ -988,7 +988,12 @@ ofLog::~ofLog()
          //don't use ofToDataPath() here: its first call runs UpdateUserData(), which logs, and re-entering its static initializer aborts
          juce::File logFile = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("BespokeSynth").getChildFile("log.txt");
          logFile.getParentDirectory().createDirectory();
+         //keep the last session's log, so relaunching after a crash doesn't overwrite it
+         bool moveFailed = logFile.existsAsFile() && !logFile.moveFileTo(logFile.getSiblingFile("log_previous.txt"));
+         int moveErrno = errno;
          sLogFile = fopen(logFile.getFullPathName().toRawUTF8(), "w");
+         if (sLogFile != nullptr && moveFailed)
+            fprintf(sLogFile, "couldn't keep the previous log as log_previous.txt (errno %d)\n", moveErrno);
       }
       if (sLogFile != nullptr)
       {
