@@ -104,9 +104,11 @@ private:
    void StepBy(double time, float velocity, int flags);
    void ResetStep();
    void UpdateStepControls();
+   void UpdateEditStepControl();
    void OnEditStepUpdated();
    ofVec2f GetNoteDrawPos(int stepIdx, float displayWidth, float displayHeight, float lineWidth, bool end);
    void UpdatePitchLabels();
+   void BuildPitchLabels();
    int GetPageCount() const { return (int)ceil((float)mLength / mNumVisibleStepControls); }
    float GetDisplayWidth() const { return mWidth - 6; }
    float GetDisplayHeight() const { return mHeight - 102; }
