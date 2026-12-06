@@ -104,6 +104,13 @@ public:
 
    bool IsEnabled() const override { return mEnabled; }
 
+   enum class ColorMode
+   {
+      None, //every key the same color
+      BlackWhite, //like a piano's black and white keys
+      Scale //roots, pentatonic notes and the rest of the scale stand out
+   };
+
    enum class LabelMode
    {
       None,
@@ -118,15 +125,17 @@ public:
       Linear, //like a piano, but every key is the same size
       Scale, //one key per scale note
       ScaleGrid, //one key per scale note, an octave per row
-      Fourths, //chromatic grid, rows go up a fourth
-      FourthsScale, //scale grid, rows go up a fourth
+      FourthsGrid, //chromatic grid, rows go up a fourth
+      FourthsScaleGrid, //scale grid, rows go up a fourth
       Harpejji, //strings a whole step apart, with semitone frets going up each string
       WickiHayden, //hex layouts from here on
       WickiHaydenScale,
       HarmonicTable,
       HarmonicTableScale,
       Janko,
-      Accordion
+      Accordion,
+      FifthsGrid, //chromatic grid, rows go up a fifth
+      TritoneGrid //chromatic grid, rows go up a tritone
    };
 
    struct Key
@@ -147,7 +156,7 @@ public:
       int mNumOctaves{ 3 };
       int mRootOctave{ 3 };
       LabelMode mLabelMode{ LabelMode::All };
-      bool mShowScale{ false };
+      ColorMode mColorMode{ ColorMode::BlackWhite };
       bool mEnabled{ true };
    };
 
@@ -250,7 +259,7 @@ private:
    DropdownList* mRootOctaveSelector{ nullptr };
    int mNumOctaves{ 2 };
    DropdownList* mNumOctavesSelector{ nullptr };
-   Checkbox* mShowScaleCheckbox{ nullptr };
+   DropdownList* mColorModeSelector{ nullptr };
    ClickButton* mBehaviorButton{ nullptr };
    std::array<IUIControl*, 5> mControls{}; //the row of controls above the keyboard
 
@@ -280,7 +289,7 @@ private:
    std::unordered_map<int, int> mHeldPitches{}; //press id (a touch, or the mouse) -> pitch it's holding down
    std::array<bool, 128> mLatchedPitches{};
    bool mAllowHoverTypingInput{ true };
-   bool mShowScale{ false };
+   ColorMode mColorMode{ ColorMode::BlackWhite };
    LabelMode mLabelMode{ LabelMode::Octaves };
    std::array<double, 128> mLastOnTime{};
    std::array<double, 128> mLastOffTime{};

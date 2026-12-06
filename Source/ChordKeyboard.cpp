@@ -100,7 +100,7 @@ void ChordKeyboard::CreateUIControls()
    mKeyboardDrawOptions.mNumOctaves = 7;
    mKeyboardDrawOptions.mRootOctave = 2;
    mKeyboardDrawOptions.mLabelMode = KeyboardDisplay::LabelMode::None;
-   mKeyboardDrawOptions.mShowScale = false;
+   mKeyboardDrawOptions.mColorMode = KeyboardDisplay::ColorMode::BlackWhite;
    mKeyboardDrawOptions.mEnabled = IsEnabled();
 
    mQuantizeIntervalSelector->AddLabel("none", (int)kInterval_None);
