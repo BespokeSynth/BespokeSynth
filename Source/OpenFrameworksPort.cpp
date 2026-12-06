@@ -798,19 +798,28 @@ ofColor ofColor::operator+(const ofColor& other)
 void RetinaTrueTypeFont::LoadFont(std::string path)
 {
    mFontPath = ofToDataPath(path);
-   File file(mFontPath.c_str());
-   if (file.existsAsFile())
+   File file(mFontPath);
+   juce::MemoryBlock fontData;
+   if (file.existsAsFile() && file.loadFileAsData(fontData) && fontData.getSize() > 0)
    {
+      //read the file through juce rather than letting nanovg fopen() it, since fopen() can't open non-ASCII UTF-8 paths on windows
+      mFontHandle = -1;
+      mFontBoundsHandle = -1;
       for (int i = 0; i < (int)NanoVGRenderContext::Num; ++i) // load font in each render context
       {
-         int fontHandle = nvgCreateFont(gNanoVGRenderContexts[i], path.c_str(), path.c_str());
+         //each context takes ownership of its own copy, and frees it with free()
+         auto* data = (unsigned char*)malloc(fontData.getSize());
+         if (data == nullptr)
+            continue;
+         memcpy(data, fontData.getData(), fontData.getSize());
+         int fontHandle = nvgCreateFontMem(gNanoVGRenderContexts[i], path.c_str(), data, (int)fontData.getSize(), 1);
          if (i == (int)NanoVGRenderContext::Main)
             mFontHandle = fontHandle;
          if (i == (int)NanoVGRenderContext::FontBounds)
             mFontBoundsHandle = fontHandle;
       }
 
-      mLoaded = true;
+      mLoaded = mFontHandle >= 0 && mFontBoundsHandle >= 0;
    }
    else
    {

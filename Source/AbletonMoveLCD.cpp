@@ -53,36 +53,29 @@ namespace
       TheSynth->LogEvent("couldn't load the lcd font: " + message, kLogEventType_Error);
    }
 
-   ssfn_font_t* load_file(const char* filename, int* size)
+   ssfn_font_t* load_file(const std::string& filename, int* size)
    {
-      char* fontdata = NULL;
-      FILE* f;
-
-      f = fopen(filename, "rb");
-      if (!f)
+      //read through juce rather than fopen(), which can't open non-ASCII UTF-8 paths on windows
+      juce::MemoryBlock data;
+      if (!juce::File(filename).loadFileAsData(data))
       {
-         report_font_error(std::string("unable to open ") + filename);
+         report_font_error("unable to open " + filename);
          return nullptr;
       }
-      *size = 0;
-      fseek(f, 0, SEEK_END);
-      *size = (int)ftell(f);
-      fseek(f, 0, SEEK_SET);
+      *size = (int)data.getSize();
       if (!*size)
       {
-         report_font_error(std::string(filename) + " is empty");
-         fclose(f);
+         report_font_error(filename + " is empty");
          return nullptr;
       }
-      fontdata = (char*)malloc(*size);
+      //ssfn_font is released with free(), so hand back a malloc'd copy
+      char* fontdata = (char*)malloc(*size);
       if (!fontdata)
       {
          report_font_error("memory allocation error");
-         fclose(f);
          return nullptr;
       }
-      fread(fontdata, *size, 1, f);
-      fclose(f);
+      memcpy(fontdata, data.getData(), *size);
       return (ssfn_font_t*)fontdata;
    }
 
@@ -99,7 +92,7 @@ namespace
       ssfn_buf.bg = 0;
 
       /* load and select a font */
-      ssfn_font = load_file(ofToResourcePath("galmuri7.sfn.gz").c_str(), &size);
+      ssfn_font = load_file(ofToResourcePath("galmuri7.sfn.gz"), &size);
       if (ssfn_font == nullptr)
          return;
       ret = ssfn_load(&ssfn_ctx, ssfn_font);
