@@ -28,12 +28,19 @@
 #include "IDrawableModule.h"
 #include "IAudioProcessor.h"
 #include "IModulator.h"
+#include "DropdownList.h"
 // clang-format off
 extern "C"
 {
 #include "xwax/timecoder.h"
 }
 // clang-format on
+
+enum class VinylSignalMode
+{
+   Timecode, //require a decoded timecode position (real control vinyl)
+   Carrier //only require the quadrature carrier tone, for speed/direction without position data
+};
 
 class VinylProcessor
 {
@@ -42,20 +49,26 @@ public:
    ~VinylProcessor();
 
    void Process(float* left, float* right, int numSamples);
+   void SetSignalMode(VinylSignalMode mode) { mSignalMode = mode; }
 
    float GetPitch() { return mPitch; }
-   bool GetStopped() { return mHasSignal == false; } //@TODO(Noxy): There is no way for mHasSignal to go true so GetStopped() (which is used in other places) is always true.
+   bool GetStopped() { return mHasSignal == false; }
 
 private:
+   static constexpr double kSignalTimeoutSeconds{ .25 };
+
    int mSampleRate;
 
    float mPitch{ 0 };
+   VinylSignalMode mSignalMode{ VinylSignalMode::Timecode };
+   double mSecondsSincePrimaryCrossing{ 1 };
+   double mSecondsSinceSecondaryCrossing{ 1 };
    bool mHasSignal{ false };
 
-   timecoder mTimecoder;
+   timecoder mTimecoder{}; //zeroed, since timecoder_init() doesn't initialize every field (e.g. crossing_ticker)
 };
 
-class VinylTempoControl : public IDrawableModule, public IAudioProcessor, public IModulator
+class VinylTempoControl : public IDrawableModule, public IAudioProcessor, public IModulator, public IDropdownListener
 {
 public:
    VinylTempoControl();
@@ -79,6 +92,7 @@ public:
    bool CanAdjustRange() const override { return false; }
 
    void CheckboxUpdated(Checkbox* checkbox, double time) override;
+   void DropdownUpdated(DropdownList* list, int oldVal, double time) override {}
 
    void SaveLayout(ofxJSONElement& moduleInfo) override;
    void LoadLayout(const ofxJSONElement& moduleInfo) override;
@@ -96,13 +110,17 @@ private:
    void DrawModule() override;
    void GetModuleDimensions(float& width, float& height) override
    {
-      width = 90;
-      height = 20;
+      width = 120;
+      height = 52;
    }
 
    bool mUseVinylControl{ false };
    Checkbox* mUseVinylControlCheckbox{ nullptr };
+   VinylSignalMode mSignalMode{ VinylSignalMode::Timecode };
+   DropdownList* mSignalModeDropdown{ nullptr };
    float mReferencePitch{ 1 };
+   int mNumInputChannels{ 0 };
+   float mInputPeak{ 0 };
    VinylProcessor mVinylProcessor;
    //float* mModulationBuffer;
    float mSpeed{ 1 };

@@ -47,6 +47,10 @@ void VinylTempoControl::CreateUIControls()
 {
    IDrawableModule::CreateUIControls();
    mUseVinylControlCheckbox = new Checkbox(this, "control", 4, 2, &mUseVinylControl);
+   mSignalModeDropdown = new DropdownList(this, "signal", 4, 20, (int*)(&mSignalMode));
+   mSignalModeDropdown->AddLabel("timecode", (int)VinylSignalMode::Timecode);
+   mSignalModeDropdown->AddLabel("carrier", (int)VinylSignalMode::Carrier);
+   mSignalModeDropdown->DrawLabel(true);
 
    mTargetCableSource = new PatchCableSource(this, kConnectionType_Modulator);
    mTargetCableSource->SetModulatorOwner(this);
@@ -59,9 +63,21 @@ void VinylTempoControl::DrawModule()
       return;
 
    mUseVinylControlCheckbox->Draw();
+   mSignalModeDropdown->Draw();
 
    if (CanStartVinylControl())
       DrawTextNormal(ofToString(mVinylProcessor.GetPitch(), 2), 60, 14);
+
+   std::string status;
+   if (mNumInputChannels == 0 || mInputPeak < .0001f)
+      status = "no input";
+   else if (mNumInputChannels < 2)
+      status = "needs stereo input";
+   else if (mVinylProcessor.GetStopped())
+      status = std::string(mSignalMode == VinylSignalMode::Carrier ? "no carrier" : "no timecode") + " (" + ofToString(ofClamp(20 * log10f(mInputPeak), -99.0f, 99.0f), 0) + "dB)";
+   else
+      status = mSignalMode == VinylSignalMode::Carrier ? "carrier ok" : "timecode ok";
+   DrawTextNormal(status, 4, 48);
 }
 
 void VinylTempoControl::Process(double time)
@@ -76,8 +92,19 @@ void VinylTempoControl::Process(double time)
 
    assert(GetBuffer()->BufferSize());
 
-   if (GetBuffer()->NumActiveChannels() >= 2)
+   mNumInputChannels = GetBuffer()->NumActiveChannels();
+   float peak = 0;
+   for (int ch = 0; ch < mNumInputChannels; ++ch)
    {
+      const float* channel = GetBuffer()->GetChannel(ch);
+      for (int i = 0; i < gBufferSize; ++i)
+         peak = std::max(peak, fabsf(channel[i]));
+   }
+   mInputPeak = std::max(peak, mInputPeak * .95f);
+
+   if (mNumInputChannels >= 2)
+   {
+      mVinylProcessor.SetSignalMode(mSignalMode);
       mVinylProcessor.Process(GetBuffer()->GetChannel(0), GetBuffer()->GetChannel(1), gBufferSize);
 
       if (mUseVinylControl)
@@ -177,13 +204,13 @@ VinylProcessor::VinylProcessor(int sampleRate)
    def = timecoder_find_definition("serato_2a");
    assert(def != NULL);
 
-   timecoder_init(&mTimecoder, def, 1.0, gSampleRate, false);
+   timecoder_init(&mTimecoder, def, 1.0, mSampleRate, false);
 }
 
 VinylProcessor::~VinylProcessor()
 {
+   //don't call timecoder_free_lookup() here: the lookup table is shared by every instance, and freeing it leaves dangling pointers that the next instance uses
    timecoder_clear(&mTimecoder);
-   timecoder_free_lookup();
 }
 
 //@TODO(Noxy): Warning C6262 Function uses '16448' bytes of stack : exceeds / analyze : stacksize '16384'. Consider moving some data to heap.
@@ -198,10 +225,34 @@ void VinylProcessor::Process(float* left, float* right, int numSamples)
    for (int n = 0; n < numSamples; n++)
    {
       for (int ch = 0; ch < 2; ch++)
-         data[n * 2 + ch] = (signed short)(kConvert * (float)in[ch][n]);
+         data[n * 2 + ch] = (signed short)std::clamp(kConvert * in[ch][n], -32768.0f, 32767.0f);
    }
 
    timecoder_submit(&mTimecoder, data, numSamples);
 
-   mPitch = timecoder_get_pitch(&mTimecoder);
+   if (mSignalMode == VinylSignalMode::Carrier)
+   {
+      // we have a signal if both channels have recently swung across zero (xwax only counts swings above its noise threshold)
+      // crossing_ticker counts samples since that channel's last crossing; if it's within this buffer, the crossing just happened
+      auto updateCrossingTime = [numSamples, this](const timecoder_channel& channel, double& secondsSinceCrossing)
+      {
+         if (channel.crossing_ticker < (unsigned int)numSamples)
+            secondsSinceCrossing = channel.crossing_ticker / (double)mSampleRate;
+         else
+            secondsSinceCrossing += numSamples / (double)mSampleRate;
+      };
+      updateCrossingTime(mTimecoder.primary, mSecondsSincePrimaryCrossing);
+      updateCrossingTime(mTimecoder.secondary, mSecondsSinceSecondaryCrossing);
+      mHasSignal = mSecondsSincePrimaryCrossing < kSignalTimeoutSeconds && mSecondsSinceSecondaryCrossing < kSignalTimeoutSeconds;
+   }
+   else
+   {
+      // we have a signal if xwax has decoded a valid timecode position recently
+      double secondsSinceValidTimecode = 0;
+      bool validTimecode = timecoder_get_position(&mTimecoder, &secondsSinceValidTimecode) != -1;
+      mHasSignal = validTimecode && secondsSinceValidTimecode < kSignalTimeoutSeconds;
+   }
+
+   if (mHasSignal)
+      mPitch = timecoder_get_pitch(&mTimecoder);
 }
