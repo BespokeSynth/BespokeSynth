@@ -93,6 +93,9 @@ upstream:
   the plucker (`plucker.h`, which gained an amplitude), and the fm voice's
   internal envelope (`fm_voice.h`). `string_synth_part.*` applies it to the
   level and registration of each chord group.
+- `clouds/dsp/window.h`: `Start()` marks the window as playing, without
+  which the "stretch" mode is silent. `clouds/dsp/correlator.cc` avoids a
+  shift by 32 bits, which behaves differently off the original hardware.
 - `plaits/dsp/voice.*`: added `lpg_bypassed()` and `lpg_gain()` accessors,
   so that the host can tell when the low pass gate has closed and a note has
   finished.
