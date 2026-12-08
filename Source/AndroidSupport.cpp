@@ -46,6 +46,36 @@ namespace
       return juce::File::getSpecialLocation(juce::File::currentApplicationFile);
    }
 
+   //on android, juce::FileOutputStream's flush (which its destructor calls too) syncs the file to disk and asks the
+   //media scanner to index it, which made unpacking a few hundred factory files slow. these are app-private files, so
+   //neither is needed for each one
+   bool WriteStreamToFile(juce::InputStream& in, const juce::File& target)
+   {
+      FILE* out = fopen(target.getFullPathName().toRawUTF8(), "wb");
+      if (out == nullptr)
+         return false;
+
+      bool ok = true;
+      juce::HeapBlock<char> buffer(65536);
+      for (;;)
+      {
+         int numRead = in.read(buffer, 65536);
+         if (numRead < 0)
+            ok = false;
+         if (numRead <= 0)
+            break;
+         if (fwrite(buffer, 1, (size_t)numRead, out) != (size_t)numRead)
+         {
+            ok = false;
+            break;
+         }
+      }
+
+      if (fclose(out) != 0)
+         ok = false;
+      return ok;
+   }
+
    bool ExtractAssets(const juce::File& apk, const juce::File& destination)
    {
       juce::ZipFile zip(apk);
@@ -66,17 +96,13 @@ namespace
          target.getParentDirectory().createDirectory();
 
          std::unique_ptr<juce::InputStream> in(zip.createStreamForEntry(i));
-         juce::FileOutputStream out(target);
-         if (in == nullptr || !out.openedOk() || !out.setPosition(0) || !out.truncate().wasOk())
-         {
-            ok = false;
-            continue;
-         }
-         out.writeFromInputStream(*in, -1);
-         out.flush();
-         if (out.getStatus().failed())
+         if (in == nullptr || !WriteStreamToFile(*in, target))
             ok = false;
       }
+
+      //the files are written without syncing each one (see WriteStreamToFile), so make sure they're all on disk
+      //before the caller marks them as unpacked
+      sync();
       return ok;
    }
 
@@ -134,12 +160,14 @@ juce::File AndroidSupport::GetFactoryDir()
          return dir;
 
       Log(("unpacking factory files from " + apk.getFullPathName() + " to " + dir.getFullPathName()).toRawUTF8());
+      auto startTime = juce::Time::getMillisecondCounterHiRes();
       dir.deleteRecursively();
       dir.createDirectory();
       if (ExtractAssets(apk, dir))
          stampFile.replaceWithText(stamp);
       else
          Log("failed to unpack factory files");
+      Log(("unpacking took " + juce::String(juce::roundToInt(juce::Time::getMillisecondCounterHiRes() - startTime)) + " ms").toRawUTF8());
       return dir;
    }();
    return sFactoryDir;
