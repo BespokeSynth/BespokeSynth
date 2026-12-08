@@ -48,7 +48,7 @@ namespace
 
 MacroSynthVoice::MacroSynthVoice(IDrawableModule* owner)
 {
-   mVoice = std::make_unique<plaits::Voice>();
+   mVoice = MakeEurorackObject<plaits::Voice>();
    mSharedBuffer = std::make_unique<char[]>(kSharedBufferSize);
    stmlib::BufferAllocator allocator(mSharedBuffer.get(), kSharedBufferSize);
    mVoice->Init(&allocator);

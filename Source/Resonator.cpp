@@ -50,13 +50,11 @@ Resonator::Resonator()
 : IAudioProcessor(gBufferSize)
 {
    mReverbBuffer.resize(kReverbBufferSize);
-   mPart = std::make_unique<rings::Part>();
-   memset((void*)mPart.get(), 0, sizeof(rings::Part));
+   mPart = MakeEurorackObject<rings::Part>();
    mPart->Init(mReverbBuffer.data());
-   mStringSynth = std::make_unique<rings::StringSynthPart>();
-   memset((void*)mStringSynth.get(), 0, sizeof(rings::StringSynthPart));
+   mStringSynth = MakeEurorackObject<rings::StringSynthPart>();
    mStringSynth->Init(mReverbBuffer.data());
-   mStrummer = std::make_unique<rings::Strummer>();
+   mStrummer = MakeEurorackObject<rings::Strummer>();
    mStrummer->Init(0.01f, rings::kSampleRate / kBlockSize);
    mBlockProcessor.Init(2, 2, rings::kSampleRate, kBlockSize);
    mEventScratch.reserve(256);

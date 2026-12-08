@@ -55,8 +55,7 @@ ModalSynth::ModalSynth()
 : IAudioProcessor(gBufferSize)
 {
    mReverbBuffer.resize(kReverbBufferSize);
-   mPart = std::make_unique<elements::Part>();
-   memset((void*)mPart.get(), 0, sizeof(elements::Part));
+   mPart = MakeEurorackObject<elements::Part>();
    mPart->Init(mReverbBuffer.data());
    uint32_t seed[3] = { (uint32_t)gRandom(), (uint32_t)gRandom(), (uint32_t)gRandom() };
    mPart->Seed(seed, 3);

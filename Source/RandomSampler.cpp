@@ -69,17 +69,17 @@ namespace
 
 RandomSampler::RandomSampler()
 {
-   mRandomGenerator = std::make_unique<marbles::RandomGenerator>();
+   mRandomGenerator = MakeEurorackObject<marbles::RandomGenerator>();
    mRandomGenerator->Init((uint32_t)gRandom());
-   mRandomStream = std::make_unique<marbles::RandomStream>();
+   mRandomStream = MakeEurorackObject<marbles::RandomStream>();
    mRandomStream->Init(mRandomGenerator.get());
-   mTGenerator = std::make_unique<marbles::TGenerator>();
+   mTGenerator = MakeEurorackObject<marbles::TGenerator>();
    mTGenerator->Init(mRandomStream.get(), kSampleRate);
-   mXYGenerator = std::make_unique<marbles::XYGenerator>();
+   mXYGenerator = MakeEurorackObject<marbles::XYGenerator>();
    mXYGenerator->Init(mRandomStream.get(), kSampleRate);
    for (int i = 0; i < kNumScales; ++i)
       mXYGenerator->LoadScale(i, marbles::preset_scales[i]);
-   mDejaVuLengthQuantizer = std::make_unique<stmlib::HysteresisQuantizer2>();
+   mDejaVuLengthQuantizer = MakeEurorackObject<stmlib::HysteresisQuantizer2>();
    mDejaVuLengthQuantizer->Init(sizeof(kLoopLength) / sizeof(kLoopLength[0]), 0.25f, false);
    mBlockProcessor.Init(1, kNumSignals, kSampleRate, kBlockSize);
    mEventScratch.reserve(256);

@@ -66,10 +66,10 @@ Chiptune::Chiptune()
 {
    for (int i = 0; i < kNumSquareChannels; ++i)
    {
-      mTimerOscillators[i] = std::make_unique<edges::TimerOscillator>();
+      mTimerOscillators[i] = MakeEurorackObject<edges::TimerOscillator>();
       mTimerOscillators[i]->Init();
    }
-   mDigitalOscillator = std::make_unique<edges::DigitalOscillator>();
+   mDigitalOscillator = MakeEurorackObject<edges::DigitalOscillator>();
    mDigitalOscillator->Init();
    mDigitalBlockProcessor.Init(0, 1, edges::DigitalOscillator::kSampleRate, kDigitalBlockSize);
    mEventScratch.reserve(256);

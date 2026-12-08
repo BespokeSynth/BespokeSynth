@@ -52,9 +52,9 @@ GrainDelay::GrainDelay()
    mDelayBuffer.resize(kDelayBufferSize);
    mReverbBuffer.resize(kReverbBufferSize);
    uint8_t* delayBuffers[3] = { mDelayBuffer.data(), mDelayBuffer.data() + 256 * 1024, mDelayBuffer.data() + 512 * 1024 };
-   mProcessor = std::make_unique<beads::Processor>();
+   mProcessor = MakeEurorackObject<beads::Processor>();
    mProcessor->Init(delayBuffers, mReverbBuffer.data());
-   mSynth = std::make_unique<beads::Synth>();
+   mSynth = MakeEurorackObject<beads::Synth>();
    mSynth->Init(mReverbBuffer.data());
    Configure();
 }

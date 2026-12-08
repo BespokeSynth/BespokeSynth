@@ -132,8 +132,7 @@ namespace
 CrossModulator::CrossModulator()
 : IAudioProcessor(gBufferSize)
 {
-   mModulator = std::make_unique<warps::Modulator>();
-   memset((void*)mModulator.get(), 0, sizeof(warps::Modulator));
+   mModulator = MakeEurorackObject<warps::Modulator>();
    mModulator->Init(kSampleRate);
    mBlockProcessor.Init(2, 1, kSampleRate, kBlockSize);
 }

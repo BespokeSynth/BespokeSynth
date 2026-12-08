@@ -47,8 +47,8 @@ SegmentGenerator::SegmentGenerator()
 {
    for (int i = 0; i < kNumChannels; ++i)
    {
-      mQuantizers[i] = std::make_unique<stmlib::HysteresisQuantizer2>();
-      mGenerators[i] = std::make_unique<stages::SegmentGenerator>();
+      mQuantizers[i] = MakeEurorackObject<stmlib::HysteresisQuantizer2>();
+      mGenerators[i] = MakeEurorackObject<stages::SegmentGenerator>();
       mGenerators[i]->Init(mQuantizers[i].get());
    }
    mChannels[0].mGate = true;

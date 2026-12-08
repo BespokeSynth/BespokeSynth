@@ -32,6 +32,9 @@
 #include <vector>
 #include <functional>
 #include <mutex>
+#include <memory>
+#include <new>
+#include <cstring>
 
 #include "IModulator.h"
 #include "IPulseReceiver.h"
@@ -42,6 +45,17 @@ class IDrawableModule;
 class PatchCableSource;
 class ChannelBuffer;
 class DropdownList;
+
+//allocates a DSP object from the firmware code in zeroed memory. on the hardware these objects live in static memory,
+//which is zeroed at boot, and some of the code relies on that for fields that Init() doesn't set.
+template <typename T>
+std::unique_ptr<T> MakeEurorackObject()
+{
+   static_assert(alignof(T) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__, "over-aligned types need an aligned allocation");
+   void* memory = ::operator new(sizeof(T));
+   memset(memory, 0, sizeof(T));
+   return std::unique_ptr<T>(new (memory) T());
+}
 
 //streaming windowed-sinc sample rate converter, for running DSP code that was written for a fixed sample rate
 class StreamingResampler

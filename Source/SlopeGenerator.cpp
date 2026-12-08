@@ -46,7 +46,7 @@ namespace
 
 SlopeGenerator::SlopeGenerator()
 {
-   mGenerator = std::make_unique<tides::Generator>();
+   mGenerator = MakeEurorackObject<tides::Generator>();
    mGenerator->Init();
    mGenerator->set_mode((tides::GeneratorMode)mMode);
    mGenerator->set_range((tides::GeneratorRange)mRange);

@@ -67,7 +67,7 @@ namespace
 
 ShapeSynthVoiceParams::ShapeSynthVoiceParams()
 {
-   mWaveshaper = std::make_unique<braids::SignatureWaveshaper>();
+   mWaveshaper = MakeEurorackObject<braids::SignatureWaveshaper>();
    mWaveshaper->Init((uint32_t)gRandom());
 }
 
@@ -77,13 +77,13 @@ ShapeSynthVoiceParams::~ShapeSynthVoiceParams()
 
 ShapeSynthVoice::ShapeSynthVoice(IDrawableModule* owner)
 {
-   mOscillator = std::make_unique<braids::MacroOscillator>();
+   mOscillator = MakeEurorackObject<braids::MacroOscillator>();
    mOscillator->Init();
    mOscillator->set_shape(braids::MACRO_OSC_SHAPE_CSAW);
-   mEnvelope = std::make_unique<braids::Envelope>();
+   mEnvelope = MakeEurorackObject<braids::Envelope>();
    mEnvelope->Init();
    mEnvelope->Trigger(braids::ENV_SEGMENT_DEAD);
-   mJitterSource = std::make_unique<braids::VcoJitterSource>();
+   mJitterSource = MakeEurorackObject<braids::VcoJitterSource>();
    mJitterSource->Init();
    InitBlockProcessor(kSampleRate, kBlockSize);
 }

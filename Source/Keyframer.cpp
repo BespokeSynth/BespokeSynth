@@ -48,8 +48,7 @@ namespace
 
 Keyframer::Keyframer()
 {
-   mKeyframer = std::make_unique<frames::Keyframer>();
-   memset((void*)mKeyframer.get(), 0, sizeof(frames::Keyframer));
+   mKeyframer = MakeEurorackObject<frames::Keyframer>();
    mKeyframer->Init();
    for (int i = 0; i < kNumChannels; ++i)
    {
@@ -57,7 +56,7 @@ Keyframer::Keyframer()
       mKeyframer->mutable_settings(i)->response = 0;
    }
    mKeyframer->Clear();
-   mPolyLFO = std::make_unique<frames::PolyLfo>();
+   mPolyLFO = MakeEurorackObject<frames::PolyLfo>();
    mPolyLFO->Init();
    mPolyLFOProcessor.Init(0, kNumChannels, kPolyLFOSampleRate, kPolyLFOBlockSize);
    mEventScratch.reserve(256);

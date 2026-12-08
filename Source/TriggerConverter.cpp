@@ -47,8 +47,7 @@ TriggerConverter::TriggerConverter()
 {
    for (int i = 0; i < kNumChannels; ++i)
    {
-      mProcessors[i] = std::make_unique<peaks::Processors>();
-      memset((void*)mProcessors[i].get(), 0, sizeof(peaks::Processors));
+      mProcessors[i] = MakeEurorackObject<peaks::Processors>();
       mProcessors[i]->Init(i);
    }
    mChannels[1].mFunction = peaks::PROCESSOR_FUNCTION_LFO;

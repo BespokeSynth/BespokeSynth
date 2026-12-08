@@ -25,6 +25,7 @@
 */
 
 #include "PatternExplorer.h"
+#include "EurorackUtils.h"
 #include "SynthGlobals.h"
 #include "ModularSynth.h"
 #include "PatchCableSource.h"
@@ -49,7 +50,7 @@ namespace
 
 PatternExplorer::PatternExplorer()
 {
-   mGenerator = std::make_unique<grids::PatternGenerator>();
+   mGenerator = MakeEurorackObject<grids::PatternGenerator>();
    mGenerator->Init((uint16_t)(gRandom() % 65535 + 1));
 }
 

@@ -66,11 +66,11 @@ namespace
 
 MultiSlopeGenerator::MultiSlopeGenerator()
 {
-   mGenerator = std::make_unique<tides2::PolySlopeGenerator>();
+   mGenerator = MakeEurorackObject<tides2::PolySlopeGenerator>();
    mGenerator->Init();
-   mRampExtractor = std::make_unique<tides2::RampExtractor>();
+   mRampExtractor = MakeEurorackObject<tides2::RampExtractor>();
    mRampExtractor->Init(tides2::kSampleRate, 40.0f / tides2::kSampleRate);
-   mRatioQuantizer = std::make_unique<stmlib::HysteresisQuantizer2>();
+   mRatioQuantizer = MakeEurorackObject<stmlib::HysteresisQuantizer2>();
    mRatioQuantizer->Init(20, 0.05f, false);
    mBlockProcessor.Init(2, kNumOutputs, tides2::kSampleRate, kBlockSize);
    mEventScratch.reserve(256);

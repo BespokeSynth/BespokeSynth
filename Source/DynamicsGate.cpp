@@ -62,8 +62,7 @@ namespace
 DynamicsGate::DynamicsGate()
 : IAudioProcessor(gBufferSize)
 {
-   mProcessor = std::make_unique<streams::Processor>();
-   memset((void*)mProcessor.get(), 0, sizeof(streams::Processor));
+   mProcessor = MakeEurorackObject<streams::Processor>();
    mProcessor->Init(0);
    mBlockProcessor.Init(2, 2, kControlRate, kControlBlockSize);
    mEventScratch.reserve(256);
@@ -190,6 +189,12 @@ void DynamicsGate::Process(double time)
                            {
                               ProcessBlock(blockIn, blockOut, blockSize);
                            });
+
+   //the filter controller only drives the filter, and leaves the vca at zero. hold the vca open instead, so that the
+   //function isn't silent.
+   bool filterOnly = mFunction == streams::PROCESSOR_FUNCTION_FILTER_CONTROLLER;
+   if (filterOnly)
+      std::fill(gain, gain + bufferSize, (float)streams::kUnityGain);
 
    //model the analog vca and lowpass filter
    for (int i = 0; i < bufferSize; ++i)

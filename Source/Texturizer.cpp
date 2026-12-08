@@ -53,8 +53,7 @@ Texturizer::Texturizer()
 {
    mLargeBuffer.resize(kLargeBufferSize);
    mSmallBuffer.resize(kSmallBufferSize);
-   mProcessor = std::make_unique<clouds::GranularProcessor>();
-   memset((void*)mProcessor.get(), 0, sizeof(clouds::GranularProcessor));
+   mProcessor = MakeEurorackObject<clouds::GranularProcessor>();
    mProcessor->Init(mLargeBuffer.data(), mLargeBuffer.size(), mSmallBuffer.data(), mSmallBuffer.size());
    mBlockProcessor.Init(2, 2, kSampleRate, kBlockSize);
 }

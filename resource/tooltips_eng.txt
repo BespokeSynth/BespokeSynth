@@ -2359,7 +2359,7 @@ chiptune~four-channel chiptune oscillator, with three pulse waves and a digital 
 ~transpose*~transposition of the channel in semitones
 
 dynamicsgate~vca and lowpass gate, driven by an envelope, vactrol, envelope follower, compressor, filter controller, or random modulation (adapted from emilie gillet's "streams")
-~function~function controlling the vca and filter
+~function~function controlling the vca and filter. "filter cv" only moves the filter cutoff, and leaves the vca open.
 ~alt~alternate version of the function
 ~shape~function-dependent parameter, typically a time or response shape
 ~mod~function-dependent parameter, typically the balance between vca and filter
