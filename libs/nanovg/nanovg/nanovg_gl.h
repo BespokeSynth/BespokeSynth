@@ -715,6 +715,16 @@ static int glnvg__renderCreate(void* uptr)
 	return 1;
 }
 
+#if defined(NANOVG_GLES2) && defined(__ANDROID__)
+// Android contexts are requested as GLES2, but drivers give back GLES3 when they have it. Luminance textures are a
+// legacy format that some GPUs (Adreno) don't handle well there, so use the GLES3 single-channel format when we can.
+static int glnvg__useR8AlphaTextures(void)
+{
+	const char* version = (const char*)glGetString(GL_VERSION);
+	return version != NULL && strstr(version, "OpenGL ES 3") != NULL;
+}
+#endif
+
 static int glnvg__renderCreateTexture(void* uptr, int type, int w, int h, int imageFlags, const unsigned char* data)
 {
 	GLNVGcontext* gl = (GLNVGcontext*)uptr;
@@ -772,6 +782,9 @@ static int glnvg__renderCreateTexture(void* uptr, int type, int w, int h, int im
 #if defined(NANOVG_GLES2) && defined(__APPLE__) && TARGET_OS_IPHONE
 #define NANOVG_GLES2_ALPHA_FORMAT GL_R8
 #define NANOVG_GLES2_ALPHA_DATA_FORMAT GL_RED
+#elif defined(NANOVG_GLES2) && defined(__ANDROID__)
+#define NANOVG_GLES2_ALPHA_FORMAT (glnvg__useR8AlphaTextures() ? GL_R8 : GL_LUMINANCE)
+#define NANOVG_GLES2_ALPHA_DATA_FORMAT (glnvg__useR8AlphaTextures() ? GL_RED : GL_LUMINANCE)
 #else
 #define NANOVG_GLES2_ALPHA_FORMAT GL_LUMINANCE
 #define NANOVG_GLES2_ALPHA_DATA_FORMAT GL_LUMINANCE

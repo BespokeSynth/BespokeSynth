@@ -23,6 +23,7 @@ using namespace juce;
 #endif
 #if BESPOKE_ANDROID
 #include "AndroidSupport.h"
+#include <EGL/egl.h>
 #endif
 
 #ifdef JUCE_WINDOWS
@@ -350,6 +351,15 @@ public:
       }
       gNanoVG = gNanoVGRenderContexts[(int)NanoVGRenderContext::Main];
       ++gNanoVGContextGeneration;
+#if BESPOKE_ANDROID
+      //android GPUs vary a lot, so note which one this is for bug reports
+      auto glString = [](GLenum name)
+      {
+         auto* str = (const char*)glGetString(name);
+         return std::string(str != nullptr ? str : "?");
+      };
+      ofLog() << "GL: " << glString(GL_VENDOR) << " / " << glString(GL_RENDERER) << " / " << glString(GL_VERSION);
+#endif
 
       mSynth.LoadResources();
       Push2Control::CreateStaticFramebuffer();
@@ -730,12 +740,15 @@ public:
       ofVec3f bgColor(ModularSynth::sBackgroundR, ModularSynth::sBackgroundG, ModularSynth::sBackgroundB);
       glViewport(0, 0, width * mPixelRatio, height * mPixelRatio);
       glClearColor(bgColor.x, bgColor.y, bgColor.z, 0);
-      if (UserPrefs.motion_trails.Get() <= 0)
+      bool drawMotionTrails = UserPrefs.motion_trails.Get() > 0 && CanDrawMotionTrails();
+      if (drawMotionTrails)
+         glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT); //keep the last frame's colors, but nanovg needs a clear stencil buffer
+      else
          glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
       nvgBeginFrame(gNanoVG, width, height, mPixelRatio);
 
-      if (UserPrefs.motion_trails.Get() > 0)
+      if (drawMotionTrails)
       {
          ofSetColor(bgColor.x * 255, bgColor.y * 255, bgColor.z * 255, (1 - (UserPrefs.motion_trails.Get() * kMotionTrails) * (ofGetFrameRate() / 60.0f)) * 255);
          ofFill();
@@ -784,6 +797,35 @@ public:
    }
 
 private:
+   //motion trails draw each frame over the last one instead of clearing it. android doesn't keep the last frame's
+   //pixels after a swap unless the surface is asked to, which not every GPU can do, and drawing over whatever is left
+   //in the buffer leaves ghost images of old frames
+   bool CanDrawMotionTrails()
+   {
+#if BESPOKE_ANDROID
+      EGLDisplay display = eglGetCurrentDisplay();
+      EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+      if (surface != mMotionTrailsSurface) //the surface is recreated whenever bespoke comes back from the background
+      {
+         mMotionTrailsSurface = surface;
+         eglSurfaceAttrib(display, surface, EGL_SWAP_BEHAVIOR, EGL_BUFFER_PRESERVED);
+         EGLint swapBehavior = 0;
+         eglQuerySurface(display, surface, EGL_SWAP_BEHAVIOR, &swapBehavior);
+         eglGetError(); //clear the error from eglSurfaceAttrib, if it failed
+         mCanDrawMotionTrails = swapBehavior == EGL_BUFFER_PRESERVED;
+         ofLog() << "motion trails " << (mCanDrawMotionTrails ? "enabled" : "disabled, this GPU doesn't keep the previous frame");
+      }
+      return mCanDrawMotionTrails;
+#else
+      return true;
+#endif
+   }
+
+#if BESPOKE_ANDROID
+   EGLSurface mMotionTrailsSurface{ EGL_NO_SURFACE };
+   bool mCanDrawMotionTrails{ false };
+#endif
+
    int GetMouseButton(const MouseEvent& e)
    {
       if (e.mods.isPopupMenu())

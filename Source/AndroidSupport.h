@@ -26,6 +26,11 @@
 
 #include "juce_core/juce_core.h"
 
+namespace juce
+{
+   class Component;
+}
+
 namespace AndroidSupport
 {
    //folder holding the factory files (resource/ etc). on android these are packaged into the apk as assets, which
@@ -50,6 +55,10 @@ namespace AndroidSupport
    juce::Result WriteToDocument(const juce::URL& document, const juce::File& source);
    //a document another app opened with bespoke (see BespokeActivity.java), each one only once. empty if there's no new one
    juce::URL TakeOpenedDocument();
+
+   //makes the main window cover the whole screen, hiding the status and navigation bars (see BespokeFullScreen.java).
+   //call once the window is on screen
+   void MakeFullScreen(juce::Component& mainWindow);
 
    //runs a foreground service (BespokeAudioService.java) while bespoke is open. otherwise android counts bespoke as
    //a background app whenever something else is in front, such as the file picker, and the audio can't keep up.
