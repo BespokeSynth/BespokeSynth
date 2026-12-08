@@ -353,7 +353,11 @@ public:
       ++gNanoVGContextGeneration;
 #if BESPOKE_ANDROID
       //android GPUs vary a lot, so note which one this is for bug reports
-      auto glString = [](GLenum name) { auto* str = (const char*)glGetString(name); return std::string(str != nullptr ? str : "?"); };
+      auto glString = [](GLenum name)
+      {
+         auto* str = (const char*)glGetString(name);
+         return std::string(str != nullptr ? str : "?");
+      };
       ofLog() << "GL: " << glString(GL_VENDOR) << " / " << glString(GL_RENDERER) << " / " << glString(GL_VERSION);
 #endif
 
