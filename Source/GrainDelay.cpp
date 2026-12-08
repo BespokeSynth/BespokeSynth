@@ -76,7 +76,7 @@ void GrainDelay::CreateUIControls()
    FLOATSLIDER(mDensitySlider, "density", &mDensity, -1, 1);
    CHECKBOX(mFreezeCheckbox, "freeze", &mFreeze);
    CHECKBOX(mMonoCheckbox, "mono", &mMono);
-   CHECKBOX(mExternalSeedCheckbox, "ext seed", &mExternalSeed);
+   CHECKBOX(mOnlyOnPulseCheckbox, "only on pulse", &mOnlyOnPulse);
    CHECKBOX(mSynthModeCheckbox, "synth", &mSynthMode);
    UIBLOCK_NEWCOLUMN();
    FLOATSLIDER(mTimeRandomSlider, "time rnd", &mTimeRandom, -1, 1);
@@ -163,7 +163,7 @@ void GrainDelay::ProcessBlock(const float* const* input, float* const* output, i
    assert(blockSize <= kMaxBlockSize);
 
    //like the hardware's seed input, pulses become short gates
-   if (mSeedPending && mExternalSeed)
+   if (mSeedPending && mOnlyOnPulse)
       mSeedGateSamples = std::max(1, (int)(kSeedGateMs * .001f * mBlockProcessor.GetInternalSampleRate()));
 
    beads::FloatFrame in[kMaxBlockSize];
@@ -210,15 +210,16 @@ void GrainDelay::ProcessBlock(const float* const* input, float* const* output, i
    mix.reverb_amount = mReverb;
    mix.output_gate = false;
 
-   //with an external seed, the seed button is locked, so that density divides (or randomly skips) the incoming triggers.
+   //with "only on pulse", pulses act like the hardware's seed input and the seed button is locked, so that density
+   //divides (or randomly skips) the incoming triggers.
    //otherwise, the seed button is held, so that grains free-run at the rate set by density, and a pulse briefly releases
    //it. the rising edge that follows restarts the grain clock and fires a grain immediately (and is the only thing that
    //fires grains when density is centered).
-   beads::SeedButtonState seedButtonState = mExternalSeed ? beads::SEED_BUTTON_STATE_LOCKED : beads::SEED_BUTTON_STATE_ON;
-   if (mSeedPending && !mExternalSeed)
+   beads::SeedButtonState seedButtonState = mOnlyOnPulse ? beads::SEED_BUTTON_STATE_LOCKED : beads::SEED_BUTTON_STATE_ON;
+   if (mSeedPending && !mOnlyOnPulse)
       seedButtonState = beads::SEED_BUTTON_STATE_OFF;
    mSeedPending = false;
-   const stmlib::GateFlags* seedInput = mExternalSeed ? seed : nullptr;
+   const stmlib::GateFlags* seedInput = mOnlyOnPulse ? seed : nullptr;
 
    if (mSynthMode)
       mSynth->Render(seedButtonState, seedInput, freeze, (beads::Synth::Resolution)std::clamp(mMedia, 0, 3), density, p, mix, out, blockSize);
@@ -251,7 +252,7 @@ void GrainDelay::DrawModule()
    mDensitySlider->Draw();
    mFreezeCheckbox->Draw();
    mMonoCheckbox->Draw();
-   mExternalSeedCheckbox->Draw();
+   mOnlyOnPulseCheckbox->Draw();
    mSynthModeCheckbox->Draw();
    mTimeRandomSlider->Draw();
    mSizeRandomSlider->Draw();

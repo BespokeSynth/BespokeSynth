@@ -2290,10 +2290,10 @@ graindelay~granular processor that records incoming audio onto a simulated tape 
 ~size~grain size. fully right gives a delay, and reversed grains on the left.
 ~shape~grain envelope shape
 ~pitch~transposition in semitones
-~density~grain density. left of the middle, grains are randomly timed, right of the middle, they are regular. around the middle, grains only play when pulses trigger them. with "ext seed" on, this divides or randomly skips the incoming pulses instead.
+~density~how often grains play: randomly timed left of the middle, regular right of the middle, faster further out. around the middle, only pulses trigger grains. with "only on pulse" on, the left half plays a grain every nth pulse, and the right half on randomly chosen pulses.
 ~freeze~stop recording incoming audio, to keep playing from the frozen buffer
 ~mono~record in mono, for a longer buffer
-~ext seed~only trigger grains from incoming pulses
+~only on pulse~only play grains when pulses arrive. density then chooses which pulses play a grain.
 ~synth~ignore the input, and play grains from internal wavetables
 ~time rnd~randomization of time. right of center gives smooth random drift, left gives a random value for each grain.
 ~size rnd~randomization of size. right of center gives smooth random drift, left gives a random value for each grain.

@@ -100,7 +100,7 @@ private:
    float mDensity{ -0.3f };
    bool mFreeze{ false };
    bool mMono{ false };
-   bool mExternalSeed{ false };
+   bool mOnlyOnPulse{ false };
    bool mSynthMode{ false };
    float mTimeRandom{ 0 };
    float mSizeRandom{ 0 };
@@ -118,7 +118,7 @@ private:
    FloatSlider* mDensitySlider{ nullptr };
    Checkbox* mFreezeCheckbox{ nullptr };
    Checkbox* mMonoCheckbox{ nullptr };
-   Checkbox* mExternalSeedCheckbox{ nullptr };
+   Checkbox* mOnlyOnPulseCheckbox{ nullptr };
    Checkbox* mSynthModeCheckbox{ nullptr };
    FloatSlider* mTimeRandomSlider{ nullptr };
    FloatSlider* mSizeRandomSlider{ nullptr };
