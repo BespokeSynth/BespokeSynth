@@ -55,7 +55,7 @@ public:
    bool IsEnabled() const override { return mEnabled; }
 
 private:
-   PatchCableSource* AddControlCable();
+   PatchCableSource* AddControlCable(IUIControl* target = nullptr);
 
    //IDrawableModule
    void DrawModule() override;
