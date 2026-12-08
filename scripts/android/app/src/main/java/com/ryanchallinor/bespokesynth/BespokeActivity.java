@@ -34,8 +34,17 @@ public class BespokeActivity extends Activity
     protected void onCreate (Bundle savedInstanceState)
     {
         super.onCreate (savedInstanceState);
+        BespokeFullScreen.applyToActivity (this);
         if (savedInstanceState == null) // otherwise this is the activity being recreated, with an intent already handled
             catchOpenedDocument (getIntent());
+    }
+
+    @Override
+    public void onWindowFocusChanged (boolean hasFocus)
+    {
+        super.onWindowFocusChanged (hasFocus);
+        if (hasFocus)
+            BespokeFullScreen.applyToActivity (this);
     }
 
     // the activity is singleTask, so opening a document while bespoke is running comes here instead of onCreate

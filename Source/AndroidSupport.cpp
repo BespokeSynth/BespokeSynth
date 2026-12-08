@@ -25,6 +25,8 @@
 
 #include "AndroidSupport.h"
 
+#include "juce_gui_basics/juce_gui_basics.h"
+
 #include <android/log.h>
 #include <cstdio>
 #include <cstring>
@@ -445,6 +447,31 @@ juce::URL AndroidSupport::TakeOpenedDocument()
    if (document.get() == nullptr)
       return {};
    return juce::URL(juce::juceString(document.get()));
+}
+
+void AndroidSupport::MakeFullScreen(juce::Component& mainWindow)
+{
+   auto* env = juce::getEnv();
+   auto context = juce::getAppContext();
+   auto* peer = mainWindow.getPeer();
+   if (env == nullptr || context.get() == nullptr || peer == nullptr)
+      return;
+
+   juce::LocalRef<jclass> fullScreenClass(GetAppClass(env, context.get(), "com.ryanchallinor.bespokesynth.BespokeFullScreen"));
+   if (fullScreenClass.get() == nullptr)
+   {
+      Log("couldn't load BespokeFullScreen");
+      return;
+   }
+
+   jmethodID apply = env->GetStaticMethodID(fullScreenClass.get(), "applyToJuceWindow", "(Landroid/view/View;)V");
+   env->CallStaticVoidMethod(fullScreenClass.get(), apply, (jobject)peer->getNativeHandle()); //the peer's native handle is its android View
+   if (env->ExceptionCheck())
+   {
+      env->ExceptionDescribe(); //goes to logcat
+      env->ExceptionClear();
+      Log("BespokeFullScreen.applyToJuceWindow() failed");
+   }
 }
 
 void AndroidSupport::StartAudioService()
