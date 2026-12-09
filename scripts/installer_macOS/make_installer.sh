@@ -26,7 +26,24 @@ mkdir -p "${TARGET_DIR}"
 echo "{ \"title\": \"Bespoke\", \"background\": \"${SOURCEDIR}/background.png\", \"icon-size\": 80," > dmg_manifest.json
 echo "\"contents\": [ { \"x\": 192, \"y\": 338, \"type\": \"file\", \"path\": \"${INDIR}/BespokeSynth.app\"}, " >> dmg_manifest.json 
 echo "{ \"x\": 448, \"y\": 338, \"type\": \"link\", \"path\": \"/Applications\" }]}" >> dmg_manifest.json 
-appdmg "dmg_manifest.json" "${TARGET_DIR}/$OUTPUT_BASE_FILENAME.dmg"
+# appdmg sometimes fails to detach its temporary volume on the CI runners (it only retries when hdiutil reports
+# "busy", so a volume that goes away on its own between attempts fails the whole run). retry the whole thing a few
+# times, detaching any leftover volume first.
+for attempt in 1 2 3; do
+  if [ -d "/Volumes/Bespoke" ]; then
+    hdiutil detach "/Volumes/Bespoke" -force || true
+  fi
+  if appdmg "dmg_manifest.json" "${TARGET_DIR}/$OUTPUT_BASE_FILENAME.dmg" && [ -f "${TARGET_DIR}/$OUTPUT_BASE_FILENAME.dmg" ]; then
+    break
+  fi
+  echo "appdmg attempt $attempt failed"
+  sleep 5
+done
+
+if [ ! -f "${TARGET_DIR}/$OUTPUT_BASE_FILENAME.dmg" ]; then
+  echo "failed to create ${TARGET_DIR}/$OUTPUT_BASE_FILENAME.dmg"
+  exit 1
+fi
 
 echo "dmg created at ${TARGET_DIR}/$OUTPUT_BASE_FILENAME.dmg"
 
