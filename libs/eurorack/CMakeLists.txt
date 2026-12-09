@@ -95,7 +95,7 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC TEST)
 set_target_properties(${PROJECT_NAME} PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 if(MSVC)
-    target_compile_definitions(${PROJECT_NAME} PUBLIC _USE_MATH_DEFINES "__attribute__(x)=")
+    target_compile_definitions(${PROJECT_NAME} PUBLIC _USE_MATH_DEFINES)
     target_compile_options(${PROJECT_NAME} PRIVATE /W0)
 else()
     target_compile_options(${PROJECT_NAME} PRIVATE -w)

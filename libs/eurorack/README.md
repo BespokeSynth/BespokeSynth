@@ -60,6 +60,13 @@ The code builds with `TEST` defined, which selects the portable (non-ARM)
 code paths of stmlib and the firmware. Beyond that, these files differ from
 upstream:
 
+- `stmlib/stmlib.h`: includes `<cstdio>` when `TEST` is defined (the mock
+  flash functions in `plaits/user_data.h` use `printf`), and defines
+  `__attribute__` away on MSVC.
+- `beads/dsp/`: the variable length arrays in `processor.cc`,
+  `trigger_generator.cc` and `granular_processor.h` are fixed-size arrays of
+  `kMaxBlockSize` (declared in `trigger_generator.h`), since MSVC doesn't
+  support variable length arrays.
 - `grids/`: `pattern_generator.*` was rewritten as an instanceable class
   containing only the pattern evaluation logic. The original is a hardware
   singleton driven by the clock inputs. `resources.*` had their AVR

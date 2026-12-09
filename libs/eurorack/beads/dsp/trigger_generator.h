@@ -33,8 +33,13 @@
 #include "stmlib/utils/gate_flags.h"
 
 #include <algorithm>
+#include <cassert>
 
 namespace beads {
+
+// Largest block size Process()/Render() accept. Upstream sizes its scratch
+// buffers with variable length arrays, which MSVC doesn't support.
+const size_t kMaxBlockSize = 32;
 
 enum SeedButtonState {
   SEED_BUTTON_STATE_OFF,

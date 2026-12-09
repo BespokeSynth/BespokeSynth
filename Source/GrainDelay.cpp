@@ -39,6 +39,7 @@ namespace
 {
    const int kBlockRate = 4000; //the hardware processes 4000 blocks per second, whatever the sample rate
    const int kMaxBlockSize = 12;
+   static_assert(kMaxBlockSize <= (int)beads::kMaxBlockSize, "beads scratch buffers are too small for this block size");
    const int kDelayBufferSize = 768 * 1024;
    const int kReverbBufferSize = 32768;
    const float kSeedGateMs = 5;

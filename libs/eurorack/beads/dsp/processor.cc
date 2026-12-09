@@ -121,9 +121,10 @@ void Processor::Process(
   float expo_fm_amount = 20.0f * (fabsf(density.base - 0.5f) - 0.225f);
   CONSTRAIN(expo_fm_amount, 0.0f, 1.0f);
 
-  TriggerGenerator::Output triggers_buffer[size];
-  DelayController::Output taps_buffer[size];
-  bool gate_out[size];
+  assert(size <= kMaxBlockSize);
+  TriggerGenerator::Output triggers_buffer[kMaxBlockSize];
+  DelayController::Output taps_buffer[kMaxBlockSize];
+  bool gate_out[kMaxBlockSize];
 
   TriggerGenerator::Output* triggers = &triggers_buffer[0];
   DelayController::Output* taps = &taps_buffer[0];
@@ -160,7 +161,7 @@ void Processor::Process(
     }
   }
   
-  FloatFrame dry_signal[size];
+  FloatFrame dry_signal[kMaxBlockSize];
   
   // Granular processing.
   const float feedback = mix_parameters.feedback;

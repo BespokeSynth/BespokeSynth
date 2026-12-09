@@ -28,6 +28,14 @@
 #include <inttypes.h>
 #include <stddef.h>
 
+#ifdef TEST
+#include <cstdio>
+#endif
+
+#ifdef _MSC_VER
+#define __attribute__(x)
+#endif
+
 #ifndef NULL
 #define NULL 0
 #endif
