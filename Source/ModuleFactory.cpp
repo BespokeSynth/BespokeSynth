@@ -294,14 +294,6 @@
 #include "ModalSynth.h"
 #include "Resonator.h"
 #include "CrossModulator.h"
-#include "Chiptune.h"
-#include "DynamicsGate.h"
-#include "MultiSlopeGenerator.h"
-#include "SlopeGenerator.h"
-#include "SegmentGenerator.h"
-#include "RandomSampler.h"
-#include "TriggerConverter.h"
-#include "Keyframer.h"
 #include "PatternExplorer.h"
 #include "PulseDecider.h"
 
@@ -552,14 +544,6 @@ ModuleFactory::ModuleFactory()
    REGISTER(ModalSynth, modalsynth, kModuleCategory_Synth);
    REGISTER(Resonator, resonator, kModuleCategory_Synth);
    REGISTER(CrossModulator, crossmodulator, kModuleCategory_Audio);
-   REGISTER(Chiptune, chiptune, kModuleCategory_Synth);
-   REGISTER(DynamicsGate, dynamicsgate, kModuleCategory_Audio);
-   REGISTER(MultiSlopeGenerator, multislopegenerator, kModuleCategory_Modulator);
-   REGISTER(SlopeGenerator, slopegenerator, kModuleCategory_Modulator);
-   REGISTER(SegmentGenerator, segmentgenerator, kModuleCategory_Modulator);
-   REGISTER(RandomSampler, randomsampler, kModuleCategory_Modulator);
-   REGISTER(TriggerConverter, triggerconverter, kModuleCategory_Modulator);
-   REGISTER(Keyframer, keyframer, kModuleCategory_Modulator);
    REGISTER(PatternExplorer, patternexplorer, kModuleCategory_Instrument);
    REGISTER(PulseDecider, pulsedecider, kModuleCategory_Pulse);
 
@@ -840,7 +824,7 @@ ModuleFactory::ModuleInfo ModuleFactory::GetModuleInfo(std::string typeName)
 bool ModuleFactory::IsMutablePort(const std::string& typeName)
 {
    //modules that are ports of open source Mutable Instruments modules (see libs/eurorack), which display an icon next to their names
-   static const std::array<std::string, 17> kMutablePorts = {
+   static const std::array<std::string, 9> kMutablePorts = {
       "macrosynth",
       "shapesynth",
       "texturizer",
@@ -848,14 +832,6 @@ bool ModuleFactory::IsMutablePort(const std::string& typeName)
       "modalsynth",
       "resonator",
       "crossmodulator",
-      "chiptune",
-      "dynamicsgate",
-      "multislopegenerator",
-      "slopegenerator",
-      "segmentgenerator",
-      "randomsampler",
-      "triggerconverter",
-      "keyframer",
       "patternexplorer",
       "pulsedecider"
    };

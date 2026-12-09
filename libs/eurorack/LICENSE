@@ -6,9 +6,8 @@ license notice.
 -------------------------------------------------------------------------------
 MIT license
 
-Applies to everything in this directory except the grids/ and edges/
-directories: stmlib/, plaits/, braids/, clouds/, beads/, elements/, rings/,
-warps/, tides/, tides2/, stages/, marbles/, peaks/, frames/ and streams/.
+Applies to everything in this directory except the grids/ directory:
+stmlib/, plaits/, braids/, clouds/, beads/, elements/, rings/ and warps/.
 
 Copyright 2012-2022 Emilie Gillet.
 
@@ -33,8 +32,8 @@ THE SOFTWARE.
 -------------------------------------------------------------------------------
 GNU General Public License, version 3 or later
 
-Applies to the grids/ and edges/ directories, which are derived from the AVR
-firmware of those modules.
+Applies to the grids/ directory, which is derived from the AVR firmware of
+that module.
 
 Copyright 2011-2012 Emilie Gillet.
 

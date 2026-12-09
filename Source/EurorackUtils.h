@@ -36,15 +36,10 @@
 #include <new>
 #include <cstring>
 
-#include "IModulator.h"
 #include "IPulseReceiver.h"
 #include "IMidiVoice.h"
-#include "Transport.h"
 
-class IDrawableModule;
-class PatchCableSource;
 class ChannelBuffer;
-class DropdownList;
 
 //allocates a DSP object from the firmware code in zeroed memory. on the hardware these objects live in static memory,
 //which is zeroed at boot, and some of the code relies on that for fields that Init() doesn't set.
@@ -158,29 +153,6 @@ private:
    std::vector<float> mOutputBuffer;
 };
 
-//a modulation output whose value is computed per-sample for each buffer, for modules with several cv outputs
-class EurorackModulatorOutput : public IModulator
-{
-public:
-   void Init(IDrawableModule* owner, bool bipolar);
-   PatchCableSource* GetCableSource() const { return mTargetCableSource; }
-   void UpdateControl() { OnModulatorRepatch(); }
-
-   //values are 0 to 1 (or -1 to 1 if bipolar), and get mapped to the target's modulation range
-   void SetValue(int sampleIdx, float value);
-   void SetAllValues(float value);
-   float GetLastValue() const;
-
-   //IModulator
-   float Value(int samplesIn = 0) override;
-   bool Active() const override;
-
-private:
-   IDrawableModule* mOwner{ nullptr };
-   bool mBipolar{ false };
-   std::vector<float> mValues;
-};
-
 //collects pulse/note/gate events that arrive during a buffer and converts them to sample offsets
 struct EurorackEvent
 {
@@ -243,27 +215,3 @@ private:
    float mLastVelocity{ 0 };
    ModulationParameters mLastModulation;
 };
-
-void DrawEurorackOutputLabel(PatchCableSource* cable, const char* label, float x, float y);
-
-//clock sources for modules with clock inputs: off, external pulses, or synced to the transport
-enum EurorackClockSource
-{
-   kEurorackClock_None = -1,
-   kEurorackClock_Pulses = -2
-};
-void AddEurorackClockLabels(DropdownList* list, bool includePulses, const char* noneLabel = "off");
-
-//fills a buffer with a square wave clock (1 for the first half of each interval) synced to the transport
-void FillTransportClock(float* buffer, int bufferSize, double startTime, NoteInterval interval);
-
-//converts a gate signal (rendered at the host rate and resampled) into gate flags
-inline uint8_t ToGateFlags(uint8_t previousFlags, float gateSignal)
-{
-   bool high = gateSignal > .5f;
-   bool previousHigh = previousFlags & 1;
-   if (high)
-      return previousHigh ? 1 : 3;
-   else
-      return previousHigh ? 4 : 0;
-}

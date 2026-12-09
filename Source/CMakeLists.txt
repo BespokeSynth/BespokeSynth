@@ -246,8 +246,6 @@ target_sources(BespokeSynth PRIVATE
     ChaosEngine.h
     Checkbox.cpp
     Checkbox.h
-    Chiptune.cpp
-    Chiptune.h
     Chord.cpp
     Chord.h
     ChordDatabase.cpp
@@ -325,8 +323,6 @@ target_sources(BespokeSynth PRIVATE
     DrumPlayer.h
     DrumSynth.cpp
     DrumSynth.h
-    DynamicsGate.cpp
-    DynamicsGate.h
     EQEffect.cpp
     EQEffect.h
     EQModule.cpp
@@ -446,8 +442,6 @@ target_sources(BespokeSynth PRIVATE
     KarplusStrongVoice.h
     KeyboardDisplay.cpp
     KeyboardDisplay.h
-    Keyframer.cpp
-    Keyframer.h
     Kicker.cpp
     Kicker.h
     LabelDisplay.cpp
@@ -576,8 +570,6 @@ target_sources(BespokeSynth PRIVATE
     MultiBandTracker.h
     MultibandCompressor.cpp
     MultibandCompressor.h
-    MultiSlopeGenerator.cpp
-    MultiSlopeGenerator.h
     MultitapDelay.cpp
     MultitapDelay.h
     MultitrackRecorder.cpp
@@ -795,8 +787,6 @@ target_sources(BespokeSynth PRIVATE
     Ramper.h
     RandomNoteGenerator.cpp
     RandomNoteGenerator.h
-    RandomSampler.cpp
-    RandomSampler.h
     Razor.cpp
     Razor.h
     Resonator.cpp
@@ -848,8 +838,6 @@ target_sources(BespokeSynth PRIVATE
     ScriptStatus.h
     SeaOfGrain.cpp
     SeaOfGrain.h
-    SegmentGenerator.cpp
-    SegmentGenerator.h
     SessionOrganizer.cpp
     SessionOrganizer.h
     Selector.cpp
@@ -869,8 +857,6 @@ target_sources(BespokeSynth PRIVATE
     Slider.h
     SliderSequencer.cpp
     SliderSequencer.h
-    SlopeGenerator.cpp
-    SlopeGenerator.h
     SlowLayers.cpp
     SlowLayers.h
     Snapshots.cpp
@@ -923,8 +909,6 @@ target_sources(BespokeSynth PRIVATE
     TransposeFrom.h
     TremoloEffect.cpp
     TremoloEffect.h
-    TriggerConverter.cpp
-    TriggerConverter.h
     TriggerDetector.cpp
     TriggerDetector.h
     UIControlMacros.h

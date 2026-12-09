@@ -22,9 +22,6 @@ add_library(${PROJECT_NAME} STATIC
         clouds/dsp/pvoc/phase_vocoder.cc
         clouds/dsp/pvoc/stft.cc
         clouds/resources.cc
-        edges/digital_oscillator.cc
-        edges/resources.cc
-        edges/timer_oscillator.cc
         elements/dsp/exciter.cc
         elements/dsp/multistage_envelope.cc
         elements/dsp/ominous_voice.cc
@@ -34,30 +31,8 @@ add_library(${PROJECT_NAME} STATIC
         elements/dsp/tube.cc
         elements/dsp/voice.cc
         elements/resources.cc
-        frames/keyframer.cc
-        frames/poly_lfo.cc
-        frames/resources.cc
         grids/pattern_generator.cc
         grids/resources.cc
-        marbles/ramp/ramp_extractor.cc
-        marbles/random/discrete_distribution_quantizer.cc
-        marbles/random/lag_processor.cc
-        marbles/random/output_channel.cc
-        marbles/random/quantizer.cc
-        marbles/random/t_generator.cc
-        marbles/random/x_y_generator.cc
-        marbles/resources.cc
-        peaks/drums/bass_drum.cc
-        peaks/drums/fm_drum.cc
-        peaks/drums/high_hat.cc
-        peaks/drums/snare_drum.cc
-        peaks/modulations/lfo.cc
-        peaks/modulations/multistage_envelope.cc
-        peaks/number_station/number_station.cc
-        peaks/processors.cc
-        peaks/pulse_processor/pulse_randomizer.cc
-        peaks/pulse_processor/pulse_shaper.cc
-        peaks/resources.cc
         plaits/dsp/chords/chord_bank.cc
         plaits/dsp/engine/additive_engine.cc
         plaits/dsp/engine/bass_drum_engine.cc
@@ -101,24 +76,9 @@ add_library(${PROJECT_NAME} STATIC
         rings/dsp/string.cc
         rings/dsp/string_synth_part.cc
         rings/resources.cc
-        stages/resources.cc
-        stages/segment_generator.cc
         stmlib/dsp/atan.cc
         stmlib/dsp/units.cc
         stmlib/utils/random.cc
-        streams/compressor.cc
-        streams/envelope.cc
-        streams/follower.cc
-        streams/lorenz_generator.cc
-        streams/processor.cc
-        streams/resources.cc
-        streams/svf.cc
-        streams/vactrol.cc
-        tides/generator.cc
-        tides/resources.cc
-        tides2/poly_slope_generator.cc
-        tides2/ramp/ramp_extractor.cc
-        tides2/resources.cc
         warps/dsp/filter_bank.cc
         warps/dsp/modulator.cc
         warps/dsp/oscillator.cc

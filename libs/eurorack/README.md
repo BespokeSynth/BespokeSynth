@@ -7,7 +7,7 @@ several BespokeSynth modules.
 - Revision: `f4cfa7697095a28d292bff758beb51deb49b5a86` (including the `stmlib`
   submodule at `e3bd7c9cc00e4364166f9905c0509b6ffd0535ec`)
 - Licenses: MIT for the STM32 firmware code, GPLv3 for the AVR firmware code
-  (`grids/`, `edges/`). See [LICENSE](LICENSE). Every source file keeps its
+  (`grids/`). See [LICENSE](LICENSE). Every source file keeps its
   original copyright and license notice. A copy of the license is bundled with
   the application in `resource/licenses/eurorack.txt`, so that it
   accompanies binary distributions. Keep the two in sync.
@@ -35,15 +35,7 @@ the "Mutable Instruments" name anywhere in the UI.
 | `elements/` | `modalsynth` | `Source/ModalSynth.cpp` |
 | `rings/` | `resonator` | `Source/Resonator.cpp` |
 | `warps/` | `crossmodulator` | `Source/CrossModulator.cpp` |
-| `tides/` | `slopegenerator` | `Source/SlopeGenerator.cpp` |
-| `tides2/` | `multislopegenerator` | `Source/MultiSlopeGenerator.cpp` |
-| `stages/` | `segmentgenerator` | `Source/SegmentGenerator.cpp` |
-| `marbles/` | `randomsampler` | `Source/RandomSampler.cpp` |
-| `peaks/` | `triggerconverter` | `Source/TriggerConverter.cpp` |
-| `frames/` | `keyframer` | `Source/Keyframer.cpp` |
-| `streams/` | `dynamicsgate` | `Source/DynamicsGate.cpp` |
 | `grids/` | `patternexplorer` | `Source/PatternExplorer.cpp` |
-| `edges/` | `chiptune` | `Source/Chiptune.cpp` |
 | (none) | `pulsedecider` | `Source/PulseDecider.cpp` |
 
 `pulsedecider` reimplements the few lines of routing logic from the
@@ -68,13 +60,6 @@ The code builds with `TEST` defined, which selects the portable (non-ARM)
 code paths of stmlib and the firmware. Beyond that, these files differ from
 upstream:
 
-- `tides2/`: the namespace was renamed from `tides` to `tides2`, so that it
-  can be linked alongside the original `tides`. `stages/segment_generator.*`
-  refers to the renamed namespace.
-- `frames/poly_lfo.h`: added a `value()` accessor for the full-resolution
-  output.
-- `marbles/preset_scales.h`: new file. It holds the preset scale table
-  extracted from `marbles/settings.cc`, which isn't included.
 - `grids/`: `pattern_generator.*` was rewritten as an instanceable class
   containing only the pattern evaluation logic. The original is a hardware
   singleton driven by the clock inputs. `resources.*` had their AVR
@@ -99,13 +84,6 @@ upstream:
 - `plaits/dsp/voice.*`: added `lpg_bypassed()` and `lpg_gain()` accessors,
   so that the host can tell when the low pass gate has closed and a note has
   finished.
-- `edges/`: `digital_oscillator.*` had its AVR assembly and avrlibx helpers
-  replaced with portable C++, and renders into a caller-provided buffer.
-  `timer_oscillator.*` keep only the computation of the timer settings, and
-  expose the resulting frequency and duty cycle so that the pulse waves can be
-  synthesized in software. `resources.*` had their program-memory qualifiers
-  removed, and an out-of-range table value written as the value the AVR
-  compiler truncated it to.
 
 Each modified file has a note describing the change.
 

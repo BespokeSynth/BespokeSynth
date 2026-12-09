@@ -26,11 +26,8 @@
 
 #include "EurorackUtils.h"
 #include "SynthGlobals.h"
-#include "IDrawableModule.h"
-#include "PatchCableSource.h"
 #include "ChannelBuffer.h"
 #include "Profiler.h"
-#include "DropdownList.h"
 
 #include <algorithm>
 #include <cmath>
@@ -377,51 +374,6 @@ void EurorackNoteVoice::RenderSegment(float* output, int numFrames, int samplesI
                            });
 }
 
-void EurorackModulatorOutput::Init(IDrawableModule* owner, bool bipolar)
-{
-   mOwner = owner;
-   mBipolar = bipolar;
-   mTargetCableSource = new PatchCableSource(owner, kConnectionType_Modulator);
-   mTargetCableSource->SetModulatorOwner(this);
-   owner->AddPatchCableSource(mTargetCableSource);
-}
-
-void EurorackModulatorOutput::SetValue(int sampleIdx, float value)
-{
-   if (sampleIdx >= (int)mValues.size())
-      mValues.resize(std::max(sampleIdx + 1, gBufferSize), value);
-   mValues[sampleIdx] = value;
-}
-
-void EurorackModulatorOutput::SetAllValues(float value)
-{
-   if ((int)mValues.size() < gBufferSize)
-      mValues.resize(gBufferSize);
-   std::fill(mValues.begin(), mValues.end(), value);
-}
-
-float EurorackModulatorOutput::GetLastValue() const
-{
-   if (mValues.empty())
-      return 0;
-   return mValues[std::min((int)mValues.size(), gBufferSize) - 1];
-}
-
-float EurorackModulatorOutput::Value(int samplesIn)
-{
-   if (mValues.empty())
-      return GetMin();
-   float value = mValues[ofClamp(samplesIn, 0, (int)mValues.size() - 1)];
-   if (mBipolar)
-      value = value * .5f + .5f;
-   return ofMap(value, 0, 1, GetMin(), GetMax(), K(clamp));
-}
-
-bool EurorackModulatorOutput::Active() const
-{
-   return mOwner != nullptr && mOwner->IsEnabled();
-}
-
 void EurorackEventQueue::Add(double time, float value, int type, int pitch, ModulationParameters modulation)
 {
    std::lock_guard<std::mutex> lock(mMutex);
@@ -498,39 +450,4 @@ float EurorackNoteStack::GetPitchBend(int samplesIn) const
 {
    const ModulationParameters& modulation = GetModulation();
    return modulation.pitchBend ? modulation.pitchBend->GetValue(samplesIn) : ModulationParameters::kDefaultPitchBend;
-}
-
-void DrawEurorackOutputLabel(PatchCableSource* cable, const char* label, float x, float y)
-{
-   cable->SetManualPosition(x, y);
-   cable->SetManualSide(PatchCableSource::Side::kBottom);
-   DrawTextNormal(label, x - GetStringWidth(label) / 2, y - 7, 11);
-}
-
-void AddEurorackClockLabels(DropdownList* list, bool includePulses, const char* noneLabel)
-{
-   list->AddLabel(noneLabel, kEurorackClock_None);
-   if (includePulses)
-      list->AddLabel("pulses", kEurorackClock_Pulses);
-   list->AddLabel("4", kInterval_4);
-   list->AddLabel("2", kInterval_2);
-   list->AddLabel("1n", kInterval_1n);
-   list->AddLabel("2n", kInterval_2n);
-   list->AddLabel("4n", kInterval_4n);
-   list->AddLabel("4nt", kInterval_4nt);
-   list->AddLabel("8n", kInterval_8n);
-   list->AddLabel("8nt", kInterval_8nt);
-   list->AddLabel("16n", kInterval_16n);
-   list->AddLabel("16nt", kInterval_16nt);
-   list->AddLabel("32n", kInterval_32n);
-}
-
-void FillTransportClock(float* buffer, int bufferSize, double startTime, NoteInterval interval)
-{
-   double fraction = TheTransport->GetMeasureFraction(interval);
-   for (int i = 0; i < bufferSize; ++i)
-   {
-      double phase = TheTransport->GetMeasureTime(startTime + i * gInvSampleRateMs) / fraction;
-      buffer[i] = (phase - floor(phase)) < .5 ? 1.0f : 0.0f;
-   }
 }
