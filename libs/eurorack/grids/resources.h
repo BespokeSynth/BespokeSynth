@@ -34,7 +34,6 @@ typedef uint8_t ResourceId;
 
 extern const char* const string_table[];
 
-extern const uint16_t* const lookup_table_table[];
 
 extern const uint32_t* const lookup_table32_table[];
 

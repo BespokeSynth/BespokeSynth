@@ -70,6 +70,8 @@ upstream:
 - `plaits/dsp/fm/algorithms.h`: the explicit specialization declarations of
   `opcodes_` and `renderers_` are skipped on MSVC, which treats them as
   definitions without initializers.
+- `*/resources.*`: removed the empty (and unused) lookup tables, since MSVC
+  doesn't allow zero-size arrays.
 - `grids/`: `pattern_generator.*` was rewritten as an instanceable class
   containing only the pattern evaluation logic. The original is a hardware
   singleton driven by the clock inputs. `resources.*` had their AVR
