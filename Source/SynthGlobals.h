@@ -228,6 +228,13 @@ void DrawTextNormal(std::string text, int x, int y, float size = 13);
 void DrawTextRightJustify(std::string text, int x, int y, float size = 13);
 void DrawTextBold(std::string text, int x, int y, float size = 13);
 float GetStringWidth(std::string text, float size = 13);
+float GetStringWidthBold(std::string text, float size = 13);
+//colors from the panel artwork of the original modules ported in libs/eurorack (converted from their print colors to srgb)
+const ofColor kMutablePortMagenta(0xC8, 0x3D, 0x58);
+const ofColor kMutablePortSilver(0xBF, 0xBF, 0xBA);
+const ofColor kMutablePortCyan(0x00, 0x97, 0x97);
+//small square icon, marking modules that are ports of open source Mutable Instruments modules (see libs/eurorack)
+void DrawMutablePortIcon(float x, float y, float size, float alpha = 255);
 void AssertIfDenormal(float input);
 float GetInterpolatedSample(double offset, const float* buffer, int bufferSize);
 float GetInterpolatedSample(double offset, ChannelBuffer* buffer, int bufferSize, float channelBlend);

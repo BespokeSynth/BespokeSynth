@@ -289,6 +289,8 @@ target_sources(BespokeSynth PRIVATE
     ControlSurfaceDevicePush2.cpp
     ControllingSong.cpp
     ControllingSong.h
+    CrossModulator.cpp
+    CrossModulator.h
     Curve.cpp
     Curve.h
     CurveLooper.cpp
@@ -337,6 +339,8 @@ target_sources(BespokeSynth PRIVATE
     EnvelopeModulator.h
     EuclideanSequencer.cpp
     EuclideanSequencer.h
+    EurorackUtils.cpp
+    EurorackUtils.h
     EventCanvas.cpp
     EventCanvas.h
     FFT.cpp
@@ -380,6 +384,8 @@ target_sources(BespokeSynth PRIVATE
     GateEffect.h
     GlobalControls.cpp
     GlobalControls.h
+    GrainDelay.cpp
+    GrainDelay.h
     Granulator.cpp
     Granulator.h
     GridController.cpp
@@ -476,6 +482,10 @@ target_sources(BespokeSynth PRIVATE
     LooperRecorder.h
     M185Sequencer.cpp
     M185Sequencer.h
+    MacroSynth.cpp
+    MacroSynth.h
+    ModalSynth.cpp
+    ModalSynth.h
     MPESmoother.cpp
     MPESmoother.h
     MPETweaker.cpp
@@ -661,6 +671,8 @@ target_sources(BespokeSynth PRIVATE
     Oscillator.h
     OutputChannel.cpp
     OutputChannel.h
+    PatternExplorer.cpp
+    PatternExplorer.h
     PSMoveController.cpp
     PSMoveController.h
     PSMoveMgr.cpp
@@ -733,6 +745,8 @@ target_sources(BespokeSynth PRIVATE
     PulseButton.h
     PulseChance.cpp
     PulseChance.h
+    PulseDecider.cpp
+    PulseDecider.h
     PulseDelayer.cpp
     PulseDelayer.h
     PulseDisplayer.cpp
@@ -775,6 +789,8 @@ target_sources(BespokeSynth PRIVATE
     RandomNoteGenerator.h
     Razor.cpp
     Razor.h
+    Resonator.cpp
+    Resonator.h
     Rewriter.cpp
     Rewriter.h
     RhythmSequencer.cpp
@@ -826,6 +842,8 @@ target_sources(BespokeSynth PRIVATE
     SessionOrganizer.h
     Selector.cpp
     Selector.h
+    ShapeSynth.cpp
+    ShapeSynth.h
     SignalClamp.cpp
     SignalClamp.h
     SignalGenerator.cpp
@@ -873,6 +891,8 @@ target_sources(BespokeSynth PRIVATE
     TapTempo.h
     TextEntry.cpp
     TextEntry.h
+    Texturizer.cpp
+    Texturizer.h
     TimelineControl.cpp
     TimelineControl.h
     TimerDisplay.cpp
@@ -1112,6 +1132,7 @@ endif ()
 target_link_libraries(BespokeSynth PRIVATE
     exprtk::exprtk
     bespoke::abletonmove
+    bespoke::eurorack
     bespoke::freeverb
     $<IF:$<STREQUAL:${BESPOKE_SYSTEM_JSONCPP},OFF>,bespoke::json,jsoncpp>
     bespoke::leathers

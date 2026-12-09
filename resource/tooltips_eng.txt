@@ -2262,3 +2262,130 @@ velocitytoduration~use a note's velocity to set its duration
 ~max duration~duration (in measures) corresponding to the maximum velocity value
 
 zerocrossrate~measure the zero-cross rate of input audio
+
+macrosynth~polyphonic macro oscillator with 24 synthesis models, from virtual analog and fm to physical models, speech, and drums. each voice has an internal envelope and lowpass gate. (adapted from emilie gillet's "plaits")
+~model~synthesis model
+~harmonics~model-dependent parameter, typically harmonic content or frequency ratio
+~timbre~model-dependent parameter, typically brightness or cutoff
+~morph~model-dependent parameter, typically the waveform or a crossfade
+~aux mix~crossfade between the main output and the auxiliary output, which carries a variant of the sound for each model
+~vol~output volume
+~modwheel~which parameter the incoming notes' modwheel is added to
+~env~"ping" triggers the lowpass gate with each note, "lowpass gate" opens the lowpass gate while notes are held, "gate" bypasses the lowpass gate and uses a simple gate instead
+~decay~decay time of the internal envelope and lowpass gate
+~lpg color~lowpass gate response, from vca to lowpass filter
+~release~release time in ms, in "gate" mode
+~env>freq~amount of internal envelope applied to pitch
+~env>timbre~amount of internal envelope applied to timbre
+~env>morph~amount of internal envelope applied to morph
+~pressure~which parameter the incoming notes' pressure is added to
+
+shapesynth~polyphonic macro oscillator with 48 synthesis models, from analog waveforms to physical models, formants, noise, and wavetables, with lo-fi bit depth and sample rate reduction. incoming notes' modwheel is added to timbre, and pressure to color. (adapted from emilie gillet's "braids")
+~shape~synthesis model
+~timbre~model-dependent parameter
+~color~model-dependent parameter
+~bits~bit depth reduction
+~rate~sample rate reduction
+~signature~amount of a randomized waveshaper, imitating the imperfections of a hardware unit
+~drift~amount of slow random pitch drift
+~vol~output volume
+~vca~"gate" opens while notes are held, "ad" plays the attack/decay envelope with each note
+~release~release time in ms, in "gate" mode
+~attack~attack time of the ad envelope
+~decay~decay time of the ad envelope
+~ad>timbre~amount of ad envelope applied to timbre
+~ad>color~amount of ad envelope applied to color
+~ad>pitch~amount of ad envelope applied to pitch
+
+texturizer~granular texture processor. records incoming audio into a buffer and plays it back as grains, or time-stretches it, uses it as a looping delay, or makes spectral textures from it. pulses trigger grains. (adapted from emilie gillet's "clouds")
+~mode~playback mode
+~position~position in the recorded buffer that grains are played from
+~size~grain size, or the loop or window size in some modes
+~pitch~transposition in semitones
+~density~grain density. left of the middle, grains are randomly timed, right of the middle, they are regular. around the middle, grains only play when pulses trigger them.
+~texture~grain envelope shape, or a filter depending on the mode
+~freeze~stop recording incoming audio, to keep playing from the frozen buffer
+~buffer~bit depth and channel count of the buffer. lower quality gives a longer buffer.
+~dry/wet~dry/wet mix
+~spread~stereo spread of the grains
+~feedback~amount of output fed back into the buffer
+~reverb~amount of reverb
+
+graindelay~granular processor that records incoming audio onto a simulated tape or digital buffer and plays it back as grains. it becomes a delay with size fully right. pulses trigger grains. (adapted from emilie gillet's "beads")
+~quality~recording quality. tape modes add saturation and wow and flutter, digital modes add quantization.
+~time~position of the grains in the buffer, or delay time
+~size~grain size. fully right gives a delay, and reversed grains on the left.
+~shape~grain envelope shape
+~pitch~transposition in semitones
+~density~how often grains play: randomly timed left of the middle, regular right of the middle, faster further out. around the middle, only pulses trigger grains. with "only on pulse" on, the left half plays a grain every nth pulse, and the right half on randomly chosen pulses.
+~freeze~stop recording incoming audio, to keep playing from the frozen buffer
+~mono~record in mono, for a longer buffer
+~only on pulse~only play grains when pulses arrive. density then chooses which pulses play a grain.
+~time rnd~randomization of time. right of center gives smooth random drift, left gives a random value for each grain.
+~size rnd~randomization of size. right of center gives smooth random drift, left gives a random value for each grain.
+~shape rnd~randomization of shape. right of center gives smooth random drift, left gives a random value for each grain.
+~pitch rnd~randomization of pitch. right of center gives smooth random drift, left gives a random value for each grain.
+~feedback~amount of output fed back into the buffer
+~dry/wet~dry/wet mix
+~reverb~amount of reverb
+
+modalsynth~monophonic modal synthesis voice. bow, blow, and strike exciters (and audio input) excite a modal or string resonator. (adapted from emilie gillet's "elements")
+~model~resonator model. "ominous" replaces the resonator with a dark drone voice.
+~legato~don't retrigger the exciter when playing legato
+~contour~envelope shape of the exciter for "bow" and "blow"
+~bow~level of the bowing exciter
+~blow~level of the blowing exciter
+~strike~level of the striking exciter
+~flow~air flow character of the blowing exciter
+~mallet~mallet type of the striking exciter, from samples to physical mallets to particles
+~bow timbre~brightness of the bowing exciter
+~blow timbre~brightness of the blowing exciter
+~strike timbre~brightness of the striking exciter
+~input~which exciter the audio input is fed into
+~modwheel~which parameter the incoming notes' modwheel is added to
+~pressure~which parameter the incoming notes' pressure is added to
+~geometry~shape of the resonating object
+~brightness~brightness of the resonator
+~damping~how quickly the resonator decays
+~position~position on the resonating object where it is excited
+~space~stereo width and reverb amount. fully right freezes the reverb.
+~vol~output volume
+
+resonator~modal and sympathetic string resonator. notes pluck the resonator with an internal exciter, or input audio excites it. incoming notes' modwheel is added to position, and pressure to brightness. (adapted from emilie gillet's "rings")
+~model~resonator model. "string synth" replaces the resonator with a polyphonic string synth.
+~fx~effect for the string synth
+~poly~number of voices. new notes go to the next voice, and let the previous ones ring.
+~exciter~"internal" plucks the resonator with each note or pulse. "audio" uses input audio as the exciter, with notes and pulses setting the pitch. "audio onsets" also triggers new voices from onsets in the input audio.
+~structure~harmonic structure of the resonator, or the chord for the quantized model
+~brightness~brightness of the resonator
+~vel>bright~how much darker quieter notes strike the resonator
+~damping~how quickly the resonator decays
+~position~position on the resonating object where it is excited
+~vol~output volume
+~output~"summed" sends the sum of the resonator's two outputs to both channels. "odd/even" sends them to the left and right channels separately: with one voice, they carry different parts of the resonance (in the modal model, the odd and even modes), and with more voices, alternating voices.
+
+crossmodulator~cross-modulates a carrier with a modulator, with algorithms from crossfading and wavefolding to ring modulation, logic, and vocoding. the input audio is the modulator. connect a vocodercarrier module to provide an external carrier, or use the internal oscillator. (adapted from emilie gillet's "warps")
+~algorithm~modulation algorithm, morphing continuously between them
+~timbre~algorithm-dependent parameter
+~carrier level~level of the carrier
+~modulator level~level of the modulator
+~carrier~carrier source: external (from a vocodercarrier module), or an internal oscillator waveform. the vocoder uses saw, pulse and noise waveforms instead of sine, triangle and saw.
+~freq shift~replace the algorithms with a frequency shifter, with "algorithm" setting the shift
+~carrier note~pitch of the internal oscillator. incoming notes set it too.
+~vol~output volume
+
+patternexplorer~three-part drum pattern generator that navigates a map of drum patterns, or generates euclidean patterns. outputs notes, with accents. (adapted from emilie gillet's "grids")
+~mode~"drums" uses the pattern map, "euclidean" generates euclidean rhythms
+~resolution~step resolution
+~x~x position on the pattern map
+~y~y position on the pattern map
+~chaos~amount of random variation of the patterns
+~accent vel~velocity of accented notes
+~vel~velocity of other notes
+~* density~density of the part
+~* len~length of the euclidean pattern of the part
+~* pitch~pitch of the notes of the part
+
+pulsedecider~routes each incoming pulse to output a or output b, with a weighted coin toss (adapted from emilie gillet's "branches")
+~probability~probability of routing to output b
+~toggle~make probability the chance of switching outputs, instead of the chance of output b

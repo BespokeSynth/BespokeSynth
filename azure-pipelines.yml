@@ -19,7 +19,7 @@ jobs:
     strategy:
       matrix:
         macOS-x64:
-          imageName: 'macos-14'
+          imageName: 'macos-15'
           isMac: True
           cmakeArguments: "-GNinja -D\"CMAKE_OSX_ARCHITECTURES='arm64;x86_64'\" -DBESPOKE_PYTHON_ROOT='/Library/Frameworks/Python.framework/Versions/3.10'"
           # only nightlies get the signing secrets. in PR builds this would be a literal $(MAC_SIGNING_CERT), which
@@ -443,7 +443,7 @@ jobs:
       - BuildIOS
     condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
     pool:
-      vmImage: 'macos-14'
+      vmImage: 'macos-15'
 
     steps:
       - checkout: self

@@ -46,6 +46,7 @@ struct VoiceInfo
    double mTime{ 0 };
    bool mNoteOn{ false };
    float mActivity{ 0 };
+   int mNoteVoiceIdx{ -1 }; //the incoming note voice index (e.g. MPE channel) that owns this voice, or -1
 };
 
 using VoiceConstructor = std::function<std::unique_ptr<IMidiVoice>(IDrawableModule*)>;

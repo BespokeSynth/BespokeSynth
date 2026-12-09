@@ -191,6 +191,13 @@ bool IDrawableModule::IsVisible()
    return IsWithinRect(TheSynth->GetDrawRect());
 }
 
+void IDrawableModule::SetTypeName(std::string type, ModuleCategory category)
+{
+   mTypeName = type;
+   mModuleCategory = category;
+   mIsMutablePort = ModuleFactory::IsMutablePort(type);
+}
+
 void IDrawableModule::DrawFrame(float w, float h, bool drawModule, float& titleBarHeight, float& highlight)
 {
    if (mPinned)
@@ -366,6 +373,14 @@ void IDrawableModule::DrawFrame(float w, float h, bool drawModule, float& titleB
    {
       ofSetColor(color * (1 - GetBeaconAmount()) + ofColor::yellow * GetBeaconAmount(), gModuleDrawAlpha);
       DrawTextBold(GetTitleLabel(), 5 + enableToggleOffset, 10 - titleBarHeight, 14);
+
+      if (mIsMutablePort)
+      {
+         const float kIconSize = 8;
+         float iconX = 5 + enableToggleOffset + GetStringWidthBold(GetTitleLabel(), 14) + 4;
+         if (iconX + kIconSize < w - 30) //don't overlap the title bar buttons on narrow modules
+            DrawMutablePortIcon(iconX, 10 - titleBarHeight - kIconSize, kIconSize, gModuleDrawAlpha);
+      }
    }
 
    bool groupSelected = !TheSynth->GetGroupSelectedModules().empty() && VectorContains(this, TheSynth->GetGroupSelectedModules());
@@ -1263,6 +1278,7 @@ void IDrawableModule::LoadBasics(const ofxJSONElement& moduleInfo, std::string t
       TheSynth->AddLissajousDrawer(this);
 
    mTypeName = typeName;
+   mIsMutablePort = ModuleFactory::IsMutablePort(typeName);
 }
 
 void IDrawableModule::LoadLayoutBase(const ofxJSONElement& moduleInfo)

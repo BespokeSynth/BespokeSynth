@@ -287,6 +287,15 @@
 #include "DiscontinuitySmoother.h"
 #include "ControlSurface.h"
 #include "FreqSplitter.h"
+#include "MacroSynth.h"
+#include "Texturizer.h"
+#include "ShapeSynth.h"
+#include "GrainDelay.h"
+#include "ModalSynth.h"
+#include "Resonator.h"
+#include "CrossModulator.h"
+#include "PatternExplorer.h"
+#include "PulseDecider.h"
 
 #include <juce_core/juce_core.h>
 
@@ -528,6 +537,15 @@ ModuleFactory::ModuleFactory()
    REGISTER(DiscontinuitySmoother, discontinuitysmoother, kModuleCategory_Audio)
    REGISTER(ControlSurface, controlsurface, kModuleCategory_Other);
    REGISTER(FreqSplitter, freqsplitter, kModuleCategory_Audio);
+   REGISTER(MacroSynth, macrosynth, kModuleCategory_Synth);
+   REGISTER(ShapeSynth, shapesynth, kModuleCategory_Synth);
+   REGISTER(Texturizer, texturizer, kModuleCategory_Audio);
+   REGISTER(GrainDelay, graindelay, kModuleCategory_Audio);
+   REGISTER(ModalSynth, modalsynth, kModuleCategory_Synth);
+   REGISTER(Resonator, resonator, kModuleCategory_Synth);
+   REGISTER(CrossModulator, crossmodulator, kModuleCategory_Audio);
+   REGISTER(PatternExplorer, patternexplorer, kModuleCategory_Instrument);
+   REGISTER(PulseDecider, pulsedecider, kModuleCategory_Pulse);
 
    //REGISTER_EXPERIMENTAL(MidiPlayer, midiplayer, kModuleCategory_Instrument);
    REGISTER_HIDDEN(Autotalent, autotalent, kModuleCategory_Audio);
@@ -800,6 +818,24 @@ ModuleFactory::ModuleInfo ModuleFactory::GetModuleInfo(std::string typeName)
    if (mFactoryMap.find(typeName) != mFactoryMap.end())
       return mFactoryMap[typeName];
    return ModuleInfo();
+}
+
+//static
+bool ModuleFactory::IsMutablePort(const std::string& typeName)
+{
+   //modules that are ports of open source Mutable Instruments modules (see libs/eurorack), which display an icon next to their names
+   static const std::array<std::string, 9> kMutablePorts = {
+      "macrosynth",
+      "shapesynth",
+      "texturizer",
+      "graindelay",
+      "modalsynth",
+      "resonator",
+      "crossmodulator",
+      "patternexplorer",
+      "pulsedecider"
+   };
+   return std::find(kMutablePorts.begin(), kMutablePorts.end(), typeName) != kMutablePorts.end();
 }
 
 bool ModuleFactory::IsExperimental(std::string typeName)

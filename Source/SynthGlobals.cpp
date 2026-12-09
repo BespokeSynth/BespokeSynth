@@ -472,6 +472,24 @@ float GetStringWidth(std::string text, float size)
    return gFont.GetStringWidth(text, size);
 }
 
+float GetStringWidthBold(std::string text, float size)
+{
+   return gFontBold.GetStringWidth(text, size);
+}
+
+void DrawMutablePortIcon(float x, float y, float size, float alpha)
+{
+   ofPushStyle();
+   ofFill();
+   ofSetColor(kMutablePortSilver);
+   ofRect(x, y, size, size, 1);
+   ofSetColor(kMutablePortMagenta);
+   ofCircle(x + size * .3f, y + size * .3f, size * .25f);
+   ofSetColor(kMutablePortCyan);
+   ofCircle(x + size * .7f, y + size * .7f, size * .25f);
+   ofPopStyle();
+}
+
 void AssertIfDenormal(float input)
 {
    assert(input == 0 || input != input || fabsf(input) > std::numeric_limits<float>::min());

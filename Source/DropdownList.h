@@ -35,6 +35,7 @@ struct DropdownListElement
 {
    std::string mLabel;
    int mValue{ 0 };
+   bool mShowMutablePortIcon{ false };
 };
 
 class DropdownList;
@@ -107,6 +108,7 @@ public:
    DropdownList(IDropdownListener* owner, const char* name, IUIControl* anchor, AnchorDirection anchorDirection, int* var, float width = -1);
    IDropdownListener* GetOwner() { return mOwner; }
    void AddLabel(std::string label, int value);
+   void SetShowMutablePortIcon(int value, bool show);
    void RemoveLabel(int value);
    void SetLabel(std::string label, int value);
    std::string GetLabel(int val) const;
@@ -168,6 +170,7 @@ public:
    void OnPulse(double time, float velocity, int flags) override;
 
    static constexpr int kItemSpacing = 15;
+   static constexpr int kMutablePortIconSize = 8;
    static constexpr int kPageBarSpacing = 20;
 
 protected:
