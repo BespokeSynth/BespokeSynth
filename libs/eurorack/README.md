@@ -67,6 +67,9 @@ upstream:
   `trigger_generator.cc` and `granular_processor.h` are fixed-size arrays of
   `kMaxBlockSize` (declared in `trigger_generator.h`), since MSVC doesn't
   support variable length arrays.
+- `plaits/dsp/fm/algorithms.h`: the explicit specialization declarations of
+  `opcodes_` and `renderers_` are skipped on MSVC, which treats them as
+  definitions without initializers.
 - `grids/`: `pattern_generator.*` was rewritten as an instanceable class
   containing only the pattern evaluation logic. The original is a hardware
   singleton driven by the clock inputs. `resources.*` had their AVR

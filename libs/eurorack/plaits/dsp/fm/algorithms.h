@@ -195,6 +195,10 @@ class Algorithms {
   DISALLOW_COPY_AND_ASSIGN(Algorithms);
 };
 
+// MSVC wrongly treats these explicit specialization declarations as
+// definitions without initializers (C2737, then C2766 in algorithms.cc).
+// Without them it still links to the definitions in algorithms.cc.
+#ifndef _MSC_VER
 /* static */
 template<> const uint8_t Algorithms<4>::opcodes_[][4];  // From DX100
 
@@ -206,6 +210,7 @@ template<> const uint8_t Algorithms<6>::opcodes_[][6];  // From DX7
 
 /* static */
 template<> const Algorithms<6>::RendererSpecs Algorithms<6>::renderers_[];
+#endif  // _MSC_VER
 
 }  // namespace fm
 
