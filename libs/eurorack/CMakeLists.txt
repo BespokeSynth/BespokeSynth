@@ -8,7 +8,6 @@ add_library(${PROJECT_NAME} STATIC
         beads/dsp/delay_controller.cc
         beads/dsp/mu_law.cc
         beads/dsp/processor.cc
-        beads/dsp/synth.cc
         beads/dsp/trigger_generator.cc
         beads/resources.cc
         braids/analog_oscillator.cc

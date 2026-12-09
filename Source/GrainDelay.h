@@ -21,10 +21,9 @@
     GrainDelay.h
     Created: 12 Oct 2026
 
-    granular processor that also acts as a delay or as a wavetable synth, with
-    tape and digital recording quality modes, built on the open source "beads"
-    firmware DSP code by Emilie Gillet (MIT license, see
-    libs/eurorack/README.md)
+    granular processor that also acts as a delay, with tape and digital
+    recording quality modes, built on the open source "beads" firmware DSP code
+    by Emilie Gillet (MIT license, see libs/eurorack/README.md)
 
   ==============================================================================
 */
@@ -45,7 +44,6 @@
 namespace beads
 {
    class Processor;
-   class Synth;
 }
 
 class GrainDelay : public IAudioProcessor, public IDrawableModule, public IPulseReceiver, public IFloatSliderListener, public IDropdownListener
@@ -80,13 +78,11 @@ private:
    void ProcessBlock(const float* const* input, float* const* output, int blockSize);
 
    std::unique_ptr<beads::Processor> mProcessor;
-   std::unique_ptr<beads::Synth> mSynth;
    std::vector<uint8_t> mDelayBuffer;
    std::vector<uint16_t> mReverbBuffer;
    EurorackBlockProcessor mBlockProcessor;
    int mConfiguredMedia{ -1 };
    bool mConfiguredMono{ false };
-   bool mConfiguredSynthMode{ false };
    bool mSeedPending{ false };
    int mSeedGateSamples{ 0 };
    uint8_t mPreviousSeedFlags{ 0 };
@@ -101,7 +97,6 @@ private:
    bool mFreeze{ false };
    bool mMono{ false };
    bool mOnlyOnPulse{ false };
-   bool mSynthMode{ false };
    float mTimeRandom{ 0 };
    float mSizeRandom{ 0 };
    float mShapeRandom{ 0 };
@@ -119,7 +114,6 @@ private:
    Checkbox* mFreezeCheckbox{ nullptr };
    Checkbox* mMonoCheckbox{ nullptr };
    Checkbox* mOnlyOnPulseCheckbox{ nullptr };
-   Checkbox* mSynthModeCheckbox{ nullptr };
    FloatSlider* mTimeRandomSlider{ nullptr };
    FloatSlider* mSizeRandomSlider{ nullptr };
    FloatSlider* mShapeRandomSlider{ nullptr };

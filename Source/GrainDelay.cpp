@@ -32,7 +32,6 @@
 #include "UIControlMacros.h"
 
 #include "beads/dsp/processor.h"
-#include "beads/dsp/synth.h"
 
 #include <algorithm>
 
@@ -54,8 +53,6 @@ GrainDelay::GrainDelay()
    uint8_t* delayBuffers[3] = { mDelayBuffer.data(), mDelayBuffer.data() + 256 * 1024, mDelayBuffer.data() + 512 * 1024 };
    mProcessor = MakeEurorackObject<beads::Processor>();
    mProcessor->Init(delayBuffers, mReverbBuffer.data());
-   mSynth = MakeEurorackObject<beads::Synth>();
-   mSynth->Init(mReverbBuffer.data());
    Configure();
 }
 
@@ -74,10 +71,8 @@ void GrainDelay::CreateUIControls()
    FLOATSLIDER(mShapeSlider, "shape", &mShape, 0, 1);
    FLOATSLIDER(mPitchSlider, "pitch", &mPitch, -kMaxPitch, kMaxPitch);
    FLOATSLIDER(mDensitySlider, "density", &mDensity, -1, 1);
-   CHECKBOX(mFreezeCheckbox, "freeze", &mFreeze);
-   CHECKBOX(mMonoCheckbox, "mono", &mMono);
    CHECKBOX(mOnlyOnPulseCheckbox, "only on pulse", &mOnlyOnPulse);
-   CHECKBOX(mSynthModeCheckbox, "synth", &mSynthMode);
+   CHECKBOX(mFreezeCheckbox, "freeze", &mFreeze);
    UIBLOCK_NEWCOLUMN();
    FLOATSLIDER(mTimeRandomSlider, "time rnd", &mTimeRandom, -1, 1);
    FLOATSLIDER(mSizeRandomSlider, "size rnd", &mSizeRandom, -1, 1);
@@ -86,6 +81,7 @@ void GrainDelay::CreateUIControls()
    FLOATSLIDER(mFeedbackSlider, "feedback", &mFeedback, 0, 1);
    FLOATSLIDER(mDryWetSlider, "dry/wet", &mDryWet, 0, 1);
    FLOATSLIDER(mReverbSlider, "reverb", &mReverb, 0, 1);
+   CHECKBOX(mMonoCheckbox, "mono", &mMono);
    ENDUIBLOCK(mWidth, mHeight);
 
    mMediaSelector->AddLabel("dirty tape", beads::Processor::MEDIA_DIRTY_TAPE);
@@ -104,12 +100,11 @@ void GrainDelay::CreateUIControls()
 void GrainDelay::Configure()
 {
    mProcessor->Configure((beads::Processor::Media)std::clamp(mMedia, 0, 3), mMono);
-   float sampleRate = mSynthMode ? 48000.0f : mProcessor->sample_rate();
+   float sampleRate = mProcessor->sample_rate();
    int blockSize = std::min((int)sampleRate / kBlockRate, kMaxBlockSize);
    mBlockProcessor.Init(2, 2, sampleRate, blockSize);
    mConfiguredMedia = mMedia;
    mConfiguredMono = mMono;
-   mConfiguredSynthMode = mSynthMode;
 }
 
 void GrainDelay::Process(double time)
@@ -142,7 +137,7 @@ void GrainDelay::Process(double time)
 
    const float* inputs[2] = { GetBuffer()->GetChannel(0), GetBuffer()->GetChannel(inputRight) };
    float* outputs[2] = { gWorkBuffer, gWorkBuffer + bufferSize };
-   if (mMedia != mConfiguredMedia || mMono != mConfiguredMono || mSynthMode != mConfiguredSynthMode)
+   if (mMedia != mConfiguredMedia || mMono != mConfiguredMono)
       Configure();
    mBlockProcessor.Process(inputs, outputs, bufferSize, [this](const float* const* blockIn, float* const* blockOut, int blockSize)
                            {
@@ -221,10 +216,7 @@ void GrainDelay::ProcessBlock(const float* const* input, float* const* output, i
    mSeedPending = false;
    const stmlib::GateFlags* seedInput = mOnlyOnPulse ? seed : nullptr;
 
-   if (mSynthMode)
-      mSynth->Render(seedButtonState, seedInput, freeze, (beads::Synth::Resolution)std::clamp(mMedia, 0, 3), density, p, mix, out, blockSize);
-   else
-      mProcessor->Process(seedButtonState, seedInput, freeze, density, p, mix, in, out, blockSize);
+   mProcessor->Process(seedButtonState, seedInput, freeze, density, p, mix, in, out, blockSize);
 
    for (int i = 0; i < blockSize; ++i)
    {
@@ -253,7 +245,6 @@ void GrainDelay::DrawModule()
    mFreezeCheckbox->Draw();
    mMonoCheckbox->Draw();
    mOnlyOnPulseCheckbox->Draw();
-   mSynthModeCheckbox->Draw();
    mTimeRandomSlider->Draw();
    mSizeRandomSlider->Draw();
    mShapeRandomSlider->Draw();

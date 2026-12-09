@@ -2284,7 +2284,7 @@ texturizer~granular texture processor. records incoming audio into a buffer and 
 ~feedback~amount of output fed back into the buffer
 ~reverb~amount of reverb
 
-graindelay~granular processor that records incoming audio onto a simulated tape or digital buffer and plays it back as grains. it becomes a delay with size fully right, and a wavetable synth in "synth" mode. pulses trigger grains. (adapted from emilie gillet's "beads")
+graindelay~granular processor that records incoming audio onto a simulated tape or digital buffer and plays it back as grains. it becomes a delay with size fully right. pulses trigger grains. (adapted from emilie gillet's "beads")
 ~quality~recording quality. tape modes add saturation and wow and flutter, digital modes add quantization.
 ~time~position of the grains in the buffer, or delay time
 ~size~grain size. fully right gives a delay, and reversed grains on the left.
@@ -2294,7 +2294,6 @@ graindelay~granular processor that records incoming audio onto a simulated tape 
 ~freeze~stop recording incoming audio, to keep playing from the frozen buffer
 ~mono~record in mono, for a longer buffer
 ~only on pulse~only play grains when pulses arrive. density then chooses which pulses play a grain.
-~synth~ignore the input, and play grains from internal wavetables
 ~time rnd~randomization of time. right of center gives smooth random drift, left gives a random value for each grain.
 ~size rnd~randomization of size. right of center gives smooth random drift, left gives a random value for each grain.
 ~shape rnd~randomization of shape. right of center gives smooth random drift, left gives a random value for each grain.
