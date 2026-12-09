@@ -72,6 +72,9 @@ upstream:
   definitions without initializers.
 - `*/resources.*`: removed the empty (and unused) lookup tables, since MSVC
   doesn't allow zero-size arrays.
+- `*/dsp/fx/fx_engine.h`: `Clear()` fills the buffer with `T(0)` instead of
+  `0`, since MSVC warns about the int to float conversion where the template
+  is instantiated (in BespokeSynth's own sources, which build with `/WX`).
 - `grids/`: `pattern_generator.*` was rewritten as an instanceable class
   containing only the pattern evaluation logic. The original is a hardware
   singleton driven by the clock inputs. `resources.*` had their AVR
