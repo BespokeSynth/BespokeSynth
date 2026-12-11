@@ -83,43 +83,63 @@ struct Item<RESOLUTION_16_BIT, 2> {
   int16_t r;
 };
 
+// Two signed 12-bit values packed into 3 bytes. The original firmware used
+// int16_t bitfields with __attribute__((packed)), but MSVC ignores that
+// attribute (and won't let bitfields straddle their storage unit), which made
+// these items 4 bytes instead of 3, overflowing the delay memory banks. Slot 0
+// occupies the low 12 bits and slot 1 the high 12 bits, matching the layout
+// that GCC/Clang produced for the bitfield version.
+struct Packed12x2 {
+  inline int32_t get(int slot) const {
+    const uint32_t packed = uint32_t(bytes[0]) | (uint32_t(bytes[1]) << 8) |
+        (uint32_t(bytes[2]) << 16);
+    const uint32_t raw = (packed >> (slot * 12)) & 0xfff;
+    return static_cast<int32_t>(raw ^ 0x800) - 0x800;  // sign-extend
+  }
+  inline void set(int slot, int32_t value) {
+    const int shift = slot * 12;
+    uint32_t packed = uint32_t(bytes[0]) | (uint32_t(bytes[1]) << 8) |
+        (uint32_t(bytes[2]) << 16);
+    packed &= ~(uint32_t(0xfff) << shift);
+    packed |= (uint32_t(value) & 0xfff) << shift;
+    bytes[0] = uint8_t(packed);
+    bytes[1] = uint8_t(packed >> 8);
+    bytes[2] = uint8_t(packed >> 16);
+  }
+  uint8_t bytes[3];
+};
+
 template<>
 struct Item<RESOLUTION_12_BIT, 2> {
   void Store(int i, FloatFrame s) {
-    l = stmlib::Clip16(static_cast<int32_t>(s.l * 32768.0f)) >> 4;
-    r = stmlib::Clip16(static_cast<int32_t>(s.r * 32768.0f)) >> 4;
+    data.set(0, stmlib::Clip16(static_cast<int32_t>(s.l * 32768.0f)) >> 4);
+    data.set(1, stmlib::Clip16(static_cast<int32_t>(s.r * 32768.0f)) >> 4);
   }
   inline FloatFrame value(int i) const {
     FloatFrame result;
-    result.l = static_cast<float>(l) / 2048.0f;
-    result.r = static_cast<float>(r) / 2048.0f;
+    result.l = static_cast<float>(data.get(0)) / 2048.0f;
+    result.r = static_cast<float>(data.get(1)) / 2048.0f;
     return result;
   }
   enum { bundle_size = 1 };
-  int16_t l : 12;
-  int16_t r : 12;
-} __attribute__((packed));
+  Packed12x2 data;  // slot 0: l, slot 1: r
+};
 
 template<>
 struct Item<RESOLUTION_12_BIT, 1> {
   void Store(int i, FloatFrame s) {
-    int16_t lr = \
+    int32_t lr = \
         stmlib::Clip16(static_cast<int32_t>((s.l + s.r) * 16384.0f)) >> 4;
-    if (i) {
-      odd = lr;
-    } else {
-      even = lr;
-    }
+    data.set(i ? 0 : 1, lr);
   }
   inline FloatFrame value(int i) const {
     FloatFrame result;
-    result.l = result.r = static_cast<float>(i ? odd : even) / 2048.0f;
+    result.l = result.r = static_cast<float>(data.get(i ? 0 : 1)) / 2048.0f;
     return result;
   }
   enum { bundle_size = 2 };
-  int16_t odd : 12;
-  int16_t even : 12;
-} __attribute__((packed));
+  Packed12x2 data;  // slot 0: odd, slot 1: even
+};
 
 template<>
 struct Item<RESOLUTION_8_BIT, 1> {
@@ -152,6 +172,13 @@ struct Item<RESOLUTION_8_BIT, 2> {
   uint8_t l;
   uint8_t r;
 };
+
+static_assert(sizeof(Item<RESOLUTION_16_BIT, 1>) == 2, "unexpected item size");
+static_assert(sizeof(Item<RESOLUTION_16_BIT, 2>) == 4, "unexpected item size");
+static_assert(sizeof(Item<RESOLUTION_12_BIT, 1>) == 3, "unexpected item size");
+static_assert(sizeof(Item<RESOLUTION_12_BIT, 2>) == 3, "unexpected item size");
+static_assert(sizeof(Item<RESOLUTION_8_BIT, 1>) == 1, "unexpected item size");
+static_assert(sizeof(Item<RESOLUTION_8_BIT, 2>) == 2, "unexpected item size");
 
 enum Interpolation {
   INTERPOLATION_ZOH,
