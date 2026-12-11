@@ -85,6 +85,13 @@ message(STATUS "Build Type: ${CMAKE_BUILD_TYPE}")
 math(EXPR BESPOKE_BITNESS "${CMAKE_SIZEOF_VOID_P} * 8" OUTPUT_FORMAT DECIMAL)
 message(STATUS "Targeting ${BESPOKE_BITNESS} bit configuration")
 
+# older visual studios (2017, 2019) default to the 32 bit compiler even when targeting x64. its address space is too
+# small to map the precompiled header, which fails with C3859 "Failed to create virtual memory for PCH" and C1076
+# "internal heap limit reached", so ask for the 64 bit compiler unless a host was picked with -T host=...
+if(CMAKE_GENERATOR MATCHES "Visual Studio" AND NOT CMAKE_GENERATOR_TOOLSET MATCHES "host=")
+    list(APPEND CMAKE_VS_GLOBALS "PreferredToolArchitecture=x64")
+endif()
+
 # Global compile options
 add_compile_options(
     # Build with Multiple Processes on Visual Studio

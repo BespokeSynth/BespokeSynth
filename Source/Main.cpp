@@ -137,7 +137,10 @@ public:
       HWND hwnd = (HWND)this->mainWindow.get()->getWindowHandle();
 
       BOOL darkMode = Desktop::getInstance().isDarkModeActive();
-      DwmSetWindowAttribute((HWND)hwnd, DWMWINDOWATTRIBUTE::DWMWA_USE_IMMERSIVE_DARK_MODE, &darkMode, sizeof(darkMode));
+      // DWMWA_USE_IMMERSIVE_DARK_MODE (20) is only declared in windows sdk 10.0.22000+, so use its value directly to build
+      // with older sdks. windows versions that don't support it just ignore the call.
+      const DWMWINDOWATTRIBUTE kUseImmersiveDarkMode = (DWMWINDOWATTRIBUTE)20;
+      DwmSetWindowAttribute((HWND)hwnd, kUseImmersiveDarkMode, &darkMode, sizeof(darkMode));
       UpdateWindow(hwnd);
 #endif
    }
