@@ -580,20 +580,29 @@ void MidiController::MidiReceived(MidiMessageType messageType, int control, floa
       return;
    }
 
-   if (mBindMode && gHoveredUIControl && (GetKeyModifiers() == kModifier_Shift))
+   if (mBindMode)
    {
-      if (messageType == kMidiMessage_Control &&
-          mLayoutControls[GetLayoutControlIndexForMidi(messageType, control + 32)].m14BitMode)
+      IUIControl* hoverBindControl = nullptr;
+      if (gHoveredUIControl && (GetKeyModifiers() == kModifier_Shift))
+         hoverBindControl = gHoveredUIControl;
+      else if (TheSynth->GetTouchInterfaceHeldControl() != nullptr) //holding a control's name in the touch interface panel
+         hoverBindControl = TheSynth->GetTouchInterfaceHeldControl();
+
+      if (hoverBindControl)
       {
-         //this is the MSB half of a 14-bit message, do nothing and let the LSB half bind
-      }
-      else
-      {
-         AddControlConnection(messageType, control, channel, gHoveredUIControl);
-         sLastBoundControlTime = gTime;
-         sLastBoundUIControl = gHoveredUIControl;
-         sLastBoundUIControl->StartBeacon();
-         return;
+         if (messageType == kMidiMessage_Control &&
+             mLayoutControls[GetLayoutControlIndexForMidi(messageType, control + 32)].m14BitMode)
+         {
+            //this is the MSB half of a 14-bit message, do nothing and let the LSB half bind
+         }
+         else
+         {
+            AddControlConnection(messageType, control, channel, hoverBindControl);
+            sLastBoundControlTime = gTime;
+            sLastBoundUIControl = hoverBindControl;
+            sLastBoundUIControl->StartBeacon();
+            return;
+         }
       }
    }
 

@@ -118,6 +118,7 @@ public:
    bool IsInterfaceMode() const { return mTouchInteractionMode == TouchInteractionMode::Interface && !IsTouchInterfacePanelZoomed(); } //acts like click mode while zoomed
    bool IsTouchInterfacePanelShowing() const; //false while it's zoomed, since it isn't covering the canvas
    bool IsTouchInterfacePanelZoomed() const;
+   IUIControl* GetTouchInterfaceHeldControl() const; //control whose name is being held in the touch interface panel, for midi binding
    void CancelInterfaceTap() { mInterfaceTapModule = nullptr; }
    bool IsRepatchMode() const { return mTouchInteractionMode == TouchInteractionMode::Repatch; }
    void SetResamplingDeviceSampleRate(int rate) { mResamplingDeviceSampleRate = rate; } //0 when not resampling. may be called from the audio thread
