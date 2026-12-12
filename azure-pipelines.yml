@@ -131,9 +131,22 @@ jobs:
       # the mac build is a universal binary (every file compiled for arm64 and x86_64) on a slow 3 core runner, so
       # cache compiler output between runs with ccache. the top level CMakeLists.txt picks ccache up automatically
       # when it's on the path. this needs a Makefile/Ninja generator, ccache doesn't work with Xcode projects.
+      # ccache comes from its official release (a universal binary) rather than homebrew: homebrew no longer builds
+      # bottles for intel macs, so whenever a formula updates, brew builds it and its dependencies (llvm included)
+      # from source, which takes hours. ninja is already on the image.
       - bash: |
           set -e
-          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ninja ccache
+          command -v ninja >/dev/null || { echo "##vso[task.logissue type=error]ninja isn't on the build image"; exit 1; }
+          CCACHE_VERSION=4.14.4
+          CCACHE_SHA256=de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
+          CCACHE_INSTALL_DIR="$(Agent.TempDirectory)/ccache-bin"
+          mkdir -p "$CCACHE_INSTALL_DIR"
+          curl -fsSL --retry 3 -o ccache.tar.gz "https://github.com/ccache/ccache/releases/download/v$CCACHE_VERSION/ccache-$CCACHE_VERSION-darwin.tar.gz"
+          echo "$CCACHE_SHA256  ccache.tar.gz" | shasum -a 256 -c
+          tar xzf ccache.tar.gz -C "$CCACHE_INSTALL_DIR" --strip-components=1 "ccache-$CCACHE_VERSION-darwin/ccache"
+          rm ccache.tar.gz
+          "$CCACHE_INSTALL_DIR/ccache" --version | head -1
+          echo "##vso[task.prependpath]$CCACHE_INSTALL_DIR"
           echo "##vso[task.setvariable variable=CCACHE_DIR]$(Pipeline.Workspace)/ccache"
           echo "##vso[task.setvariable variable=CCACHE_BASEDIR]$(Build.SourcesDirectory)"
           echo "##vso[task.setvariable variable=CCACHE_MAXSIZE]5G"
