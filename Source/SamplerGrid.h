@@ -130,6 +130,8 @@ private:
    FloatSlider* mVolumeSlider{ nullptr };
    bool mEditMode{ false };
    Checkbox* mEditCheckbox{ nullptr };
+   bool mLoop{ false };
+   Checkbox* mLoopCheckbox{ nullptr };
    bool mDuplicate{ false };
    Checkbox* mDuplicateCheckbox{ nullptr };
 

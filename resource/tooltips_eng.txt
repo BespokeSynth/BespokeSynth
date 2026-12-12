@@ -885,6 +885,7 @@ samplergrid~record input onto pads, and play back the pads. intended to be used 
 ~vol~the output volume
 ~clear~when enabled, clears any pressed grid squares
 ~edit~enable controls to adjust recorded sample for last pressed grid square
+~loop~when enabled, loops the sample for as long as its grid square is held
 ~duplicate~what enabled, duplicates last pressed sample onto any pressed grid squares
 ~start~sample start
 ~end~sample end
