@@ -199,7 +199,7 @@ void SamplerGrid::OnGridButton(int x, int y, float velocity, IGridController* gr
       int gridSampleIdx = GridToIdx(x, y);
       if (mDuplicate)
       {
-         if (mEditSample)
+         if (mEditSample && mEditSample->mSampleLength > 0)
          {
             mGridSamples[gridSampleIdx].mHasSample = true;
             mGridSamples[gridSampleIdx].mSampleLength = mEditSample->mSampleLength;
@@ -378,7 +378,7 @@ void SamplerGrid::OnClicked(float x, float y, bool right)
    if (x >= mEditSampleX && x < mEditSampleX + mEditSampleWidth &&
        y >= mEditSampleY && y < mEditSampleY + mEditSampleHeight)
    {
-      if (mEditSample)
+      if (mEditSample && mEditSample->mSampleLength > 0)
       {
          //TODO(Ryan) multichannel
          ChannelBuffer temp(mEditSample->mSampleData + mEditSample->mSampleStart, mEditSample->mSampleEnd - mEditSample->mSampleStart);
