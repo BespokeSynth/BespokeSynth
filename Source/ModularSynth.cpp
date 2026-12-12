@@ -1973,6 +1973,13 @@ bool ModularSynth::IsTouchInterfacePanelZoomed() const
    return mTouchInterfacePanel != nullptr && mTouchInterfacePanel->IsShowing() && mTouchInterfacePanel->IsZoomed();
 }
 
+IUIControl* ModularSynth::GetTouchInterfaceHeldControl() const
+{
+   if (!IsTouchInterfacePanelShowing())
+      return nullptr;
+   return mTouchInterfacePanel->GetHeldLabelControl();
+}
+
 void ModularSynth::AddTouchListener(ITouchListener* listener)
 {
    if (!VectorContains(listener, mTouchListeners))

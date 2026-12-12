@@ -36,6 +36,8 @@
 #include "TextEntry.h"
 #include "ModulationChain.h"
 #include "INoteSource.h"
+#include <map>
+#include <tuple>
 
 #define MIDI_PITCH_BEND_CONTROL_NUM 999
 #define MIDI_PAGE_WIDTH 1000
@@ -391,6 +393,7 @@ private:
    void OnDeviceChanged();
    int GetLayoutControlIndexForCable(PatchCableSource* cable) const;
    int GetLayoutControlIndexForMidi(MidiMessageType type, int control) const;
+   bool HasMovedEnoughToBind(MidiMessageType messageType, int control, float value, int channel, IUIControl* target);
    std::string GetLayoutTooltip(int controlIndex);
    void UpdateControllerIndex();
    void LoadControllerLayout(std::string filename);
@@ -420,6 +423,13 @@ private:
    bool mUseNegativeEdge{ false }; // for midi toggle, accept on or off as a button press
    bool mSlidersDefaultToIncremental{ false };
    bool mBindMode{ false };
+   struct BindMotion //how far an input has moved while something is waiting to be bound
+   {
+      IUIControl* mTarget{ nullptr };
+      float mAnchor{ 0 }; //where an absolute input started
+      float mAccumulated{ 0 }; //total offset for an incremental input
+   };
+   std::map<std::tuple<int, int, int>, BindMotion> mBindMotion; //keyed by message type, control, channel
    Checkbox* mBindCheckbox{ nullptr };
    bool mTwoWay{ true };
    bool mSendTwoWayOnChange{ true };

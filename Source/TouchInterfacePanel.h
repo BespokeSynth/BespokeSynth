@@ -63,6 +63,7 @@ public:
    bool IsZoomed() const { return mIsZoomed; } //temporarily zoomed in on the module, to interact with it directly
    bool TestClick(float x, float y, bool right, bool testOnly = false) override;
    void DrawModuleHighlight() const; //draws on the canvas, rather than in the panel
+   IUIControl* GetHeldLabelControl() const; //the control whose name is being held, for midi binding. null if none
 
    //ITouchListener
    bool WantsTouch(float x, float y) override;
@@ -98,6 +99,7 @@ private:
       int mOrder{ 0 }; //higher for more recent touches
       bool mIsDragging{ false };
       bool mIsTooltip{ false }; //pressing on the control's name, rather than adjusting it
+      bool mIsTitleTooltip{ false }; //pressing on the module's name, with mControl as its enabled checkbox
       bool mIsModulatorTap{ false }; //might turn out to be a tap on a modulated control, if it doesn't move before it's released
       ofRectangle mDragTrack;
       ofVec2f mDragStart;
@@ -179,7 +181,8 @@ private:
    RoutingList mRoutingInputs; //previous modules in the signal chain
    RoutingList mRoutingOutputs; //next modules in the signal chain
    double mLastRoutingUpdateTime{ 0 };
-   ofRectangle mTitleRect; //where the module's name was last drawn, tappable to enable/disable the module
+   ofRectangle mTitleRect; //where the module's name was last drawn, holdable to show the module's tooltip
+   ofRectangle mTitleToggleRect; //the square around the enabled indicator, tappable to enable/disable the module
 
    //fixed size, since it's accessed while drawing
    std::array<Touch, kMaxTouches> mTouches;

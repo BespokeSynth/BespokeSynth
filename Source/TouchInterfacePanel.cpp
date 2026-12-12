@@ -480,7 +480,7 @@ Checkbox* TouchInterfacePanel::GetEnabledCheckbox() const
 
 bool TouchInterfacePanel::IsValidControl(IUIControl* control) const
 {
-   return control != nullptr && VectorContains(control, mControls);
+   return control != nullptr && (VectorContains(control, mControls) || control == GetEnabledCheckbox());
 }
 
 int TouchInterfacePanel::GetNumPages() const
@@ -856,10 +856,21 @@ void TouchInterfacePanel::Press(int touchId, float x, float y)
 
    if (Checkbox* enabledCheckbox = GetEnabledCheckbox())
    {
-      if (mTitleRect.contains(x, y))
+      if (mTitleToggleRect.contains(x, y))
       {
          enabledCheckbox->StartBeacon();
          enabledCheckbox->SetFromMidiCC(enabledCheckbox->GetValue() > 0 ? 0 : 1, NextBufferTime(false), SetValueMethod::Direct);
+         return;
+      }
+      if (mTitleRect.contains(x, y))
+      {
+         //hold on the name to see the module's tooltip, and to bind its enabled checkbox to midi
+         if (Touch* touch = FindFreeTouch())
+         {
+            AssignTouch(*touch, touchId, enabledCheckbox);
+            touch->mIsTooltip = true;
+            touch->mIsTitleTooltip = true;
+         }
          return;
       }
    }
@@ -1148,6 +1159,7 @@ void TouchInterfacePanel::DrawTitle()
    const float width = GetStringWidth(title, size) + kCircleSpace;
    float x = centerX - width / 2;
    mTitleRect = ofRectangle(x - kPadding, content.y, width + kPadding * 2, kHeaderHeight - 8);
+   mTitleToggleRect = ofRectangle();
 
    bool enabled = true;
    ofColor color = IDrawableModule::GetColor(mModule->GetModuleCategory());
@@ -1158,6 +1170,13 @@ void TouchInterfacePanel::DrawTitle()
       ofFill();
       ofSetColor(70, 70, 70, 180);
       ofRect(mTitleRect, 6);
+
+      //the square around the indicator is the toggle, the rest of the title is for holding
+      const float toggleSize = mTitleRect.height;
+      mTitleToggleRect = ofRectangle(mTitleRect.x, mTitleRect.y, kPadding + kCircleRadius * 2 + (kCircleSpace - kCircleRadius * 2) / 2, toggleSize);
+      mTitleToggleRect.width = MAX(mTitleToggleRect.width, toggleSize);
+      ofSetColor(50, 50, 50, 200);
+      ofRect(mTitleToggleRect, 6);
 
       //like the enabled indicator in a module's title bar
       ofSetColor(color * .3f, 255);
@@ -1346,6 +1365,19 @@ void TouchInterfacePanel::DrawControlVisualization()
    nvgFill(gNanoVG);
 }
 
+IUIControl* TouchInterfacePanel::GetHeldLabelControl() const
+{
+   const Touch* newest = nullptr;
+   for (const auto& touch : mTouches)
+   {
+      if (touch.mControl != nullptr && touch.mIsTooltip && (newest == nullptr || touch.mOrder > newest->mOrder))
+         newest = &touch;
+   }
+   if (newest == nullptr || !IsValidControl(newest->mControl))
+      return nullptr;
+   return newest->mControl;
+}
+
 //for the control whose name is being pressed
 void TouchInterfacePanel::DrawTooltip() const
 {
@@ -1357,6 +1389,31 @@ void TouchInterfacePanel::DrawTooltip() const
    }
    if (newest == nullptr)
       return;
+
+   const ofRectangle content = GetContentRect();
+
+   //bigger, to be readable at arm's length
+   Tooltip::Style style;
+   style.mFontSize = 18;
+   style.mPadding = 8;
+   style.mCornerRadius = 4;
+   style.mBackgroundAlpha = 240;
+   style.mMaxWidth = MIN(360, content.width - style.mPadding * 2);
+
+   if (newest->mIsTitleTooltip)
+   {
+      const std::string tooltip = TheTitleBar->GetHelpDisplay()->GetModuleTooltip(mModule);
+      if (tooltip.empty())
+         return;
+      const Tooltip::Layout layout = Tooltip::Measure(tooltip, style);
+
+      //below the title, since it's at the top of the screen
+      ofVec2f pos;
+      pos.x = ofClamp(mTitleRect.getCenter().x - layout.mSize.x / 2, content.x, content.getMaxX() - layout.mSize.x);
+      pos.y = mTitleRect.getMaxY() + 8;
+      Tooltip::DrawBox(tooltip, pos, layout, style);
+      return;
+   }
 
    int slot = -1;
    for (int i = 0; i < GetNumControlsPerPage(); ++i)
@@ -1370,15 +1427,6 @@ void TouchInterfacePanel::DrawTooltip() const
 
    const std::string tooltip = TheTitleBar->GetHelpDisplay()->GetUIControlTooltip(newest->mControl);
    const ofRectangle label = GetLabelRect(slot);
-   const ofRectangle content = GetContentRect();
-
-   //bigger, to be readable at arm's length
-   Tooltip::Style style;
-   style.mFontSize = 18;
-   style.mPadding = 8;
-   style.mCornerRadius = 4;
-   style.mBackgroundAlpha = 240;
-   style.mMaxWidth = MIN(360, content.width - style.mPadding * 2);
 
    const Tooltip::Layout layout = Tooltip::Measure(tooltip, style);
 

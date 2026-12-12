@@ -542,59 +542,46 @@ void MidiController::MidiReceived(MidiMessageType messageType, int control, floa
 
    mLastInput += ", value: " + ofToString(value, 2) + " (" + ofToString(rawValue) + "), channel: " + ofToString(channel);
 
+   //find out what we'd bind this input to, if anything
+   IUIControl* bindTarget = nullptr;
    if (mBindMode && gBindToUIControl)
+      bindTarget = gBindToUIControl;
+   else if (Push2Control::sBindToUIControl)
+      bindTarget = Push2Control::sBindToUIControl;
+   else if (ControlSurface::sBindToUIControl)
+      bindTarget = ControlSurface::sBindToUIControl;
+   else if (mBindMode && gHoveredUIControl && (GetKeyModifiers() == kModifier_Shift))
+      bindTarget = gHoveredUIControl;
+   else if (mBindMode && TheSynth->GetTouchInterfaceHeldControl() != nullptr) //holding a control's name in the touch interface panel
+      bindTarget = TheSynth->GetTouchInterfaceHeldControl();
+
+   if (bindTarget == nullptr)
    {
-      if (messageType == kMidiMessage_Control &&
-          mLayoutControls[GetLayoutControlIndexForMidi(messageType, control + 32)].m14BitMode)
-      {
-         //this is the MSB half of a 14-bit message, do nothing and let the LSB half bind
-      }
-      else
-      {
-         AddControlConnection(messageType, control, channel, gBindToUIControl);
-         sLastBoundControlTime = gTime;
-         sLastBoundUIControl = gBindToUIControl;
-         sLastBoundUIControl->StartBeacon();
+      mBindMotion.clear(); //start fresh the next time something is waiting to be bound
+   }
+   else if (messageType == kMidiMessage_Control &&
+            mLayoutControls[GetLayoutControlIndexForMidi(messageType, control + 32)].m14BitMode)
+   {
+      //this is the MSB half of a 14-bit message, do nothing and let the LSB half bind
+   }
+   else if (HasMovedEnoughToBind(messageType, control, value, channel, bindTarget))
+   {
+      AddControlConnection(messageType, control, channel, bindTarget);
+      sLastBoundControlTime = gTime;
+      sLastBoundUIControl = bindTarget;
+      sLastBoundUIControl->StartBeacon();
+      if (bindTarget == gBindToUIControl)
          gBindToUIControl = nullptr;
-         return;
-      }
-   }
-
-   if (Push2Control::sBindToUIControl)
-   {
-      AddControlConnection(messageType, control, channel, Push2Control::sBindToUIControl);
-      sLastBoundControlTime = gTime;
-      sLastBoundUIControl = Push2Control::sBindToUIControl;
-      sLastBoundUIControl->StartBeacon();
-      Push2Control::sBindToUIControl = nullptr;
+      if (bindTarget == Push2Control::sBindToUIControl)
+         Push2Control::sBindToUIControl = nullptr;
+      if (bindTarget == ControlSurface::sBindToUIControl)
+         ControlSurface::sBindToUIControl = nullptr;
+      mBindMotion.clear();
       return;
    }
-
-   if (ControlSurface::sBindToUIControl)
+   else
    {
-      AddControlConnection(messageType, control, channel, ControlSurface::sBindToUIControl);
-      sLastBoundControlTime = gTime;
-      sLastBoundUIControl = ControlSurface::sBindToUIControl;
-      sLastBoundUIControl->StartBeacon();
-      ControlSurface::sBindToUIControl = nullptr;
-      return;
-   }
-
-   if (mBindMode && gHoveredUIControl && (GetKeyModifiers() == kModifier_Shift))
-   {
-      if (messageType == kMidiMessage_Control &&
-          mLayoutControls[GetLayoutControlIndexForMidi(messageType, control + 32)].m14BitMode)
-      {
-         //this is the MSB half of a 14-bit message, do nothing and let the LSB half bind
-      }
-      else
-      {
-         AddControlConnection(messageType, control, channel, gHoveredUIControl);
-         sLastBoundControlTime = gTime;
-         sLastBoundUIControl = gHoveredUIControl;
-         sLastBoundUIControl->StartBeacon();
-         return;
-      }
+      return; //probably jitter, or the start of a deliberate movement. don't let it affect anything else while we're waiting to bind
    }
 
    for (auto i = mConnections.begin(); i != mConnections.end(); ++i)
@@ -2271,6 +2258,68 @@ int MidiController::GetLayoutControlIndexForCable(PatchCableSource* cable) const
          return i;
    }
    return -1;
+}
+
+//inputs have to move a little before binding, so that a jittery knob or fader doesn't bind by accident
+bool MidiController::HasMovedEnoughToBind(MidiMessageType messageType, int control, float value, int channel, IUIControl* target)
+{
+   if (messageType == kMidiMessage_Note || messageType == kMidiMessage_Program)
+      return true; //presses are deliberate
+
+   const float kBindThreshold = 5.0f / 127.0f; //in the 0-127 midi range
+
+   bool isIncremental = false;
+   if (messageType == kMidiMessage_Control)
+   {
+      int layoutControl = GetLayoutControlIndexForMidi(messageType, control);
+      if (layoutControl != -1)
+      {
+         isIncremental = mLayoutControls[layoutControl].mIncrementAmount != 0;
+
+         //the LSB half of a 14-bit message, combine it with the MSB half
+         if (mLayoutControls[layoutControl].m14BitMode && control - 32 >= 0)
+         {
+            int msb = GetLayoutControl(control - 32, kMidiMessage_Control).mLastValue * 127.0f;
+            int lsb = value * 127.0f;
+            value = ((msb << 7) + lsb) / 16383.0f;
+         }
+      }
+      else
+      {
+         isIncremental = mSlidersDefaultToIncremental;
+      }
+
+      for (const auto* connection : mConnections)
+      {
+         if (connection->mMessageType == messageType && connection->mControl == control && connection->mIncrementAmount != 0)
+            isIncremental = true;
+      }
+   }
+
+   BindMotion& motion = mBindMotion[std::make_tuple((int)messageType, control, channel)];
+   if (motion.mTarget != target)
+   {
+      motion.mTarget = target;
+      motion.mAnchor = value;
+      motion.mAccumulated = 0;
+      if (!isIncremental)
+         return false; //just note where the absolute value starts
+   }
+
+   float moved;
+   if (isIncremental)
+   {
+      //relative encoders send offsets from the midpoint, so add them up. signed, so that back-and-forth jitter cancels out
+      const float midpoint = ceil(127.0f / 2) / 127.0f;
+      motion.mAccumulated += value - midpoint;
+      moved = fabsf(motion.mAccumulated);
+   }
+   else
+   {
+      moved = fabsf(value - motion.mAnchor);
+   }
+
+   return moved >= kBindThreshold - .0001f;
 }
 
 int MidiController::GetLayoutControlIndexForMidi(MidiMessageType type, int control) const
