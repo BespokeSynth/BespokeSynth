@@ -880,7 +880,7 @@ send~duplicate a signal and send it to a second destination
 
 
 
-samplergrid~record input onto pads, and play back the pads. intended to be used with an 64-pad grid controller.
+samplergrid~record input onto pads, and play back the pads. drop a sample onto a pad to load it. intended to be used with an 64-pad grid controller.
 ~passthrough~should the incoming audio pass through to the output?
 ~vol~the output volume
 ~clear~when enabled, clears any pressed grid squares
