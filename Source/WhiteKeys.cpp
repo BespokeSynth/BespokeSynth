@@ -34,7 +34,6 @@ WhiteKeys::WhiteKeys()
 
 void WhiteKeys::DrawModule()
 {
-
    if (Minimized() || IsVisible() == false)
       return;
 }
@@ -69,8 +68,7 @@ void WhiteKeys::PlayNote(NoteMessage note)
 
    if (degree != -1)
    {
-      note.pitch = TheScale->GetPitchFromTone(degree);
-      note.pitch += octave * TheScale->GetPitchesPerOctave();
+      note.pitch = TheScale->GetPitchFromTone(degree + octave * 7);
       PlayNoteOutput(note);
    }
 }
