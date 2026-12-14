@@ -49,6 +49,7 @@ void SamplerGrid::CreateUIControls()
    mVolumeSlider = new FloatSlider(this, "vol", mPassthroughCheckbox, kAnchor_Below, 90, 15, &mVolume, 0, 2);
    mClearCheckbox = new Checkbox(this, "clear", mVolumeSlider, kAnchor_Below, &mClear);
    mEditCheckbox = new Checkbox(this, "edit", mClearCheckbox, kAnchor_Below, &mEditMode);
+   mLoopCheckbox = new Checkbox(this, "loop", mEditCheckbox, kAnchor_Right, &mLoop);
    mDuplicateCheckbox = new Checkbox(this, "duplicate", mEditCheckbox, kAnchor_Below, &mDuplicate);
    mEditStartSlider = new IntSlider(this, "start", mEditSampleX, mEditSampleY + mEditSampleHeight + 1, mEditSampleWidth, 15, &mDummyInt, 0, 1);
    mEditEndSlider = new IntSlider(this, "end", mEditStartSlider, kAnchor_Below, mEditSampleWidth, 15, &mDummyInt, 0, 1);
@@ -112,11 +113,13 @@ void SamplerGrid::Process(double time)
       {
          GridSample& sample = mGridSamples[j];
          float rampVal = sample.mRamp.Value(time);
+         if (mLoop && rampVal > 0 && sample.mPlayhead >= sample.mSampleEnd)
+            sample.mPlayhead = sample.mSampleStart;
          if (rampVal > 0 && sample.mPlayhead < sample.mSampleEnd)
          {
             gWorkBuffer[i] += sample.mSampleData[sample.mPlayhead] * rampVal * volSq;
             ++sample.mPlayhead;
-            if (sample.mRamp.Target(time) == 1 &&
+            if (!mLoop && sample.mRamp.Target(time) == 1 &&
                 sample.mPlayhead + SAMPLE_RAMP_MS / gInvSampleRateMs >= sample.mSampleEnd)
                sample.mRamp.Start(time, 0, time + SAMPLE_RAMP_MS);
          }
@@ -197,7 +200,7 @@ void SamplerGrid::OnGridButton(int x, int y, float velocity, IGridController* gr
    if (y < mRows && x < mCols)
    {
       int gridSampleIdx = GridToIdx(x, y);
-      if (mDuplicate)
+      if (mDuplicate && bOn)
       {
          if (mEditSample && mEditSample->mSampleLength > 0)
          {
@@ -309,6 +312,7 @@ void SamplerGrid::DrawModule()
    mPassthroughCheckbox->Draw();
    mVolumeSlider->Draw();
    mEditCheckbox->Draw();
+   mLoopCheckbox->Draw();
    mClearCheckbox->Draw();
    mGrid->Draw();
    mGridControlTarget->Draw();
