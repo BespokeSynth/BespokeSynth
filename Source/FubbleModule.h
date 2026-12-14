@@ -76,7 +76,8 @@ public:
 
    void SaveState(FileStreamOut& out) override;
    void LoadState(FileStreamIn& in, int rev) override;
-   int GetModuleSaveStateRev() const override { return 3; }
+   static constexpr int kModuleSaveStateRev = 3;
+   int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
 
    //IPatchable
    void PostRepatch(PatchCableSource* cableSource, bool fromUserClick) override;

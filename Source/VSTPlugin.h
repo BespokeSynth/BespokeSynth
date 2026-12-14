@@ -118,7 +118,8 @@ public:
    virtual void SetUpFromSaveData() override;
    void SaveState(FileStreamOut& out) override;
    void LoadState(FileStreamIn& in, int rev) override;
-   int GetModuleSaveStateRev() const override { return 5; }
+   static constexpr int kModuleSaveStateRev = 5;
+   int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
    //embedded plugin UIs can be resized, unless the plugin's editor has a fixed size
    bool IsResizable() const override { return mEmbedUI && !EmbeddedSizeIsFixed(); }
    //the editor doesn't exist yet at load time, so this depends only on mEmbedUI, which LoadState reads before the base state

@@ -357,7 +357,8 @@ public:
 
    void SaveState(FileStreamOut& out) override;
    void LoadState(FileStreamIn& in, int rev) override;
-   int GetModuleSaveStateRev() const override { return 1; }
+   static constexpr int kModuleSaveStateRev = 1;
+   int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
 
    static std::string GetDefaultTooltip(MidiMessageType type, int control);
 

@@ -35,8 +35,15 @@ public:
    EffectFactory();
    IAudioEffect* MakeEffect(std::string type);
    std::vector<std::string> GetSpawnableEffects();
+   int GetEffectSaveStateRev(std::string type); //-1 for effects that don't save extra state or aren't registered
 
 private:
-   void Register(std::string type, CreateEffectFn creator);
-   std::map<std::string, CreateEffectFn> mFactoryMap;
+   struct EffectInfo
+   {
+      CreateEffectFn mCreatorFn{ nullptr };
+      int mSaveStateRev{ -1 };
+   };
+
+   void Register(std::string type, CreateEffectFn creator, int saveStateRev);
+   std::map<std::string, EffectInfo> mFactoryMap;
 };

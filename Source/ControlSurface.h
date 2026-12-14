@@ -95,7 +95,8 @@ public:
    void LoadState(FileStreamIn& in, int rev) override;
    void PostLoadState() override;
    void SaveLayout(ofxJSONElement& moduleInfo) override;
-   int GetModuleSaveStateRev() const override { return 3; }
+   static constexpr int kModuleSaveStateRev = 3;
+   int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
 
    static IUIControl* sBindToUIControl;
 

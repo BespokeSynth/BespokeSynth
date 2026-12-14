@@ -152,7 +152,8 @@ public:
    void SaveState(FileStreamOut& out) override;
    void LoadState(FileStreamIn& in, int rev) override;
    bool LoadOldControl(FileStreamIn& in, std::string& oldName) override;
-   int GetModuleSaveStateRev() const override { return 3; }
+   static constexpr int kModuleSaveStateRev = 3;
+   int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
 
    bool IsEnabled() const override { return mEnabled; }
 

@@ -51,7 +51,8 @@ public:
    void SaveLayout(ofxJSONElement& moduleInfo) override;
    void SaveState(FileStreamOut& out) override;
    void LoadState(FileStreamIn& in, int rev) override;
-   int GetModuleSaveStateRev() const override { return 0; }
+   static constexpr int kModuleSaveStateRev = 0;
+   int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
    std::vector<IUIControl*> ControlsToNotSetDuringLoadState() const override;
 
    bool IsEnabled() const override { return true; }

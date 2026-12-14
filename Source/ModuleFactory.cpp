@@ -301,9 +301,9 @@
 
 #include "PulseRouter.h"
 
-#define REGISTER(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, false, false, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses());
-#define REGISTER_HIDDEN(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, true, false, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses());
-#define REGISTER_EXPERIMENTAL(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, false, true, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses());
+#define REGISTER(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, false, false, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses(), class ::kModuleSaveStateRev);
+#define REGISTER_HIDDEN(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, true, false, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses(), class ::kModuleSaveStateRev);
+#define REGISTER_EXPERIMENTAL(class, name, type) Register(#name, &(class ::Create), &(class ::CanCreate), type, false, true, class ::AcceptsAudio(), class ::AcceptsNotes(), class ::AcceptsPulses(), class ::kModuleSaveStateRev);
 
 ModuleFactory::ModuleFactory()
 {
@@ -590,7 +590,7 @@ ModuleFactory::ModuleFactory()
    REGISTER_HIDDEN(MultitrackRecorderTrack, multitrackrecordertrack, kModuleCategory_Audio);
 }
 
-void ModuleFactory::Register(std::string type, CreateModuleFn creator, CanCreateModuleFn canCreate, ModuleCategory moduleCategory, bool hidden, bool experimental, bool canReceiveAudio, bool canReceiveNotes, bool canReceivePulses)
+void ModuleFactory::Register(std::string type, CreateModuleFn creator, CanCreateModuleFn canCreate, ModuleCategory moduleCategory, bool hidden, bool experimental, bool canReceiveAudio, bool canReceiveNotes, bool canReceivePulses, int saveStateRev)
 {
    ModuleInfo moduleInfo;
    moduleInfo.mCreatorFn = creator;
@@ -601,6 +601,7 @@ void ModuleFactory::Register(std::string type, CreateModuleFn creator, CanCreate
    moduleInfo.mCanReceiveAudio = canReceiveAudio;
    moduleInfo.mCanReceiveNotes = canReceiveNotes;
    moduleInfo.mCanReceivePulses = canReceivePulses;
+   moduleInfo.mSaveStateRev = saveStateRev;
    mFactoryMap[type] = moduleInfo;
 }
 
@@ -610,9 +611,22 @@ IDrawableModule* ModuleFactory::MakeModule(std::string type)
    if (moduleInfo != mFactoryMap.end())
    {
       if (moduleInfo->second.mCanCreateFn())
-         return moduleInfo->second.mCreatorFn();
+      {
+         IDrawableModule* module = moduleInfo->second.mCreatorFn();
+         //catches a module that overrides GetModuleSaveStateRev() without also declaring kModuleSaveStateRev (or the other way around)
+         assert(module == nullptr || module->GetModuleSaveStateRev() == moduleInfo->second.mSaveStateRev);
+         return module;
+      }
    }
    return nullptr;
+}
+
+int ModuleFactory::GetModuleSaveStateRev(std::string typeName)
+{
+   auto moduleInfo = mFactoryMap.find(typeName);
+   if (moduleInfo != mFactoryMap.end())
+      return moduleInfo->second.mSaveStateRev;
+   return -1;
 }
 
 std::vector<ModuleFactory::Spawnable> ModuleFactory::GetSpawnableModules(ModuleCategory moduleCategory)

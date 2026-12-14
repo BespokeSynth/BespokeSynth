@@ -82,7 +82,8 @@ public:
    void SaveState(FileStreamOut& out) override;
    void LoadState(FileStreamIn& in, int rev) override;
    void SaveLayout(ofxJSONElement& moduleInfo) override;
-   int GetModuleSaveStateRev() const override { return 1; }
+   static constexpr int kModuleSaveStateRev = 1;
+   int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
 
    int GetGridControllerOption1Control() const override;
    int GetGridControllerOption2Control() const override;
