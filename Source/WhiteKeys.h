@@ -37,8 +37,6 @@ public:
    static bool AcceptsNotes() { return true; }
    static bool AcceptsPulses() { return false; }
 
-   void CreateUIControls() override;
-
    void SetEnabled(bool enabled) override { mEnabled = enabled; }
 
    //INoteReceiver
@@ -57,9 +55,6 @@ private:
    void GetModuleDimensions(float& width, float& height) override
    {
       width = 110;
-      height = 21;
+      height = 0;
    }
-
-   bool mContinuous{ false };
-   Checkbox* mContinuousCheckbox{ nullptr };
 };
