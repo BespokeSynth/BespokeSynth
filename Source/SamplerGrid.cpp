@@ -317,20 +317,27 @@ void SamplerGrid::DrawModule()
    mGrid->Draw();
    mGridControlTarget->Draw();
 
+   ofVec2f gridPos = mGrid->GetPosition(K(local));
+   ofVec2f gridSize = mGrid->IClickable::GetDimensions();
+
+   //find the pad that a held sample would land on. uses ints because SampleDropped() does, so the highlight always matches
+   int mouseX = TheSynth->GetMouseX(GetOwningContainer()) - GetPosition().x;
+   int mouseY = TheSynth->GetMouseY(GetOwningContainer()) - GetPosition().y;
+   bool canDrop = TheSynth->GetHeldSample() != nullptr && TheSynth->GetModuleAtCursor() == this && mGrid->TestClick(mouseX, mouseY, false, K(testOnly));
+   GridCell dropCell = mGrid->GetGridCellAt(mouseX - gridPos.x, mouseY - gridPos.y);
+
    ofPushStyle();
-   ofSetColor(255, 255, 255, 100);
    ofFill();
    for (int x = 0; x < mCols; ++x)
    {
       for (int y = 0; y < mRows; ++y)
       {
-         int idx = GridToIdx(x, y);
-         if (mGridSamples[idx].mHasSample)
+         bool isDropPad = canDrop && x == dropCell.mCol && y == dropCell.mRow;
+         if (isDropPad || mGridSamples[GridToIdx(x, y)].mHasSample)
          {
+            ofSetColor(255, 255, 255, isDropPad ? 220 : 100);
             ofVec2f cellPos = mGrid->GetCellPosition(x, y);
-            ofVec2f gridSize = mGrid->IClickable::GetDimensions();
-            ofVec2f gridPos = mGrid->IClickable::GetPosition();
-            ofRect(gridPos.x + cellPos.x, gridPos.y + cellPos.y, gridSize.x / mCols, gridSize.y / mCols);
+            ofRect(gridPos.x + cellPos.x, gridPos.y + cellPos.y, gridSize.x / mCols, gridSize.y / mRows);
          }
       }
    }
@@ -413,6 +420,13 @@ void SamplerGrid::SampleDropped(int x, int y, Sample* sample)
    if (numSamples <= 0)
       return;
 
+   if (mGrid->TestClick(x, y, false, K(testOnly))) //dropped onto a pad, so load into that one instead of the last pressed one
+   {
+      ofVec2f gridPos = mGrid->GetPosition(K(local));
+      GridCell cell = mGrid->GetGridCellAt(x - gridPos.x, y - gridPos.y);
+      mEditSample = &mGridSamples[GridToIdx(cell.mCol, cell.mRow)];
+   }
+
    if (mEditSample == nullptr)
       return;
 
@@ -427,6 +441,7 @@ void SamplerGrid::SampleDropped(int x, int y, Sample* sample)
       mEditSample->mSampleData[i] = sample->Data()->GetChannel(0)[i];
 
    SetEditSample(mEditSample); //refresh
+   UpdateLights();
 }
 
 void SamplerGrid::LoadLayout(const ofxJSONElement& moduleInfo)
