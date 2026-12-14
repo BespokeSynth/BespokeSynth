@@ -100,7 +100,8 @@ public:
    void SetUpFromSaveData() override;
    void SaveState(FileStreamOut& out) override;
    void LoadState(FileStreamIn& in, int rev) override;
-   int GetModuleSaveStateRev() const override { return 2; }
+   static constexpr int kModuleSaveStateRev = 2;
+   int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
    std::vector<IUIControl*> ControlsToIgnoreInSaveState() const override;
 
    bool IsEnabled() const override { return mEnabled; }

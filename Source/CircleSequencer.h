@@ -108,7 +108,8 @@ public:
    bool ShouldSerializeForSnapshot() const override { return true; }
    void SaveSnapshotData(FileStreamOut& out, int snapshotIndex) override;
    void LoadSnapshotData(FileStreamIn& in, int snapshotIndex) override;
-   int GetModuleSaveStateRev() const override { return 1; }
+   static constexpr int kModuleSaveStateRev = 1;
+   int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
    virtual void LoadLayout(const ofxJSONElement& moduleInfo) override;
    virtual void SetUpFromSaveData() override;
 

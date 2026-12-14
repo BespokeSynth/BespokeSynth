@@ -84,6 +84,7 @@ public:
       bool mCanReceiveAudio{ false };
       bool mCanReceiveNotes{ false };
       bool mCanReceivePulses{ false };
+      int mSaveStateRev{ -1 };
    };
 
    IDrawableModule* MakeModule(std::string type);
@@ -92,6 +93,7 @@ public:
    ModuleCategory GetModuleCategory(std::string typeName);
    ModuleCategory GetModuleCategory(Spawnable spawnable);
    ModuleInfo GetModuleInfo(std::string typeName);
+   int GetModuleSaveStateRev(std::string typeName); //-1 for types that don't save extra state or aren't registered
    bool IsExperimental(std::string typeName);
    static bool IsMutablePort(const std::string& typeName);
    static void GetPrefabs(std::vector<Spawnable>& prefabs);
@@ -104,7 +106,7 @@ public:
    static constexpr const char* kEffectChainSuffix = "[effectchain]";
 
 private:
-   void Register(std::string type, CreateModuleFn creator, CanCreateModuleFn canCreate, ModuleCategory moduleCategory, bool hidden, bool experimental, bool canReceiveAudio, bool canReceiveNotes, bool canReceivePulses);
+   void Register(std::string type, CreateModuleFn creator, CanCreateModuleFn canCreate, ModuleCategory moduleCategory, bool hidden, bool experimental, bool canReceiveAudio, bool canReceiveNotes, bool canReceivePulses, int saveStateRev);
 
    std::map<std::string, ModuleInfo> mFactoryMap;
 };

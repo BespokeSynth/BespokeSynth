@@ -192,7 +192,8 @@ public:
    virtual void SaveState(FileStreamOut& out);
    virtual void LoadState(FileStreamIn& in, int rev);
    int LoadModuleSaveStateRev(FileStreamIn& in);
-   virtual int GetModuleSaveStateRev() const { return -1; }
+   static constexpr int kModuleSaveStateRev = -1;
+   virtual int GetModuleSaveStateRev() const { return kModuleSaveStateRev; }
    virtual void PostLoadState() {}
    virtual bool ShouldSerializeForSnapshot() const { return false; }
    virtual void SaveSnapshotData(FileStreamOut& out, int snapshotIndex) {}
