@@ -14,10 +14,10 @@ class midicontroller:
    Direct: ...
    SetValueOnRelease: ...
    Default: ...
-   def set_connection(this, messageType, control, controlPath, controlType = Default, value = 0, channel = -1, page=0, midi_off=0, midi_on = 127, scale = false, blink = false, increment = 0, twoway = true, feedbackControl = -1, isPageless = false):
+   def set_connection(this, messageType, control, controlPath, controlType = Default, value = 0, channel = -1, page=0, midi_off=0, midi_on = 127, scale = False, blink = False, increment = 0, twoway = True, feedbackControl = -1, isPageless = False):
       pass
 
-   def send_note(this, pitch, velocity, forceNoteOn = false, channel = -1, page = 0):
+   def send_note(this, pitch, velocity, forceNoteOn = False, channel = -1, page = 0):
       pass
 
    def send_cc(this, ctl, value, channel = -1, page = 0):

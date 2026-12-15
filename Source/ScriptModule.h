@@ -79,7 +79,8 @@ public:
    void ClearContext();
    bool IsScriptTrusted() const { return !mIsScriptUntrusted; }
 
-   void RunCode(double time, std::string code, bool hasReturnValue = false);
+   //returns false if the code raised an exception. isScriptRun is for running the script's own text (as opposed to a callback): a failure there halts callbacks until the script runs cleanly again
+   bool RunCode(double time, std::string code, bool hasReturnValue = false, bool isScriptRun = false);
 
    void OnPulse(double time, float velocity, int flags) override;
    void ButtonClicked(ClickButton* button, double time) override;
@@ -194,6 +195,7 @@ private:
 
    std::array<double, 20> mScheduledPulseTimes{};
    std::string mLastError;
+   bool mScriptHalted{ false }; //the script's own text failed to run, so its callbacks may not exist: don't call them until it runs cleanly
    size_t mScriptModuleIndex;
    std::string mLastRunLiteralCode;
    int mNextLineToExecute{ -1 };

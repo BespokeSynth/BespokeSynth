@@ -327,6 +327,7 @@ public:
    void SetStartupSaveStateFile(std::string bskPath);
    void OpenSaveStateFile(std::string bskPath); //loads now if we're running, or at startup if we're not yet
    void SaveCurrentState();
+   void SaveStateToFile(std::string file) { SaveState(file, false); } //queued: written once the next frame is drawn
    void SaveStatePopup();
    void LoadStatePopup();
    void ToggleQuickSpawn();

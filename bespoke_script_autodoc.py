@@ -106,6 +106,7 @@ for line in lines:
                      defaultValue = m.group(2)
                      if "_" in defaultValue:
                         defaultValue = re.sub('^ = .*?_', ' = ', defaultValue)
+                     defaultValue = re.sub(r"\bfalse\b", "False", re.sub(r"\btrue\b", "True", defaultValue)) #C++ bools as python
                      defaultList.append(m.group(1)+defaultValue)
                      replaceInStubLine(currentModule, -2, m.group(1), m.group(1)+defaultValue)
                if defaultList != []:

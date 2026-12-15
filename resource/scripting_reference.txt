@@ -37,7 +37,21 @@ globals:
       example: bespoke.set_background_text('"' + '"\n"'.join(bespoke.get_controls("transport")) + '"', 14, 0, 50, 1, 1, 1)
    bespoke.random(seed, index)
    bespoke.get_modules()
-   bespoke.get_controls(path)
+   bespoke.get_controls(path, include_hidden)
+      optional: include_hidden = False
+      returns the full paths of a module's controls. hidden controls are left out unless include_hidden is True
+      example: bespoke.get_controls("oscillator")
+   bespoke.get_control_info(path)
+      returns a dict describing a control: path, name, type, value, display_value, min, max, visible, plus "options" (list of {label, value}) for dropdowns and radio buttons and "text" for text entries. raises KeyError if there's no such control
+      example: bespoke.get_control_info("oscillator~osc")
+   bespoke.load_state(path)
+      loads a savestate (.bsk). this happens after the current script call finishes, and replaces every module, including the script that called it. relative paths are relative to the data folder
+      example: bespoke.load_state("savestate/mysong.bsk")
+   bespoke.save_state(path)
+      saves the current state to a .bsk file and returns the path it saves to. the file is written once the next frame is drawn (to capture its screenshot), not immediately. relative paths are relative to the data folder
+      example: bespoke.save_state("savestate/mysong.bsk")
+   bespoke.get_savestate_path()
+      returns the path of the savestate that was last loaded or saved, or an empty string if there isn't one
    bespoke.location_recall(location)
       move to saved location (0-255). "1" - "9" match the minimap and function key shortcuts: SHIFT+"1" - "9"
       example: bespoke.location_recall("1")
@@ -60,12 +74,20 @@ script-relative:
       optional: pan = 0, output_index = 0
    me.get(path)
       example: pulsewidth = me.get("oscillator~pulsewidth")
+      raises KeyError if there's no control at that path
    me.set(path, value)
       example: me.set("oscillator~pw", .2)
    me.get_text(path)
+      returns a text entry's text, or the label of a dropdown or radio button's current choice
       example: comment = me.get_text("comment~comment")
+      example: waveform = me.get_text("oscillator~osc")
    me.set_text(path, text)
+      sets a text entry's text, or picks a dropdown or radio button choice by its label
       example: me.set_text("comment~comment", "hello!")
+      example: me.set_text("oscillator~osc", "saw")
+   me.get_control_info(path)
+      returns a dict describing a control: path, name, type, value, display_value, min, max, visible, plus "options" (list of {label, value}) for dropdowns and radio buttons and "text" for text entries
+      example: me.get_control_info("oscillator~osc")["options"]
    me.schedule_set(delay, path, value)
    me.get_path_prefix()
       returns prefix if script is run in prefab (example: prefab~), or return empty string if run on main screen
@@ -160,10 +182,10 @@ import midicontroller
       midicontroller.get(path)
    instance:
       m.set_connection(messageType, control, controlPath, controlType, value, channel, page, midi_off, midi_on, scale, blink, increment, twoway, feedbackControl, isPageless)
-         optional: controlType = Default, value = 0, channel = -1, page=0, midi_off=0, midi_on = 127, scale = false, blink = false, increment = 0, twoway = true, feedbackControl = -1, isPageless = false
+         optional: controlType = Default, value = 0, channel = -1, page=0, midi_off=0, midi_on = 127, scale = False, blink = False, increment = 0, twoway = True, feedbackControl = -1, isPageless = False
          example: m.set_connection(m.Control, 32, "oscillator~pw"), or m.set_connection(m.Note, 10, "oscillator~osc", m.SetValue, 2)
       m.send_note(pitch, velocity, forceNoteOn, channel, page)
-         optional: forceNoteOn = false, channel = -1, page = 0
+         optional: forceNoteOn = False, channel = -1, page = 0
       m.send_cc(ctl, value, channel, page)
          optional: channel = -1, page = 0
       m.send_program_change(program, channel, page)
@@ -303,8 +325,29 @@ import module
       m.get_name()
       m.delete()
       m.set(path, value)
+         paths can reach into child modules, like "freeverb~room size" on an effectchain. raises KeyError if there's no such control
       m.get(path)
       m.adjust(path, amount)
+      m.get_text(path)
+         returns a text entry's text, or the label of a dropdown or radio button's current choice
+         example: m = module.get("oscillator"); waveform = m.get_text("osc")
+      m.set_text(path, text)
+         sets a text entry's text, or picks a dropdown or radio button choice by its label. raises ValueError listing the options if the label isn't one
+         example: m = module.get("oscillator"); m.set_text("osc", "saw")
+      m.get_type()
+         returns the module's type, as it appears in the spawn menu
+         example: module.get("filter").get_type()   # "biquad"
+      m.get_path()
+      m.get_controls(include_hidden)
+         optional: include_hidden = False
+         returns the names of this module's controls, relative to the module, so they can be passed to get() and set(). child modules' controls are included, like "freeverb~room size". hidden controls are left out unless include_hidden is True
+      m.get_control_info(path)
+         returns a dict describing a control: path, name, type, value, display_value, min, max, visible, plus "options" (list of {label, value}) for dropdowns and radio buttons and "text" for text entries
+         example: module.get("oscillator").get_control_info("osc")["options"]
+      m.get_level(seconds)
+         optional: seconds = 0.05
+         measures the module's audio output over the last "seconds" (at most 0.1). returns a dict: "peak" and "rms" (linear, loudest channel) plus per-channel lists "channel_peak" and "channel_rms"
+         example: module.get("output").get_level()["peak"]
       m.set_focus(zoom)
          description: zoom = 0: zoom module to full screen, zoom = 0.1 - 8: zoom to specified zoomlevel
          example: ns = me.get("notesequencer"); ns.set_focus(2)
