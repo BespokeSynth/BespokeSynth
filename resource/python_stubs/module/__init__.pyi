@@ -55,6 +55,27 @@ class module:
    def adjust(this, path, amount):
       pass
 
+   def get_text(this, path):
+      pass
+
+   def set_text(this, path, text):
+      pass
+
+   def get_type(this, ):
+      pass
+
+   def get_path(this, ):
+      pass
+
+   def get_controls(this, include_hidden = False):
+      pass
+
+   def get_control_info(this, path):
+      pass
+
+   def get_level(this, seconds = 0.05):
+      pass
+
    def set_focus(this, zoom):
       pass
 

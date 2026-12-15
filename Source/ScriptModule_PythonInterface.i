@@ -48,6 +48,14 @@
 #include "Amplifier.h"
 #include "SessionOrganizer.h"
 #include "TrackOrganizer.h"
+#include "Slider.h"
+#include "Checkbox.h"
+#include "DropdownList.h"
+#include "RadioButton.h"
+#include "ClickButton.h"
+#include "TextEntry.h"
+#include "UIGrid.h"
+#include "IAudioSource.h"
 
 #include "leathers/push"
 #include "leathers/unused-value"
@@ -58,6 +66,181 @@
 
 namespace py = pybind11;
 using namespace pybind11::literals;
+
+namespace
+{
+   std::string GetControlType(IUIControl* control)
+   {
+      if (dynamic_cast<FloatSlider*>(control))
+         return "float_slider";
+      if (dynamic_cast<IntSlider*>(control))
+         return "int_slider";
+      if (dynamic_cast<Checkbox*>(control))
+         return "checkbox";
+      if (dynamic_cast<DropdownList*>(control))
+         return "dropdown";
+      if (dynamic_cast<RadioButton*>(control))
+         return "radio";
+      if (dynamic_cast<ClickButton*>(control))
+         return "button";
+      if (dynamic_cast<TextEntry*>(control))
+         return "text_entry";
+      if (dynamic_cast<UIGrid*>(control))
+         return "grid";
+      return "other";
+   }
+
+   //the labeled choices of a dropdown or radio button, as (label, value). empty for other controls
+   std::vector<std::pair<std::string, int>> GetControlOptions(IUIControl* control)
+   {
+      std::vector<std::pair<std::string, int>> options;
+      if (auto* dropdown = dynamic_cast<DropdownList*>(control))
+      {
+         for (int i = 0; i < dropdown->GetNumValues(); ++i)
+            options.emplace_back(dropdown->GetElement(i).mLabel, dropdown->GetElement(i).mValue);
+      }
+      else if (auto* radio = dynamic_cast<RadioButton*>(control))
+      {
+         for (int i = 0; i < radio->GetNumValues(); ++i)
+            options.emplace_back(radio->GetElement(i).mLabel, radio->GetElement(i).mValue);
+      }
+      return options;
+   }
+
+   py::dict GetControlInfo(IUIControl* control)
+   {
+      py::dict info;
+      info["path"] = control->Path();
+      info["name"] = std::string(control->Name());
+      info["type"] = GetControlType(control);
+      info["value"] = control->GetValue();
+      info["display_value"] = control->GetDisplayValue(control->GetValue());
+      float min, max;
+      control->GetRange(min, max);
+      info["min"] = min;
+      info["max"] = max;
+      info["visible"] = control->IsShowing();
+      if (auto* textEntry = dynamic_cast<TextEntry*>(control))
+         info["text"] = std::string(textEntry->GetText());
+      auto options = GetControlOptions(control);
+      if (!options.empty() || dynamic_cast<DropdownList*>(control) != nullptr || dynamic_cast<RadioButton*>(control) != nullptr)
+      {
+         py::list optionList;
+         if (!options.empty()) //their own range is often just 0-1, report the span of their choices' values instead
+         {
+            info["min"] = std::min_element(options.begin(), options.end(), [](const auto& a, const auto& b) { return a.second < b.second; })->second;
+            info["max"] = std::max_element(options.begin(), options.end(), [](const auto& a, const auto& b) { return a.second < b.second; })->second;
+         }
+         for (const auto& option : options)
+         {
+            py::dict entry;
+            entry["label"] = option.first;
+            entry["value"] = option.second;
+            optionList.append(entry);
+         }
+         info["options"] = optionList;
+      }
+      return info;
+   }
+
+   //the value of the dropdown or radio button choice with this label
+   float GetValueForLabel(IUIControl* control, const std::string& label)
+   {
+      auto options = GetControlOptions(control);
+      for (const auto& option : options)
+      {
+         if (option.first == label)
+            return option.second;
+      }
+      std::string available;
+      for (const auto& option : options)
+         available += (available.empty() ? "" : ", ") + ("\"" + option.first + "\"");
+      throw py::value_error("\"" + label + "\" is not an option of " + control->Path() + ". options: " + (available.empty() ? "(none)" : available));
+   }
+
+   //the text a control shows: a text entry's text, or the label of a dropdown or radio button's current choice
+   std::string GetControlText(IUIControl* control)
+   {
+      if (auto* textEntry = dynamic_cast<TextEntry*>(control))
+         return textEntry->GetText();
+      if (dynamic_cast<DropdownList*>(control) != nullptr || dynamic_cast<RadioButton*>(control) != nullptr)
+      {
+         for (const auto& option : GetControlOptions(control))
+         {
+            if (option.second == (int)control->GetValue())
+               return option.first;
+         }
+         return "";
+      }
+      throw py::type_error(control->Path() + " is a " + GetControlType(control) + ", text only works on text entries, dropdowns and radio buttons");
+   }
+
+   //looks up a control by its path relative to the module, which may go into child modules ("freeverb~roomsize" on an effectchain)
+   IUIControl* FindModuleControl(IDrawableModule& module, const std::string& path)
+   {
+      ScriptModule::sMostRecentLineExecutedModule->SetContext();
+      IUIControl* control = module.FindUIControl(path.c_str(), false);
+      ScriptModule::sMostRecentLineExecutedModule->ClearContext();
+      if (control == nullptr && path.find('~') != std::string::npos)
+      {
+         //walk down through the child modules named in the path
+         std::vector<std::string> tokens = ofSplitString(path, "~");
+         IDrawableModule* owner = &module;
+         for (size_t i = 0; i + 1 < tokens.size() && owner != nullptr; ++i)
+            owner = owner->FindChild(tokens[i], false);
+         if (owner != nullptr)
+            control = owner->FindUIControl(tokens.back().c_str(), false);
+      }
+      if (control == nullptr)
+         throw py::key_error("no control \"" + path + "\" on module \"" + module.Path() + "\"");
+      return control;
+   }
+
+   IUIControl* FindScriptControl(ScriptModule& module, const std::string& path)
+   {
+      IUIControl* control = module.GetUIControl(path);
+      if (control == nullptr)
+         throw py::key_error("no control \"" + path + "\"");
+      return control;
+   }
+
+   IUIControl* FindControlByFullPath(const std::string& path)
+   {
+      IUIControl* control = TheSynth->FindUIControl(path);
+      if (control == nullptr)
+         throw py::key_error("no control \"" + path + "\"");
+      return control;
+   }
+
+   std::vector<std::string> GetControlPaths(IDrawableModule* module, bool includeHidden, bool relative)
+   {
+      std::vector<std::string> paths;
+      if (module == nullptr)
+         return paths;
+      std::string prefix = module->Path() + "~";
+      std::vector<IUIControl*> controls = module->GetUIControls();
+      for (auto* grid : module->GetUIGrids())
+         controls.push_back(grid);
+      for (auto* control : controls)
+      {
+         if (control == nullptr || (!includeHidden && !control->IsShowing()))
+            continue;
+         std::string path = control->Path();
+         if (relative && path.rfind(prefix, 0) == 0)
+            path = path.substr(prefix.length());
+         paths.push_back(path);
+      }
+      return paths;
+   }
+
+   //a savestate path: relative paths are relative to the data folder, like the command line's
+   std::string ResolveSaveStatePath(std::string path)
+   {
+      if (!juce::File::isAbsolutePath(path))
+         path = ofToDataPath(path);
+      return path;
+   }
+}
 
 PYBIND11_EMBEDDED_MODULE(bespoke, m) {
    // `m` is a `py::module` which is used to bind functions and classes
@@ -167,19 +350,42 @@ PYBIND11_EMBEDDED_MODULE(bespoke, m) {
       }
       return paths;
    });
-   m.def("get_controls", [](std::string path)
+   m.def("get_controls", [](std::string path, bool include_hidden)
    {
-      const auto module = TheSynth->FindModule(std::move(path));
-      std::vector<std::string> paths;
-      if (module == nullptr)
-         return paths;
-      for (auto* control : module->GetUIControls())
-      {
-         if (control && control->IsShowing())
-            paths.push_back(control->Path());
-      }
-      return paths;
+      return GetControlPaths(TheSynth->FindModule(std::move(path)), include_hidden, !K(relative));
+   }, "path"_a, "include_hidden"_a = false);
+   ///returns the full paths of a module's controls. hidden controls are left out unless include_hidden is True
+   ///example: bespoke.get_controls("oscillator")
+   m.def("get_control_info", [](std::string path)
+   {
+      return GetControlInfo(FindControlByFullPath(path));
    });
+   ///returns a dict describing a control: path, name, type, value, display_value, min, max, visible, plus "options" (list of {label, value}) for dropdowns and radio buttons and "text" for text entries. raises KeyError if there's no such control
+   ///example: bespoke.get_control_info("oscillator~osc")
+   m.def("load_state", [](std::string path)
+   {
+      path = ResolveSaveStatePath(path);
+      if (!juce::File(path).existsAsFile())
+         throw py::value_error("no savestate file at \"" + path + "\"");
+      TheSynth->OpenSaveStateFile(path);
+   });
+   ///loads a savestate (.bsk). this happens after the current script call finishes, and replaces every module, including the script that called it. relative paths are relative to the data folder
+   ///example: bespoke.load_state("savestate/mysong.bsk")
+   m.def("save_state", [](std::string path)
+   {
+      path = ResolveSaveStatePath(path);
+      if (juce::File(path).getFileExtension().isEmpty())
+         path += ".bsk";
+      TheSynth->SaveStateToFile(path);
+      return path;
+   });
+   ///saves the current state to a .bsk file and returns the path it saves to. the file is written once the next frame is drawn (to capture its screenshot), not immediately. relative paths are relative to the data folder
+   ///example: bespoke.save_state("savestate/mysong.bsk")
+   m.def("get_savestate_path", []()
+   {
+      return TheSynth->GetLastSavePath();
+   });
+   ///returns the path of the savestate that was last loaded or saved, or an empty string if there isn't one
    m.def("location_recall", [](char location)
    {
       TheSynth->GetLocationZoomer()->MoveToLocation(location);
@@ -227,39 +433,42 @@ PYBIND11_EMBEDDED_MODULE(scriptmodule, m)
       }, "pitch"_a, "velocity"_a, "pan"_a = 0, "output_index"_a = 0)
       .def("get", [](ScriptModule& module, std::string path)
       {
-         IUIControl* control = module.GetUIControl(path);
-         if (control != nullptr)
-            return control->GetValue();
-         return 0.0f;
+         return FindScriptControl(module, path)->GetValue();
       })
       ///example: pulsewidth = me.get("oscillator~pulsewidth")
+      ///raises KeyError if there's no control at that path
       .def("set", [](ScriptModule& module, std::string path, float value)
       {
-         IUIControl* control = module.GetUIControl(path);
-         if (control != nullptr)
-            module.ScheduleUIControlValue(control, value, 0);
+         module.ScheduleUIControlValue(FindScriptControl(module, path), value, 0);
       })
       ///example: me.set("oscillator~pw", .2)
       .def("get_text", [](ScriptModule& module, std::string path) -> std::string
       {
-         auto control = dynamic_cast<TextEntry*>(module.GetUIControl(path));
-         if (control != nullptr)
-            return control->GetText();
-         return "";
+         return GetControlText(FindScriptControl(module, path));
       })
+      ///returns a text entry's text, or the label of a dropdown or radio button's current choice
       ///example: comment = me.get_text("comment~comment")
+      ///example: waveform = me.get_text("oscillator~osc")
       .def("set_text", [](ScriptModule& module, std::string path, std::string text)
       {
-         auto control = dynamic_cast<TextEntry*>(module.GetUIControl(path));
-         if (control != nullptr)
-            control->SetText(text);
+         IUIControl* control = FindScriptControl(module, path);
+         if (auto* textEntry = dynamic_cast<TextEntry*>(control))
+            textEntry->SetText(text);
+         else
+            module.ScheduleUIControlValue(control, GetValueForLabel(control, text), 0);
       })
+      ///sets a text entry's text, or picks a dropdown or radio button choice by its label
       ///example: me.set_text("comment~comment", "hello!")
+      ///example: me.set_text("oscillator~osc", "saw")
+      .def("get_control_info", [](ScriptModule& module, std::string path)
+      {
+         return GetControlInfo(FindScriptControl(module, path));
+      })
+      ///returns a dict describing a control: path, name, type, value, display_value, min, max, visible, plus "options" (list of {label, value}) for dropdowns and radio buttons and "text" for text entries
+      ///example: me.get_control_info("oscillator~osc")["options"]
       .def("schedule_set", [](ScriptModule& module, float delay, std::string path, float value)
       {
-         IUIControl* control = module.GetUIControl(path);
-         if (control != nullptr)
-            module.ScheduleUIControlValue(control, value, delay);
+         module.ScheduleUIControlValue(FindScriptControl(module, path), value, delay);
       })
       .def("get_path_prefix", [](ScriptModule& module)
       {
@@ -277,14 +486,11 @@ PYBIND11_EMBEDDED_MODULE(scriptmodule, m)
       ///example: active = me.get(me.get_path_prefix() + 'notesequencer~enabled')
       .def("adjust", [](ScriptModule& module, std::string path, float amount)
       {
-         IUIControl* control = module.GetUIControl(path);
-         if (control != nullptr)
-         {
-            float min, max;
-            control->GetRange(min, max);
-            float value = ofClamp(control->GetValue() + amount, min, max);
-            module.ScheduleUIControlValue(control, value, 0);
-         }
+         IUIControl* control = FindScriptControl(module, path);
+         float min, max;
+         control->GetRange(min, max);
+         float value = ofClamp(control->GetValue() + amount, min, max);
+         module.ScheduleUIControlValue(control, value, 0);
       })
       .def("highlight_line", [](ScriptModule& module, int lineNum, int scriptModuleIndex)
       {
@@ -1053,36 +1259,94 @@ PYBIND11_EMBEDDED_MODULE(module, m)
       })
       .def("set", [](IDrawableModule& module, std::string path, float value)
       {
-         ScriptModule::sMostRecentLineExecutedModule->SetContext();
-         IUIControl* control = module.FindUIControl(path.c_str(), false);
-         ScriptModule::sMostRecentLineExecutedModule->ClearContext();
-         if (control != nullptr)
-         {
-            control->SetValue(value, ScriptModule::sMostRecentRunTime);
-         }
+         FindModuleControl(module, path)->SetValue(value, ScriptModule::sMostRecentRunTime);
       })
+      ///paths can reach into child modules, like "freeverb~room size" on an effectchain. raises KeyError if there's no such control
       .def("get", [](IDrawableModule& module, std::string path)
       {
-         ScriptModule::sMostRecentLineExecutedModule->SetContext();
-         IUIControl* control = module.FindUIControl(path.c_str(), false);
-         ScriptModule::sMostRecentLineExecutedModule->ClearContext();
-         if (control != nullptr)
-            return control->GetValue();
-         return 0.0f;
+         return FindModuleControl(module, path)->GetValue();
       })
       .def("adjust", [](IDrawableModule& module, std::string path, float amount)
       {
-         ScriptModule::sMostRecentLineExecutedModule->SetContext();
-         IUIControl* control = module.FindUIControl(path.c_str(), false);
-         ScriptModule::sMostRecentLineExecutedModule->ClearContext();
-         if (control != nullptr)
-         {
-            float min, max;
-            control->GetRange(min, max);
-            float value = ofClamp(control->GetValue() + amount, min, max);
-            control->SetValue(value, ScriptModule::sMostRecentRunTime);
-         }
+         IUIControl* control = FindModuleControl(module, path);
+         float min, max;
+         control->GetRange(min, max);
+         float value = ofClamp(control->GetValue() + amount, min, max);
+         control->SetValue(value, ScriptModule::sMostRecentRunTime);
       })
+      .def("get_text", [](IDrawableModule& module, std::string path)
+      {
+         return GetControlText(FindModuleControl(module, path));
+      })
+      ///returns a text entry's text, or the label of a dropdown or radio button's current choice
+      ///example: m = module.get("oscillator"); waveform = m.get_text("osc")
+      .def("set_text", [](IDrawableModule& module, std::string path, std::string text)
+      {
+         IUIControl* control = FindModuleControl(module, path);
+         if (auto* textEntry = dynamic_cast<TextEntry*>(control))
+            textEntry->SetText(text);
+         else
+            control->SetValue(GetValueForLabel(control, text), ScriptModule::sMostRecentRunTime);
+      })
+      ///sets a text entry's text, or picks a dropdown or radio button choice by its label. raises ValueError listing the options if the label isn't one
+      ///example: m = module.get("oscillator"); m.set_text("osc", "saw")
+      .def("get_type", [](IDrawableModule& module)
+      {
+         return module.GetTypeName();
+      })
+      ///returns the module's type, as it appears in the spawn menu
+      ///example: module.get("filter").get_type()   # "biquad"
+      .def("get_path", [](IDrawableModule& module)
+      {
+         return module.Path();
+      })
+      .def("get_controls", [](IDrawableModule& module, bool include_hidden)
+      {
+         return GetControlPaths(&module, include_hidden, K(relative));
+      }, "include_hidden"_a = false)
+      ///returns the names of this module's controls, relative to the module, so they can be passed to get() and set(). child modules' controls are included, like "freeverb~room size". hidden controls are left out unless include_hidden is True
+      .def("get_control_info", [](IDrawableModule& module, std::string path)
+      {
+         return GetControlInfo(FindModuleControl(module, path));
+      })
+      ///returns a dict describing a control: path, name, type, value, display_value, min, max, visible, plus "options" (list of {label, value}) for dropdowns and radio buttons and "text" for text entries
+      ///example: module.get("oscillator").get_control_info("osc")["options"]
+      .def("get_level", [](IDrawableModule& module, float seconds)
+      {
+         auto* source = dynamic_cast<IAudioSource*>(&module);
+         if (source == nullptr)
+            throw py::type_error(module.Path() + " doesn't output audio");
+         RollingBuffer* buffer = source->GetVizBuffer();
+         int numSamples = ofClamp((int)(seconds * gSampleRate), 1, buffer->Size());
+         py::list channelPeaks;
+         py::list channelRms;
+         float peak = 0;
+         float rms = 0;
+         for (int ch = 0; ch < buffer->NumChannels(); ++ch)
+         {
+            float channelPeak = 0;
+            double sumOfSquares = 0;
+            for (int i = 0; i < numSamples; ++i)
+            {
+               float sample = buffer->GetSample(i, ch);
+               channelPeak = MAX(channelPeak, fabsf(sample));
+               sumOfSquares += sample * sample;
+            }
+            float channelRmsValue = sqrtf(sumOfSquares / numSamples);
+            channelPeaks.append(channelPeak);
+            channelRms.append(channelRmsValue);
+            peak = MAX(peak, channelPeak);
+            rms = MAX(rms, channelRmsValue);
+         }
+         py::dict level;
+         level["peak"] = peak;
+         level["rms"] = rms;
+         level["channel_peak"] = channelPeaks;
+         level["channel_rms"] = channelRms;
+         return level;
+      }, "seconds"_a = 0.05)
+      ///measures the module's audio output over the last "seconds" (at most 0.1). returns a dict: "peak" and "rms" (linear, loudest channel) plus per-channel lists "channel_peak" and "channel_rms"
+      ///example: module.get("output").get_level()["peak"]
       .def("set_focus", [](IDrawableModule& module, float zoom)
       {
          ofRectangle module_rect = module.GetRect();

@@ -54,7 +54,19 @@ def random(seed, index):
 def get_modules():
    pass
 
-def get_controls(path):
+def get_controls(path, include_hidden = False):
+   pass
+
+def get_control_info(path):
+   pass
+
+def load_state(path):
+   pass
+
+def save_state(path):
+   pass
+
+def get_savestate_path():
    pass
 
 def location_recall(location):

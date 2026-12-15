@@ -571,7 +571,7 @@ void ScriptModule::Poll()
       {
          double runTime = mScheduledPulseTimes[i];
          mScheduledPulseTimes[i] = -1;
-         if (mLastError == "")
+         if (!mScriptHalted)
          {
             //if (runTime < time)
             //   ofLog() << "trying to run script triggered by pulse too late!";
@@ -585,7 +585,7 @@ void ScriptModule::Poll()
       if (mPendingNoteInput[i].time != -1 &&
           time + TheTransport->GetEventLookaheadMs() > mPendingNoteInput[i].time)
       {
-         if (mLastError == "")
+         if (!mScriptHalted)
          {
             //if (mPendingNoteInput[i].time < time)
             //   ofLog() << "trying to run script triggered by note too late!";
@@ -922,7 +922,7 @@ void ScriptModule::ConnectOscInput(int port)
 
 void ScriptModule::oscMessageReceived(const OSCMessage& msg)
 {
-   if (mLastError != "")
+   if (mScriptHalted)
       return;
 
    std::string address = msg.getAddressPattern().toString().toStdString();
@@ -943,24 +943,21 @@ void ScriptModule::oscMessageReceived(const OSCMessage& msg)
 
 bool ScriptModule::OnAbletonGridControl(IAbletonGridDevice* abletonGrid, int controlIndex, float midiValue)
 {
-   if (mLastError != "")
+   if (mScriptHalted)
       return false;
 
    if (controlIndex >= AbletonDevice::kChannelPressureIndex && controlIndex < AbletonDevice::kChannelPressureIndex + AbletonDevice::kNumChannelPressureIndices)
       return false; //don't spam with pressure messages
 
    sCurrentAbletonGridDevice = abletonGrid;
-   RunCode(gTime, "on_ableton_grid_control(abletongriddevice.get_current(), " + ofToString(controlIndex) + ", " + ofToString(midiValue) + ")", K(hasReturnValue));
-
-   if (mLastError == "")
+   if (RunCode(gTime, "on_ableton_grid_control(abletongriddevice.get_current(), " + ofToString(controlIndex) + ", " + ofToString(midiValue) + ")", K(hasReturnValue)))
       return mLastReturnValueBool;
-   else
-      return false;
+   return false;
 }
 
 void ScriptModule::UpdateAbletonGridLeds(IAbletonGridDevice* abletonGrid)
 {
-   if (mLastError != "")
+   if (mScriptHalted)
       return;
 
    sCurrentAbletonGridDevice = abletonGrid;
@@ -969,7 +966,7 @@ void ScriptModule::UpdateAbletonGridLeds(IAbletonGridDevice* abletonGrid)
 
 void ScriptModule::SysExReceived(const uint8_t* data, int data_size)
 {
-   if (mLastError != "")
+   if (mScriptHalted)
       return;
 
    // Avoid code injection by preventing the sysex payload to be interpreted as Python
@@ -985,7 +982,7 @@ void ScriptModule::SysExReceived(const uint8_t* data, int data_size)
 
 void ScriptModule::MidiReceived(MidiMessageType messageType, int control, float value, int channel)
 {
-   if (mLastError != "")
+   if (mScriptHalted)
       return;
 
    mMidiMessageQueueMutex.lock();
@@ -1282,12 +1279,12 @@ std::pair<int, int> ScriptModule::RunScript(double time, int lineStart /*=-1*/, 
    FixUpCode(code);
    mLastRunLiteralCode = code;
 
-   RunCode(time, code);
+   RunCode(time, code, !K(hasReturnValue), K(isScriptRun));
 
    return std::make_pair(executionStartLine, executionEndLine);
 }
 
-void ScriptModule::RunCode(double time, std::string code, bool hasReturnValue /*= false*/)
+bool ScriptModule::RunCode(double time, std::string code, bool hasReturnValue /*= false*/, bool isScriptRun /*= false*/)
 {
    //should only be called from main thread
 
@@ -1296,13 +1293,13 @@ void ScriptModule::RunCode(double time, std::string code, bool hasReturnValue /*
 #if BESPOKE_PYTHON_SUPPORT
       TheSynth->LogEvent("trying to call ScriptModule::RunCode() before python is initialized", kLogEventType_Error);
 #endif
-      return;
+      return false;
    }
 
    if (sHasLoadedUntrustedScript)
    {
       TheSynth->LogEvent("can't run scripts until user has added all loaded scripts to the allow list", kLogEventType_Error);
-      return;
+      return false;
    }
 
    sMostRecentRunTime = time;
@@ -1332,17 +1329,29 @@ void ScriptModule::RunCode(double time, std::string code, bool hasReturnValue /*
          py::exec(code, py::globals());
       }
 
-      mCodeEntry->SetError(false);
-      mLastError = "";
+      //an error from a callback stays visible until the script is run again, so a later callback that succeeds doesn't hide it
+      if (isScriptRun)
+      {
+         mCodeEntry->SetError(false);
+         mLastError = "";
+         mScriptHalted = false;
+      }
+      return true;
    }
    catch (pybind11::error_already_set& e)
    {
-      ofLog() << "python execution exception (error_already_set): " << e.what();
-
       if (mNextLineToExecute == -1) //this script hasn't executed yet
          sMostRecentLineExecutedModule = this;
 
-      sMostRecentLineExecutedModule->mLastError = (std::string)py::str(e.type()) + ": " + (std::string)py::str(e.value());
+      std::string error = (std::string)py::str(e.type()) + ": " + (std::string)py::str(e.value());
+      if (error != sMostRecentLineExecutedModule->mLastError) //a failing callback can run on every pulse, don't flood the log with the same error
+         ofLog() << "python execution exception (error_already_set): " << e.what();
+
+      //an error in a callback doesn't stop the script: its other callbacks keep running. only a failure in the script itself halts it
+      if (isScriptRun)
+         mScriptHalted = true;
+
+      sMostRecentLineExecutedModule->mLastError = error;
 
       int lineNumber = sMostRecentLineExecutedModule->mNextLineToExecute;
       if (lineNumber == -1)
@@ -1382,6 +1391,7 @@ void ScriptModule::RunCode(double time, std::string code, bool hasReturnValue /*
       ofLog() << "python execution exception: " << e.what();
    }
 #endif
+   return false;
 }
 
 std::string ScriptModule::GetMethodPrefix()

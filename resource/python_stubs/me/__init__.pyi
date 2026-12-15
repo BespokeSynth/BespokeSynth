@@ -27,6 +27,9 @@ from __future__ import annotations
    def set_text(path, text):
       pass
 
+   def get_control_info(path):
+      pass
+
    def schedule_set(delay, path, value):
       pass
 
