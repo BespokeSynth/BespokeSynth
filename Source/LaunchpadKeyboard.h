@@ -109,7 +109,8 @@ private:
       kAllPads,
       kPiano,
       kScaleRows,
-      kPentatonic
+      kPentatonic,
+      kWholeTones
    };
 
    enum class ArrangementMode
