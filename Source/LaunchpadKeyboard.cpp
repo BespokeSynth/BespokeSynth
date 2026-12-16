@@ -144,6 +144,7 @@ void LaunchpadKeyboard::CreateUIControls()
    mLayoutDropdown->AddLabel("chromatic", (int)LaunchpadLayout::kChromatic);
    mLayoutDropdown->AddLabel("diatonic", (int)LaunchpadLayout::kDiatonic);
    mLayoutDropdown->AddLabel("major thirds", (int)LaunchpadLayout::kMajorThirds);
+   mLayoutDropdown->AddLabel("whole tones", (int)LaunchpadLayout::kWholeTones);
    mLayoutDropdown->AddLabel("chord indiv", (int)LaunchpadLayout::kChordIndividual);
    mLayoutDropdown->AddLabel("chord", (int)LaunchpadLayout::kChord);
    mLayoutDropdown->AddLabel("guitar", (int)LaunchpadLayout::kGuitar);
@@ -591,6 +592,21 @@ int LaunchpadKeyboard::GridToPitch(int x, int y)
       }
       return mRootNote + x + 4 * y + TheScale->GetPitchesPerOctave() * mOctave;
    }
+   if (mLayout == LaunchpadLayout::kWholeTones)
+   {
+      if (mArrangementMode == ArrangementMode::kFive)
+      {
+         if (x < 3)
+         {
+            return GridToPitchChordSection(x, y);
+         }
+         else
+         {
+            x -= 3;
+         }
+      }
+      return mRootNote + 2 * x + 5 * y + TheScale->GetPitchesPerOctave() * mOctave;
+   }
    if (mLayout == LaunchpadLayout::kGuitar)
    {
       return mRootNote + x + 5 * y + TheScale->GetPitchesPerOctave() * mOctave + (y >= 4 ? -1 : 0);
@@ -746,6 +762,7 @@ int LaunchpadKeyboard::TransposePitchInScale(int pitch, int amount, bool octaveM
    {
       case LaunchpadLayout::kChromatic:
       case LaunchpadLayout::kMajorThirds:
+      case LaunchpadLayout::kWholeTones:
       case LaunchpadLayout::kGuitar:
       case LaunchpadLayout::kAllPads:
       case LaunchpadLayout::kPiano:
