@@ -33,10 +33,29 @@ class RollingBuffer
 public:
    RollingBuffer(int sizeInSamples);
    ~RollingBuffer();
-   float GetSample(int samplesAgo, int channel);
+   float GetSample(int samplesAgo, int channel)
+   {
+      assert(samplesAgo >= 0);
+      assert(samplesAgo < Size());
+      int index = mOffsetToNow[channel] - samplesAgo;
+      if (index < 0)
+         index += Size();
+      if ((unsigned)index >= (unsigned)Size()) //out of the expected range, so use the original wraparound math
+         index = (Size() + mOffsetToNow[channel] - samplesAgo) % Size();
+      return mBuffer.GetChannel(channel)[index];
+   }
    void ReadChunk(float* dst, int size, int samplesAgo, int channel);
    void WriteChunk(float* samples, int size, int channel);
-   void Write(float sample, int channel);
+   void Write(float sample, int channel)
+   {
+      mBuffer.GetChannel(channel)[mOffsetToNow[channel]] = sample;
+      int offset = mOffsetToNow[channel] + 1;
+      if (offset >= Size())
+         offset %= Size();
+      mOffsetToNow[channel] = offset;
+      if (channel != 0 && mOffsetToNow[channel] < mOffsetToNow[0] - gBufferSize * 2) //channels out of sync, probably was only writing to channel 0 for a while
+         mOffsetToNow[channel] = mOffsetToNow[0];
+   }
    void ClearBuffer();
    void Draw(int x, int y, int width, int height, int length = -1, int channel = -1, int delayOffset = 0, ofColor color = ofColor::black, bool drawBackground = true);
    int Size() { return mBuffer.BufferSize(); }

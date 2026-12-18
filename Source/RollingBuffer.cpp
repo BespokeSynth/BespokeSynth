@@ -38,13 +38,6 @@ RollingBuffer::~RollingBuffer()
 {
 }
 
-float RollingBuffer::GetSample(int samplesAgo, int channel)
-{
-   assert(samplesAgo >= 0);
-   assert(samplesAgo < Size());
-   return mBuffer.GetChannel(channel)[(Size() + mOffsetToNow[channel] - samplesAgo) % Size()];
-}
-
 void RollingBuffer::ReadChunk(float* dst, int size, int samplesAgo, int channel)
 {
    if (size > Size())
@@ -99,14 +92,6 @@ void RollingBuffer::WriteChunk(float* samples, int size, int channel)
    }
 
    mOffsetToNow[channel] = (mOffsetToNow[channel] + size) % Size();
-   if (channel != 0 && mOffsetToNow[channel] < mOffsetToNow[0] - gBufferSize * 2) //channels out of sync, probably was only writing to channel 0 for a while
-      mOffsetToNow[channel] = mOffsetToNow[0];
-}
-
-void RollingBuffer::Write(float sample, int channel)
-{
-   mBuffer.GetChannel(channel)[mOffsetToNow[channel]] = sample;
-   mOffsetToNow[channel] = (mOffsetToNow[channel] + 1) % Size();
    if (channel != 0 && mOffsetToNow[channel] < mOffsetToNow[0] - gBufferSize * 2) //channels out of sync, probably was only writing to channel 0 for a while
       mOffsetToNow[channel] = mOffsetToNow[0];
 }
