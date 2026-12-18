@@ -30,6 +30,8 @@
 #include "ModuleSaveData.h"
 #include "IPatchable.h"
 
+#include <array>
+
 class Checkbox;
 class IUIControl;
 class FileStreamIn;
@@ -266,8 +268,10 @@ private:
    std::vector<IUIControl*> mUIControls;
    std::vector<IDrawableModule*> mChildren;
    std::vector<FloatSlider*> mFloatSliders;
-   std::vector<FloatSlider*> mComputeSlidersCache; //the sliders in mFloatSliders that need computing, as of the first ComputeSliders() call of this buffer. only touched by the audio thread
-   double mComputeSlidersCacheTime{ -1 };
+   static constexpr int kComputeSlidersCacheSize = 32;
+   std::array<FloatSlider*, kComputeSlidersCacheSize> mComputeSlidersCache{}; //the sliders in mFloatSliders that need computing, as of the audio thread's first ComputeSliders() call of this buffer
+   int mComputeSlidersCacheCount{ 0 };
+   double mComputeSlidersCacheTime{ -1 }; //the buffer time the cache is valid for, or -1
    std::vector<UIGrid*> mUIGrids;
    static const int mTitleBarHeight = 12;
    std::string mTypeName;

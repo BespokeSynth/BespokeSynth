@@ -1063,26 +1063,40 @@ void IDrawableModule::ComputeSliders(int samplesIn)
    //mSliderMutex.lock(); TODO(Ryan) mutex acquisition is slow, how can I do this faster?
 
    //modules often call this for every sample, but usually only a few of their sliders (or none) are modulated or
-   //smoothed. so on the audio thread, remember which ones need computing on the first call of each buffer, and only
-   //visit those for the rest of the buffer
-   bool isAudioThread = IsAudioThread();
-   if (isAudioThread && samplesIn != 0 && mComputeSlidersCacheTime == gTime)
+   //smoothed. so remember which ones need computing on the audio thread's first call of each buffer, and only visit
+   //those for the rest of the buffer. (Compute() on the others would only re-mark them as computed, which the first
+   //call already did)
+   if (samplesIn != 0 && mComputeSlidersCacheTime == gTime)
    {
-      for (auto* slider : mComputeSlidersCache)
-         slider->Compute(samplesIn);
+      for (int i = 0; i < mComputeSlidersCacheCount; ++i)
+         mComputeSlidersCache[i]->Compute(samplesIn);
       return;
    }
 
-   if (isAudioThread)
-      mComputeSlidersCache.clear();
+   bool updateCache = IsAudioThread();
+   int cacheCount = 0;
    for (int i = 0; i < mFloatSliders.size(); ++i)
    {
       mFloatSliders[i]->Compute(samplesIn);
-      if (isAudioThread && mFloatSliders[i]->NeedsCompute())
-         mComputeSlidersCache.push_back(mFloatSliders[i]);
+      if (updateCache && mFloatSliders[i]->NeedsCompute())
+      {
+         if (cacheCount < kComputeSlidersCacheSize)
+            mComputeSlidersCache[cacheCount] = mFloatSliders[i];
+         ++cacheCount;
+      }
    }
-   if (isAudioThread)
-      mComputeSlidersCacheTime = gTime;
+   if (updateCache)
+   {
+      if (cacheCount <= kComputeSlidersCacheSize)
+      {
+         mComputeSlidersCacheCount = cacheCount;
+         mComputeSlidersCacheTime = gTime;
+      }
+      else
+      {
+         mComputeSlidersCacheTime = -1; //too many to cache, so keep visiting all of them
+      }
+   }
    //mSliderMutex.unlock();
 }
 
