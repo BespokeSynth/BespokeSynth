@@ -36,7 +36,13 @@ public:
    ChannelBuffer(float* data, int bufferSize); //intended as a temporary holder for passing raw data to methods that want a ChannelBuffer
    ~ChannelBuffer();
 
-   float* GetChannel(int channel);
+   float* GetChannel(int channel)
+   {
+      //inline fast path, since this gets called a lot from per-sample loops
+      if ((unsigned)channel < (unsigned)mActiveChannels && mBuffers[channel] != nullptr)
+         return mBuffers[channel];
+      return GetChannelSlow(channel);
+   }
 
    void Clear() const;
 
@@ -70,6 +76,7 @@ public:
 
 private:
    void Setup(int bufferSize);
+   float* GetChannelSlow(int channel);
 
    int mActiveChannels{ 1 };
    int mNumChannels{ 1 };
