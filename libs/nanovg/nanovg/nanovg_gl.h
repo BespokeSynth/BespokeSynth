@@ -32,6 +32,8 @@ enum NVGcreateFlags {
 	NVG_STENCIL_STROKES	= 1<<1,
 	// Flag indicating that additional debug checks are done.
 	NVG_DEBUG 			= 1<<2,
+	// bespoke: flag indicating that the default framebuffer has no stencil buffer, for when that can't be queried
+	NVG_DEFAULT_FRAMEBUFFER_NO_STENCIL = 1<<3,
 };
 
 #if defined NANOVG_GL2_IMPLEMENTATION
@@ -117,6 +119,7 @@ enum GLNVGuniformLoc {
 	GLNVG_LOC_VIEWSIZE,
 	GLNVG_LOC_TEX,
 	GLNVG_LOC_FRAG,
+	GLNVG_LOC_STENCILLESS,
 	GLNVG_MAX_LOCS
 };
 
@@ -170,7 +173,7 @@ enum GLNVGcallType {
 
 struct GLNVGcall {
 	int type;
-	int opaque; // bespoke: for strokes, whether the paint is fully opaque, see glnvg__renderStroke()
+	int singlePass; // bespoke: for strokes, whether it looks the same drawn without stencil passes, see glnvg__renderStroke()
 	int image;
 	int pathOffset;
 	int pathCount;
@@ -516,6 +519,7 @@ static void glnvg__getUniforms(GLNVGshader* shader)
 {
 	shader->loc[GLNVG_LOC_VIEWSIZE] = glGetUniformLocation(shader->prog, "viewSize");
 	shader->loc[GLNVG_LOC_TEX] = glGetUniformLocation(shader->prog, "tex");
+	shader->loc[GLNVG_LOC_STENCILLESS] = glGetUniformLocation(shader->prog, "stencilless");
 
 #if NANOVG_GL_USE_UNIFORMBUFFER
 	shader->loc[GLNVG_LOC_FRAG] = glGetUniformBlockIndex(shader->prog, "frag");
@@ -613,6 +617,7 @@ static int glnvg__renderCreate(void* uptr)
 		"	uniform vec4 frag[UNIFORMARRAY_SIZE];\n"
 		"#endif\n"
 		"	uniform sampler2D tex;\n"
+		"	uniform float stencilless;\n"
 		"	in vec2 ftcoord;\n"
 		"	in vec2 fpos;\n"
 		"	in vec4 fpaintcol;\n"
@@ -621,6 +626,7 @@ static int glnvg__renderCreate(void* uptr)
 		"#else\n" // !NANOVG_GL3
 		"	uniform vec4 frag[UNIFORMARRAY_SIZE];\n"
 		"	uniform sampler2D tex;\n"
+		"	uniform float stencilless;\n"
 		"	varying vec2 ftcoord;\n"
 		"	varying vec2 fpos;\n"
 		"	varying vec4 fpaintcol;\n"
@@ -706,6 +712,10 @@ static int glnvg__renderCreate(void* uptr)
 		"		color *= scissor;\n"
 		"		result = color * fpaintcol;\n"
 		"	}\n"
+		"	// bespoke: a stroke drawn in one pass where it would have been drawn with stencil passes, on a framebuffer\n"
+		"	// without a stencil buffer, where the stencil passes would draw its solid middle twice. blending\n"
+		"	// color*(2-alpha) once is exactly the same as blending color twice\n"
+		"	if (strokeThr < -1.5 && stencilless > 0.5 && strokeAlpha >= 1.0 - 0.5/255.0) result *= 2.0 - result.a;\n"
 		"#ifdef NANOVG_GL3\n"
 		"	outColor = result;\n"
 		"#else\n"
@@ -1166,7 +1176,7 @@ static void glnvg__stroke(GLNVGcontext* gl, GLNVGcall* call)
 	GLNVGpath* paths = &gl->paths[call->pathOffset];
 	int npaths = call->pathCount, i;
 
-	if ((gl->flags & NVG_STENCIL_STROKES) && !call->opaque) {
+	if ((gl->flags & NVG_STENCIL_STROKES) && !call->singlePass) {
 
 		glEnable(GL_STENCIL_TEST);
 		glnvg__stencilMask(gl, 0xff);
@@ -1268,6 +1278,39 @@ static GLNVGblend glnvg__blendCompositeOperation(NVGcompositeOperationState op)
 	return blend;
 }
 
+// bespoke: whether the framebuffer being drawn to has a stencil buffer. (bespoke's main window doesn't, so its stencil
+// passes don't mask anything.) when it can't be told (like for the default framebuffer on macos), go by
+// NVG_DEFAULT_FRAMEBUFFER_NO_STENCIL
+#ifndef GL_STENCIL
+#define GL_STENCIL 0x1802
+#endif
+#ifndef GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE
+#define GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE 0x2217
+#endif
+#ifndef GL_STENCIL_BITS
+#define GL_STENCIL_BITS 0x0D57
+#endif
+static int glnvg__framebufferHasStencil(GLNVGcontext* gl)
+{
+	GLint fbo = 0, value = 0;
+	int i;
+	for (i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) {} // clear old errors, so the ones checked below are ours
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
+	if (fbo != 0) {
+		value = GL_NONE;
+		glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &value);
+		return glGetError() != GL_NO_ERROR || value != GL_NONE;
+	}
+	glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_STENCIL, GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE, &value);
+	if (glGetError() == GL_NO_ERROR)
+		return value > 0;
+	value = 0;
+	glGetIntegerv(GL_STENCIL_BITS, &value);
+	if (glGetError() == GL_NO_ERROR)
+		return value > 0;
+	return (gl->flags & NVG_DEFAULT_FRAMEBUFFER_NO_STENCIL) == 0;
+}
+
 static void glnvg__renderFlush(void* uptr)
 {
 	GLNVGcontext* gl = (GLNVGcontext*)uptr;
@@ -1331,6 +1374,7 @@ static void glnvg__renderFlush(void* uptr)
 		// Set view and texture just once per frame.
 		glUniform1i(gl->shader.loc[GLNVG_LOC_TEX], 0);
 		glUniform2fv(gl->shader.loc[GLNVG_LOC_VIEWSIZE], 1, gl->view);
+		glUniform1f(gl->shader.loc[GLNVG_LOC_STENCILLESS], glnvg__framebufferHasStencil(gl) ? 0.0f : 1.0f);
 
 #if NANOVG_GL_USE_UNIFORMBUFFER
 		glBindBuffer(GL_UNIFORM_BUFFER, gl->fragBuf);
@@ -1702,13 +1746,18 @@ static void glnvg__renderStroke(void* uptr, NVGpaint* paint, NVGcompositeOperati
 	{
 		GLNVGfragUniforms* frag = nvg__fragUniformPtr(gl, call->uniformOffset);
 		GLNVGtexture* tex = paint->image != 0 ? glnvg__findTexture(gl, paint->image) : NULL;
-		call->opaque = frag->innerCol.a >= 1.0f && frag->outerCol.a >= 1.0f &&
+		call->singlePass = frag->innerCol.a >= 1.0f && frag->outerCol.a >= 1.0f &&
 		               (paint->image == 0 || (tex != NULL && tex->opaque && tex->type == NVG_TEXTURE_RGBA)) &&
 		               call->blendFunc.srcRGB == GL_ONE && call->blendFunc.dstRGB == GL_ONE_MINUS_SRC_ALPHA &&
 		               call->blendFunc.srcAlpha == GL_ONE && call->blendFunc.dstAlpha == GL_ONE_MINUS_SRC_ALPHA;
+		// a single path whose joins are all mitered (no bevels or round joins, and no inner bevels where a short
+		// segment would be overlapped) doesn't overlap itself unless the line itself crosses over, so any paint looks
+		// the same drawn in one pass. (like the long, gently curving lines of patch cables)
+		if (npaths == 1 && paths[0].nstrokeBevel == 0)
+			call->singlePass = 1;
 	}
 
-	if (call->opaque) {
+	if (call->singlePass) {
 		GLuint* dst;
 		int nverts = 0, ntris = 0;
 		for (i = 0; i < npaths; i++) {
@@ -1717,6 +1766,8 @@ static void glnvg__renderStroke(void* uptr, NVGpaint* paint, NVGcompositeOperati
 		}
 
 		call->type = GLNVG_TRIANGLES;
+		// tells the shader to draw this the way the stencil passes would have, see glnvg__framebufferHasStencil()
+		nvg__fragUniformPtr(gl, call->uniformOffset)->strokeThr = -2.0f;
 		offset = glnvg__allocVerts(gl, nverts);
 		if (offset == -1) goto error;
 		call->indexCount = ntris * 3;

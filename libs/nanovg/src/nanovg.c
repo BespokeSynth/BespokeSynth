@@ -1672,6 +1672,7 @@ static void nvg__calculateJoins(NVGcontext* ctx, float w, int lineJoin, float mi
 		int nleft = 0;
 
 		path->nbevel = 0;
+		path->nstrokeBevel = 0;
 
 		for (j = 0; j < path->count; j++) {
 			float dlx0, dly0, dlx1, dly1, dmr2, cross, limit;
@@ -1717,8 +1718,11 @@ static void nvg__calculateJoins(NVGcontext* ctx, float w, int lineJoin, float mi
 				}
 			}
 
-			if ((p1->flags & (NVG_PT_BEVEL | NVG_PR_INNERBEVEL)) != 0)
+			if ((p1->flags & (NVG_PT_BEVEL | NVG_PR_INNERBEVEL)) != 0) {
 				path->nbevel++;
+				if (path->closed || (j > 0 && j < path->count - 1))
+					path->nstrokeBevel++;
+			}
 
 			p0 = p1++;
 		}

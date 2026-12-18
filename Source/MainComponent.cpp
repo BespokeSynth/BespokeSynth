@@ -348,7 +348,8 @@ public:
 
       for (int i = 0; i < (int)NanoVGRenderContext::Num; ++i)
       {
-         gNanoVGRenderContexts[i] = nvgCreateGLES2(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
+         //the context uses juce's default pixel format, which has no stencil buffer
+         gNanoVGRenderContexts[i] = nvgCreateGLES2(NVG_ANTIALIAS | NVG_STENCIL_STROKES | NVG_DEFAULT_FRAMEBUFFER_NO_STENCIL);
          if (gNanoVGRenderContexts[i] == nullptr)
             printf("Could not init nanovg.\n");
       }
