@@ -314,8 +314,13 @@ void PatchCable::Render()
                         ofSetColorGradient(ofColor::clear, lineColor, cableFadeIn, cable.end);
                      ofBeginShape();
                      ofVec2f pos;
-                     for (int j = lastElapsed * wireLength; j < clampedElapsed * wireLength; ++j)
+                     //step along the curve at the same resolution as the cable itself, ending at the same point as before
+                     int firstStep = lastElapsed * wireLength;
+                     int lastStep = (int)ceilf(clampedElapsed * wireLength) - 1; //the last whole step before the end
+                     for (float j = firstStep; j <= lastStep; j += cableStepSize)
                      {
+                        if (j > lastStep - cableStepSize)
+                           j = lastStep;
                         pos = MathUtils::Bezier(ofClamp(j / wireLength, 0, 1), cable.start, bezierControl1, bezierControl2, cable.plug);
                         ofVertex(pos.x, pos.y);
                      }
