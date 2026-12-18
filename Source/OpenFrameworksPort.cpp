@@ -306,15 +306,6 @@ void ofRect(const ofRectangle& rect, float cornerRadius /*=3*/)
    ofRect(rect.x, rect.y, rect.width, rect.height, cornerRadius);
 }
 
-float ofClamp(float val, float a, float b)
-{
-   if (val < a)
-      return a;
-   if (val > b)
-      return b;
-   return val;
-}
-
 float ofGetLastFrameTime()
 {
    return std::max(1.0f / ofGetFrameRate(), 1.0f / 30.0f);
@@ -399,18 +390,6 @@ void ofVertex(ofVec2f point)
    ofVertex(point.x, point.y);
 }
 
-float ofMap(float val, float fromStart, float fromEnd, float toStart, float toEnd, bool clamp)
-{
-   float ret;
-   if (fromEnd - fromStart != 0)
-      ret = ((val - fromStart) / (fromEnd - fromStart)) * (toEnd - toStart) + toStart;
-   else
-      ret = toEnd;
-   if (clamp)
-      ret = ofClamp(ret, MIN(toStart, toEnd), MAX(toStart, toEnd));
-   return ret;
-}
-
 float ofRandom(float max)
 {
    return max * gRandom01(gRandom);
@@ -481,11 +460,6 @@ float ofGetHeight()
 float ofGetFrameRate()
 {
    return TheSynth->GetFrameRate();
-}
-
-float ofLerp(float start, float stop, float amt)
-{
-   return start + (stop - start) * amt;
 }
 
 float ofDistSquared(float x1, float y1, float x2, float y2)

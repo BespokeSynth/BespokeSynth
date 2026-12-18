@@ -261,7 +261,15 @@ void ofNoFill();
 void ofCircle(float x, float y, float radius);
 void ofRect(float x, float y, float width, float height, float cornerRadius = 3);
 void ofRect(const ofRectangle& rect, float cornerRadius = 3);
-float ofClamp(float val, float a, float b);
+//ofClamp(), ofMap() and ofLerp() are inline because audio code calls them for every sample
+inline float ofClamp(float val, float a, float b)
+{
+   if (val < a)
+      return a;
+   if (val > b)
+      return b;
+   return val;
+}
 float ofGetLastFrameTime();
 int ofToInt(const std::string& intString);
 float ofToFloat(const std::string& floatString);
@@ -274,7 +282,17 @@ void ofBeginShape();
 void ofEndShape(bool close = false);
 void ofVertex(float x, float y, float z = 0);
 void ofVertex(ofVec2f point);
-float ofMap(float val, float fromStart, float fromEnd, float toStart, float toEnd, bool clamp = false);
+inline float ofMap(float val, float fromStart, float fromEnd, float toStart, float toEnd, bool clamp = false)
+{
+   float ret;
+   if (fromEnd - fromStart != 0)
+      ret = ((val - fromStart) / (fromEnd - fromStart)) * (toEnd - toStart) + toStart;
+   else
+      ret = toEnd;
+   if (clamp)
+      ret = ofClamp(ret, MIN(toStart, toEnd), MAX(toStart, toEnd));
+   return ret;
+}
 float ofRandom(float max);
 float ofRandom(float x, float y);
 void ofSetCircleResolution(float res);
@@ -282,7 +300,10 @@ unsigned long long ofGetSystemTimeNanos();
 float ofGetWidth();
 float ofGetHeight();
 float ofGetFrameRate();
-float ofLerp(float start, float stop, float amt);
+inline float ofLerp(float start, float stop, float amt)
+{
+   return start + (stop - start) * amt;
+}
 float ofDistSquared(float x1, float y1, float x2, float y2);
 std::vector<std::string> ofSplitString(std::string str, std::string splitter, bool ignoreEmpty = false, bool trim = false);
 bool ofIsStringInString(const std::string& haystack, const std::string& needle);
