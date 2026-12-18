@@ -147,6 +147,7 @@ struct GLNVGtexture {
 	int width, height;
 	int type;
 	int flags;
+	int opaque; // bespoke: every pixel uploaded so far had full alpha
 };
 typedef struct GLNVGtexture GLNVGtexture;
 
@@ -169,6 +170,7 @@ enum GLNVGcallType {
 
 struct GLNVGcall {
 	int type;
+	int opaque; // bespoke: for strokes, whether the paint is fully opaque, see glnvg__renderStroke()
 	int image;
 	int pathOffset;
 	int pathCount;
@@ -753,6 +755,17 @@ static int glnvg__renderCreateTexture(void* uptr, int type, int w, int h, int im
 	tex->height = h;
 	tex->type = type;
 	tex->flags = imageFlags;
+	tex->opaque = 0;
+	if (type == NVG_TEXTURE_RGBA && data != NULL) {
+		int i;
+		tex->opaque = 1;
+		for (i = 0; i < w * h; i++) {
+			if (data[i * 4 + 3] != 255) {
+				tex->opaque = 0;
+				break;
+			}
+		}
+	}
 	glnvg__bindTexture(gl, tex->tex);
 
 	glPixelStorei(GL_UNPACK_ALIGNMENT,1);
@@ -865,6 +878,18 @@ static int glnvg__renderUpdateTexture(void* uptr, int image, int x, int y, int w
 
 	if (tex == NULL) return 0;
 	glnvg__bindTexture(gl, tex->tex);
+
+	if (tex->opaque) {
+		int row, col;
+		for (row = y; row < y + h && tex->opaque; row++) {
+			for (col = x; col < x + w; col++) {
+				if (data[(row * tex->width + col) * 4 + 3] != 255) {
+					tex->opaque = 0;
+					break;
+				}
+			}
+		}
+	}
 
 	glPixelStorei(GL_UNPACK_ALIGNMENT,1);
 
@@ -1105,7 +1130,7 @@ static void glnvg__stroke(GLNVGcontext* gl, GLNVGcall* call)
 	GLNVGpath* paths = &gl->paths[call->pathOffset];
 	int npaths = call->pathCount, i;
 
-	if (gl->flags & NVG_STENCIL_STROKES) {
+	if ((gl->flags & NVG_STENCIL_STROKES) && !call->opaque) {
 
 		glEnable(GL_STENCIL_TEST);
 		glnvg__stencilMask(gl, 0xff);
@@ -1512,6 +1537,18 @@ static void glnvg__renderStroke(void* uptr, NVGpaint* paint, NVGcompositeOperati
 		call->uniformOffset = glnvg__allocFragUniforms(gl, 1);
 		if (call->uniformOffset == -1) goto error;
 		glnvg__convertPaint(gl, nvg__fragUniformPtr(gl, call->uniformOffset), paint, scissor, strokeWidth, fringe, -1.0f);
+	}
+
+	// bespoke: stencil strokes keep a translucent stroke from darkening where it overlaps itself. a stroke whose paint is
+	// fully opaque everywhere (colors with full alpha, and no texture or one with full alpha, drawn with normal blending)
+	// looks the same drawn in one pass, since drawing it over itself changes nothing, so it can skip the extra passes
+	{
+		GLNVGfragUniforms* frag = nvg__fragUniformPtr(gl, call->uniformOffset);
+		GLNVGtexture* tex = paint->image != 0 ? glnvg__findTexture(gl, paint->image) : NULL;
+		call->opaque = frag->innerCol.a >= 1.0f && frag->outerCol.a >= 1.0f &&
+		               (paint->image == 0 || (tex != NULL && tex->opaque && tex->type == NVG_TEXTURE_RGBA)) &&
+		               call->blendFunc.srcRGB == GL_ONE && call->blendFunc.dstRGB == GL_ONE_MINUS_SRC_ALPHA &&
+		               call->blendFunc.srcAlpha == GL_ONE && call->blendFunc.dstAlpha == GL_ONE_MINUS_SRC_ALPHA;
 	}
 
 	return;
