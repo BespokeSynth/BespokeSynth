@@ -1048,6 +1048,7 @@ void IDrawableModule::RemoveUIControl(IUIControl* control, bool cleanUpReference
    {
       mSliderMutex.lock();
       RemoveFromVector(slider, mFloatSliders, K(fail));
+      mComputeSlidersCacheTime = -1;
       mSliderMutex.unlock();
    }
 }
@@ -1060,8 +1061,28 @@ void IDrawableModule::AddUIGrid(UIGrid* grid)
 void IDrawableModule::ComputeSliders(int samplesIn)
 {
    //mSliderMutex.lock(); TODO(Ryan) mutex acquisition is slow, how can I do this faster?
+
+   //modules often call this for every sample, but usually only a few of their sliders (or none) are modulated or
+   //smoothed. so on the audio thread, remember which ones need computing on the first call of each buffer, and only
+   //visit those for the rest of the buffer
+   bool isAudioThread = IsAudioThread();
+   if (isAudioThread && samplesIn != 0 && mComputeSlidersCacheTime == gTime)
+   {
+      for (auto* slider : mComputeSlidersCache)
+         slider->Compute(samplesIn);
+      return;
+   }
+
+   if (isAudioThread)
+      mComputeSlidersCache.clear();
    for (int i = 0; i < mFloatSliders.size(); ++i)
+   {
       mFloatSliders[i]->Compute(samplesIn);
+      if (isAudioThread && mFloatSliders[i]->NeedsCompute())
+         mComputeSlidersCache.push_back(mFloatSliders[i]);
+   }
+   if (isAudioThread)
+      mComputeSlidersCacheTime = gTime;
    //mSliderMutex.unlock();
 }
 

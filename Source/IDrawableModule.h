@@ -266,6 +266,8 @@ private:
    std::vector<IUIControl*> mUIControls;
    std::vector<IDrawableModule*> mChildren;
    std::vector<FloatSlider*> mFloatSliders;
+   std::vector<FloatSlider*> mComputeSlidersCache; //the sliders in mFloatSliders that need computing, as of the first ComputeSliders() call of this buffer. only touched by the audio thread
+   double mComputeSlidersCacheTime{ -1 };
    std::vector<UIGrid*> mUIGrids;
    static const int mTitleBarHeight = 12;
    std::string mTypeName;
