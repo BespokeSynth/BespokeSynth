@@ -133,21 +133,18 @@ void OutputChannel::DrawModule()
    mChannelSelector->Draw();
 
    if (GetNumChannels() == 1)
-   {
       mLevelMeterDisplay.Draw(3, 20, 58, 8, GetNumChannels());
-      mHeight = 30;
-   }
    else
-   {
       mLevelMeterDisplay.Draw(3, 20, 58, 18, GetNumChannels());
-      mHeight = 40;
-   }
 }
 
 void OutputChannel::GetModuleDimensions(float& width, float& height)
 {
    width = MAX(64, (mChannelSelector ? (mChannelSelector->GetRect(true).getMaxX() + 3) : 0));
-   height = mHeight;
+   if (GetNumChannels() == 1)
+      height = 30;
+   else
+      height = 40;
 }
 
 void OutputChannel::LoadLayout(const ofxJSONElement& moduleInfo)

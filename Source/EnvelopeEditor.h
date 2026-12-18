@@ -117,6 +117,7 @@ protected:
 private:
    void OnClicked(float x, float y, bool right) override;
    void Pin();
+   bool CanCullWhenOffscreen() const override { return false; } //DrawModule() has necessary side effects
 
    struct StageControls
    {

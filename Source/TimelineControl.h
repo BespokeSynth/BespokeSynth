@@ -62,6 +62,7 @@ private:
    //IDrawableModule
    void DrawModule() override;
    void GetModuleDimensions(float& w, float& h) override;
+   bool CanCullWhenOffscreen() const override { return false; } //DrawModule() updates layout
 
    float GetSliderWidth() { return mWidth - 6; }
 
