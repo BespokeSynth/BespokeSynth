@@ -146,6 +146,28 @@ void PatchCable::Render()
    if (mHovered || mDragging)
       plugWidth = 6;
 
+   if (IDrawableModule::sCullOffscreen && GetOwningModule() != nullptr && GetOwningModule()->GetOwningContainer() == TheSynth->GetRootContainer())
+   {
+      //skip cables that are entirely offscreen. a bezier curve stays within the bounds of its control points
+      float wireLength = sqrtf((cable.plug - cable.start).lengthSquared());
+      float bezierStrength = wireLength * .15f;
+      ofVec2f control1 = cable.start + cable.startDirection * bezierStrength;
+      ofVec2f control2 = cable.plug + MathUtils::Normal(cable.plug - cable.end) * bezierStrength;
+      const ofVec2f points[] = { cable.start, control1, control2, cable.plug, cable.end };
+      float minX = cable.start.x, maxX = cable.start.x, minY = cable.start.y, maxY = cable.start.y;
+      for (const auto& point : points)
+      {
+         minX = MIN(minX, point.x);
+         maxX = MAX(maxX, point.x);
+         minY = MIN(minY, point.y);
+         maxY = MAX(maxY, point.y);
+      }
+      const float kMargin = 30; //for line widths, audio waveforms drawn along the cable, and warning icons
+      ofRectangle bounds(minX - kMargin, minY - kMargin, maxX - minX + kMargin * 2, maxY - minY + kMargin * 2);
+      if (!bounds.intersects(TheSynth->GetDrawRect()))
+         return;
+   }
+
    ofPushMatrix();
    ofPushStyle();
    ofNoFill();

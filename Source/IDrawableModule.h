@@ -138,6 +138,8 @@ public:
    void BasePoll(); //calls poll, using this to guarantee base poll is always called
    bool IsWithinRect(const ofRectangle& rect);
    bool IsVisible();
+   bool ShouldCullOffscreen();
+   static bool sCullOffscreen; //set while drawing the main view, where modules and cables that are entirely offscreen can be skipped
    std::vector<IDrawableModule*> GetChildren() const { return mChildren; }
    virtual bool IsResizable() const { return false; }
    virtual bool ShouldSaveSize() const { return IsResizable(); }
@@ -250,6 +252,7 @@ protected:
 private:
    virtual void PreDrawModuleUnclipped() {}
    virtual void PreDrawModule() {}
+   virtual bool CanCullWhenOffscreen() const { return true; } //override to return false if DrawModule() has side effects needed even while offscreen
    virtual void DrawModule() = 0;
    virtual void DrawModuleUnclipped() {}
    float GetMinimizedWidth();

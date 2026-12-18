@@ -383,6 +383,7 @@ private:
    void GetModuleDimensions(float& width, float& height) override;
    void OnClicked(float x, float y, bool right) override;
    bool MouseMoved(float x, float y) override;
+   bool CanCullWhenOffscreen() const override { return false; } //DrawModule() has necessary side effects
 
    void ConnectDevice();
    void MidiReceived(MidiMessageType messageType, int control, float scaledValue, int rawValue, int channel);

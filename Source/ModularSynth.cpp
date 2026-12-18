@@ -677,7 +677,9 @@ void ModularSynth::Draw()
    TheSaveDataPanel->SetShowing(TheSaveDataPanel->GetModule());
    TheSaveDataPanel->UpdatePosition();
 
+   IDrawableModule::sCullOffscreen = true;
    mModuleContainer.DrawContents();
+   IDrawableModule::sCullOffscreen = false;
 
    if (mTouchInterfacePanel != nullptr)
       mTouchInterfacePanel->DrawModuleHighlight();
