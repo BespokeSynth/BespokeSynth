@@ -19,6 +19,7 @@
 //#include <CoreServices/CoreServices.h>
 #include "fenv.h"
 #include <stdlib.h>
+#include <numeric>
 #include <thread>
 #include "GridController.h"
 #include "FileStream.h"
@@ -64,6 +65,10 @@ ModularSynth* TheSynth = nullptr;
 namespace
 {
    juce::String TheClipboard;
+
+   //developer benchmarking: with BESPOKE_BENCH_AUDIO set, see ModularSynth::RunAudioBenchmark()
+   const bool kAudioBenchmarkMode = getenv("BESPOKE_BENCH_AUDIO") != nullptr;
+   thread_local bool sIsBenchmarkThread = false;
 }
 
 //static
@@ -369,7 +374,7 @@ void ModularSynth::Poll()
             if (!juce::File::isAbsolutePath(mStartupSaveStateFile))
                mStartupSaveStateFile = ofToDataPath(mStartupSaveStateFile);
             LoadState(mStartupSaveStateFile);
-            if (IsAudioBenchmarkMode())
+            if (kAudioBenchmarkMode)
                RunAudioBenchmark();
          }
          else
@@ -2488,18 +2493,6 @@ void ModularSynth::MouseReleased(int intX, int intY, int button, const juce::Mou
    Prefab::sJustReleasedModule = nullptr;
 }
 
-namespace
-{
-   thread_local bool sIsBenchmarkThread = false;
-}
-
-//static
-bool ModularSynth::IsAudioBenchmarkMode()
-{
-   static bool sBenchmarkMode = getenv("BESPOKE_BENCH_AUDIO") != nullptr;
-   return sBenchmarkMode;
-}
-
 //renders BESPOKE_BENCH_AUDIO seconds of audio from the startup patch as fast as possible, on a thread standing in
 //for the audio thread, then prints the timing and quits. the device's own callbacks output silence the whole time in
 //this mode, so the patch starts from the same state each run. if BESPOKE_BENCH_OUT is set, the rendered audio is
@@ -2510,7 +2503,8 @@ void ModularSynth::RunAudioBenchmark()
    if (seconds <= 0)
       seconds = 10;
    const char* outPath = getenv("BESPOKE_BENCH_OUT");
-   const int repeats = getenv("BESPOKE_BENCH_REPEATS") ? std::max(1, atoi(getenv("BESPOKE_BENCH_REPEATS"))) : 1;
+   const char* repeatsEnv = getenv("BESPOKE_BENCH_REPEATS");
+   const int repeats = repeatsEnv != nullptr ? std::max(1, atoi(repeatsEnv)) : 1;
 
    int oversampling = UserPrefs.oversampling.Get();
    int bufferSize = gBufferSize / oversampling;
@@ -2533,14 +2527,12 @@ void ModularSynth::RunAudioBenchmark()
 
                               std::vector<double> blockTimes;
                               blockTimes.reserve((size_t)numBlocks * repeats);
-                              double totalMs = 0;
                               for (int block = 0; block < numBlocks * repeats; ++block)
                               {
                                  double start = Time::getMillisecondCounterHiRes();
                                  AudioOut(outputs.data(), bufferSize, nChannels);
                                  double elapsed = Time::getMillisecondCounterHiRes() - start;
                                  blockTimes.push_back(elapsed);
-                                 totalMs += elapsed;
                                  if (outPath != nullptr && block < numBlocks)
                                  {
                                     for (int i = 0; i < bufferSize; ++i)
@@ -2551,6 +2543,7 @@ void ModularSynth::RunAudioBenchmark()
                                  }
                               }
 
+                              double totalMs = std::accumulate(blockTimes.begin(), blockTimes.end(), 0.0);
                               std::sort(blockTimes.begin(), blockTimes.end());
                               double blockDurationMs = bufferSize * 1000.0 / (gSampleRate / oversampling);
                               double meanMs = totalMs / blockTimes.size();
@@ -2577,10 +2570,10 @@ void ModularSynth::RunAudioBenchmark()
 
 void ModularSynth::AudioOut(float* const* output, int bufferSize, int nChannels)
 {
-   if (IsAudioBenchmarkMode() && !sIsBenchmarkThread)
+   if (kAudioBenchmarkMode && !sIsBenchmarkThread)
    {
       for (int ch = 0; ch < nChannels; ++ch)
-         std::fill(output[ch], output[ch] + bufferSize, 0.0f);
+         Clear(output[ch], bufferSize);
       return;
    }
 
@@ -2677,7 +2670,7 @@ void ModularSynth::AudioOut(float* const* output, int bufferSize, int nChannels)
 
 void ModularSynth::AudioIn(const float* const* input, int bufferSize, int nChannels)
 {
-   if (mAudioPaused || IsAudioBenchmarkMode())
+   if (mAudioPaused || kAudioBenchmarkMode)
       return;
 
    ScopedMutex mutex(&mAudioThreadMutex, "audioIn()");

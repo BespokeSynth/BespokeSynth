@@ -135,10 +135,6 @@ public:
    void AudioOut(float* const* output, int bufferSize, int nChannels);
    void AudioIn(const float* const* input, int bufferSize, int nChannels);
 
-   //developer benchmarking, enabled with the BESPOKE_BENCH_AUDIO / BESPOKE_BENCH_RENDER environment variables
-   static bool IsAudioBenchmarkMode();
-   void RunAudioBenchmark();
-
    void OnConsoleInput(std::string command = "");
    void ClearConsoleInput();
 
@@ -363,6 +359,7 @@ public:
    static constexpr int kSaveStateRev = 427;
 
 private:
+   void RunAudioBenchmark();
    void SaveState(std::string file, bool autosave);
    void SaveState(const SaveTarget& target, bool autosave);
    void CompleteQueuedSaveState();

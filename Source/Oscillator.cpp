@@ -25,6 +25,20 @@
 
 #include "Oscillator.h"
 
+namespace
+{
+   //gives exactly what fmod(phase, period) would, but skips the fmod in the usual cases: phase already in range (no
+   //change), or one period past it (an exact subtraction)
+   float WrapPhase(float phase, float period)
+   {
+      if (phase >= 0 && phase < period)
+         return phase;
+      if (phase >= period && phase < period * 2)
+         return phase - period;
+      return fmod(phase, period);
+   }
+}
+
 float Oscillator::Value(float phase) const
 {
    if (mType == kOsc_Tri)
@@ -32,7 +46,7 @@ float Oscillator::Value(float phase) const
 
    if (mShuffle > 0)
    {
-      phase = fmod(phase, FTWO_PI * 2);
+      phase = WrapPhase(phase, FTWO_PI * 2);
 
       float shufflePoint = FTWO_PI * (1 + mShuffle);
 
@@ -42,19 +56,7 @@ float Oscillator::Value(float phase) const
          phase = (phase - shufflePoint) / (1 - mShuffle);
    }
 
-   //skip the fmod when the phase is already in range or one cycle past it (the usual cases). both give exactly what
-   //fmod would: no change below FTWO_PI, and an exact subtraction below FTWO_PI * 2
-   if (phase >= 0 && phase < FTWO_PI)
-   {
-   }
-   else if (phase >= FTWO_PI && phase < FTWO_PI * 2)
-   {
-      phase -= FTWO_PI;
-   }
-   else
-   {
-      phase = fmod(phase, FTWO_PI);
-   }
+   phase = WrapPhase(phase, FTWO_PI);
 
    float sample = 0;
    switch (mType)

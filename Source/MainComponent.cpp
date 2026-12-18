@@ -144,9 +144,10 @@ public:
          sHasGrabbedFocus = true;
       }
 
-      double pollStart = Time::getMillisecondCounterHiRes();
+      double pollStart = sBenchRenderFrames != nullptr ? Time::getMillisecondCounterHiRes() : 0;
       mSynth.Poll();
-      mBenchPollMs += Time::getMillisecondCounterHiRes() - pollStart;
+      if (sBenchRenderFrames != nullptr)
+         mBenchPollMs += Time::getMillisecondCounterHiRes() - pollStart;
 
 #if BESPOKE_IOS
       if (auto* peer = getPeer())
@@ -748,7 +749,7 @@ public:
       else
          glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
-      double renderStart = Time::getMillisecondCounterHiRes();
+      double renderStart = sBenchRenderFrames != nullptr ? Time::getMillisecondCounterHiRes() : 0;
 
       nvgBeginFrame(gNanoVG, width, height, mPixelRatio);
 
@@ -773,7 +774,8 @@ public:
 
       mSynth.PostRender();
 
-      UpdateRenderBenchmark(Time::getMillisecondCounterHiRes() - renderStart);
+      if (sBenchRenderFrames != nullptr)
+         UpdateRenderBenchmark(Time::getMillisecondCounterHiRes() - renderStart);
 
       mSynth.LockRender(false);
 
@@ -807,12 +809,8 @@ private:
    //for that many frames once the startup patch has been running for a few seconds, prints it, and quits
    void UpdateRenderBenchmark(double renderMs)
    {
-      static const char* sBenchFrames = getenv("BESPOKE_BENCH_RENDER");
-      if (sBenchFrames == nullptr)
-         return;
-
       const int kWarmupFrames = 300;
-      int benchFrames = std::max(1, atoi(sBenchFrames));
+      int benchFrames = std::max(1, atoi(sBenchRenderFrames));
       ++mBenchFrame;
       if (mBenchFrame <= kWarmupFrames)
       {
@@ -858,6 +856,7 @@ private:
       }
    }
 
+   static inline const char* const sBenchRenderFrames = getenv("BESPOKE_BENCH_RENDER");
    int mBenchFrame{ 0 };
    double mBenchPollMs{ 0 };
    double mBenchStartTime{ 0 };

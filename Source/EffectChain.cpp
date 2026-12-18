@@ -135,38 +135,42 @@ void EffectChain::Process(double time)
       for (int i = 0; i < mEffects.size(); ++i)
       {
          //the usual case is a fully wet effect, which needs no dry signal mixed back in
-         bool fullyWet = i < (int)mEffectControls.size() && mEffectControls[i].mDryWetSlider != nullptr &&
-                         !mEffectControls[i].mDryWetSlider->NeedsCompute() && mDryWetLevels[i] == 1;
+         bool fullyWet = !mEffectControls[i].mDryWetSlider->NeedsCompute() && mDryWetLevels[i] == 1;
 
          if (!fullyWet)
             mDryBuffer.CopyFrom(GetBuffer());
 
          mEffects[i]->ProcessAudio(time, GetBuffer());
 
-         float* dryWetBuffer = gWorkBuffer;
-         float* invDryWetBuffer = gWorkBuffer + bufferSize;
-         ComputeSliders(0);
-         if (ShouldSkipComputeSliders()) //no slider changes over this buffer, so skip the per-sample work
+         //step the sliders through the buffer, unless ComputeSliders(0) above found none that change over it
+         bool slidersStatic = ShouldSkipComputeSliders();
+         if (fullyWet)
          {
-            if (!fullyWet)
+            if (!slidersStatic)
             {
-               std::fill(dryWetBuffer, dryWetBuffer + bufferSize, mDryWetLevels[i]);
-               std::fill(invDryWetBuffer, invDryWetBuffer + bufferSize, 1.0f - mDryWetLevels[i]);
+               for (int j = 0; j < bufferSize; ++j)
+                  ComputeSliders(j);
             }
          }
          else
          {
-            for (int j = 0; j < bufferSize; ++j)
+            float* dryWetBuffer = gWorkBuffer;
+            float* invDryWetBuffer = gWorkBuffer + bufferSize;
+            if (slidersStatic)
             {
-               if (j > 0)
-                  ComputeSliders(j);
-               dryWetBuffer[j] = mDryWetLevels[i];
-               invDryWetBuffer[j] = 1.0f - mDryWetLevels[i];
+               std::fill(dryWetBuffer, dryWetBuffer + bufferSize, mDryWetLevels[i]);
+               std::fill(invDryWetBuffer, invDryWetBuffer + bufferSize, 1.0f - mDryWetLevels[i]);
             }
-         }
+            else
+            {
+               for (int j = 0; j < bufferSize; ++j)
+               {
+                  ComputeSliders(j);
+                  dryWetBuffer[j] = mDryWetLevels[i];
+                  invDryWetBuffer[j] = 1.0f - mDryWetLevels[i];
+               }
+            }
 
-         if (!fullyWet)
-         {
             for (int ch = 0; ch < GetBuffer()->NumActiveChannels(); ++ch)
             {
                Mult(mDryBuffer.GetChannel(ch), invDryWetBuffer, bufferSize);

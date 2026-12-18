@@ -524,8 +524,8 @@ float GetInterpolatedSample(double offset, ChannelBuffer* buffer, int bufferSize
       channelA -= 1;
    int channelB = channelA + 1;
 
-   return (1 - (channelBlend - channelA)) * GetInterpolatedSample(offset, buffer->GetChannel(channelA), bufferSize) +
-          (channelBlend - channelA) * GetInterpolatedSample(offset, buffer->GetChannel(channelB), bufferSize);
+   InterpolationPoint point = GetInterpolationPoint(offset, bufferSize);
+   return BlendSamples(GetInterpolatedSample(buffer->GetChannel(channelA), point), GetInterpolatedSample(buffer->GetChannel(channelB), point), channelBlend - channelA);
 }
 
 void WriteInterpolatedSample(double offset, float* buffer, int bufferSize, float sample)

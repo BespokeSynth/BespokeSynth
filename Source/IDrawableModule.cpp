@@ -1073,29 +1073,24 @@ void IDrawableModule::DoComputeSliders(int samplesIn)
       return;
    }
 
-   bool updateCache = IsAudioThread();
+   bool updateCache = samplesIn == 0 && IsAudioThread();
    int cacheCount = 0;
+   bool cacheOverflow = false;
    for (int i = 0; i < mFloatSliders.size(); ++i)
    {
       mFloatSliders[i]->Compute(samplesIn);
       if (updateCache && mFloatSliders[i]->NeedsCompute())
       {
          if (cacheCount < kComputeSlidersCacheSize)
-            mComputeSlidersCache[cacheCount] = mFloatSliders[i];
-         ++cacheCount;
+            mComputeSlidersCache[cacheCount++] = mFloatSliders[i];
+         else
+            cacheOverflow = true;
       }
    }
    if (updateCache)
    {
-      if (cacheCount <= kComputeSlidersCacheSize)
-      {
-         mComputeSlidersCacheCount = cacheCount;
-         mComputeSlidersCacheTime = gTime;
-      }
-      else
-      {
-         mComputeSlidersCacheTime = -1; //too many to cache, so keep visiting all of them
-      }
+      mComputeSlidersCacheCount = cacheCount;
+      mComputeSlidersCacheTime = cacheOverflow ? -1 : gTime; //with too many to cache, keep visiting all of them
    }
    //mSliderMutex.unlock();
 }

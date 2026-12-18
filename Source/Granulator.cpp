@@ -266,14 +266,14 @@ void Grain::Process(double time, ChannelBuffer* buffer, int bufferLength, float*
       if (buffer->NumActiveChannels() == 2)
       {
          //both outputs blend between the same two buffer channels at the same position, so read each channel once
-         //(this is what GetInterpolatedSample(mPos, buffer, bufferLength, channelBlend) does for each output)
+         //instead of calling GetInterpolatedSample(mPos, buffer, bufferLength, channelBlend) for each output
          InterpolationPoint point = GetInterpolationPoint(mPos, bufferLength);
          float sampleLeft = GetInterpolatedSample(buffer->GetChannel(0), point);
          float sampleRight = GetInterpolatedSample(buffer->GetChannel(1), point);
          for (int ch = 0; ch < 2; ++ch)
          {
             float channelBlend = std::clamp(ch + mStereoPosition, 0.f, 1.f);
-            float sample = (1 - channelBlend) * sampleLeft + channelBlend * sampleRight;
+            float sample = BlendSamples(sampleLeft, sampleRight, channelBlend);
             output[ch] += sample * window * mVol * (1 + (ch == 0 ? mStereoPosition : -mStereoPosition));
          }
       }
