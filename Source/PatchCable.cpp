@@ -40,6 +40,59 @@
 #include "UserPrefs.h"
 #include "QuickSpawnMenu.h"
 
+namespace
+{
+   //the points along a cable's curve, shared by everything drawn along it this frame (only touched on the render thread)
+   std::vector<ofVec2f> sCablePoints;
+
+   void BuildCablePoints(const PatchCablePos& cable, ofVec2f bezierControl1, ofVec2f bezierControl2, float wireLength, float cableStepSize)
+   {
+      sCablePoints.clear();
+      sCablePoints.push_back(cable.start);
+      for (float i = 1; i < wireLength - 1; i += cableStepSize)
+         sCablePoints.push_back(MathUtils::Bezier(i / wireLength, cable.start, bezierControl1, bezierControl2, cable.plug));
+      sCablePoints.push_back(cable.plug);
+   }
+
+   //draw the cable's curve. when one half of a cable that fades out in the middle is drawn with a gradient, the points
+   //that are past the end of the gradient's visible side are fully transparent, so they're skipped (keeping one, so
+   //the visible part ends the same way)
+   void DrawCablePoints(bool fade, int half, ofVec2f gradientStart, ofVec2f gradientEnd)
+   {
+      int begin = 0;
+      int end = (int)sCablePoints.size();
+      ofVec2f axis = gradientEnd - gradientStart;
+      float axisLengthSq = axis.lengthSquared();
+      if (fade && axisLengthSq > 1)
+      {
+         auto t = [&](int i)
+         {
+            return (sCablePoints[i] - gradientStart).dot(axis) / axisLengthSq;
+         };
+         if (half == 0) //opaque at gradientStart, transparent from gradientEnd on
+         {
+            while (end > 0 && t(end - 1) >= 1.01f)
+               --end;
+            end = MIN(end + 1, (int)sCablePoints.size());
+         }
+         else //transparent until gradientStart, opaque at gradientEnd
+         {
+            while (begin < end && t(begin) <= -.01f)
+               ++begin;
+            begin = MAX(begin - 1, 0);
+         }
+      }
+
+      if (end - begin < 2)
+         return;
+
+      ofBeginShape();
+      for (int i = begin; i < end; ++i)
+         ofVertex(sCablePoints[i].x, sCablePoints[i].y);
+      ofEndShape();
+   }
+}
+
 PatchCable* PatchCable::sActivePatchCable = nullptr;
 
 PatchCable::PatchCable(PatchCableSource* owner)
@@ -181,27 +234,24 @@ void PatchCable::Render()
       {
          ofSetLineWidth(lineWidth);
          float cableStepSize = ofClamp(wireLength / (60 * cableQuality), 1, 1000);
+         BuildCablePoints(cable, bezierControl1, bezierControl2, wireLength, cableStepSize);
+         bool fade = UserPrefs.fade_cable_middle.Get() && wireLength >= 100;
 
          for (int half = 0; half < 2; ++half)
          {
-            if (!UserPrefs.fade_cable_middle.Get() || wireLength < 100)
+            if (!fade)
                ofSetColor(lineColorAlphaed);
             else if (half == 0)
                ofSetColorGradient(lineColorAlphaed, ofColor::clear, cable.start, cableFadeOut);
             else
                ofSetColorGradient(ofColor::clear, lineColorAlphaed, cableFadeIn, cable.end);
 
-            ofBeginShape();
-            ofVertex(cable.start.x, cable.start.y);
-            for (float i = 1; i < wireLength - 1; i += cableStepSize)
-            {
-               ofVec2f pos = MathUtils::Bezier(i / wireLength, cable.start, bezierControl1, bezierControl2, cable.plug);
-               ofVertex(pos.x, pos.y);
-            }
-            ofVertex(cable.plug.x, cable.plug.y);
-            ofEndShape();
+            if (half == 0)
+               DrawCablePoints(fade, half, cable.start, cableFadeOut);
+            else
+               DrawCablePoints(fade, half, cableFadeIn, cable.end);
 
-            if (!UserPrefs.fade_cable_middle.Get() || wireLength < 100)
+            if (!fade)
                break;
          }
 
@@ -219,24 +269,19 @@ void PatchCable::Render()
 
                for (int half = 0; half < 2; ++half)
                {
-                  if (!UserPrefs.fade_cable_middle.Get() || wireLength < 100)
+                  if (!fade)
                      ofSetColor(color);
                   else if (half == 0)
                      ofSetColorGradient(color, ofColor::clear, cable.start, cableFadeOut);
                   else
                      ofSetColorGradient(ofColor::clear, color, cableFadeIn, cable.end);
 
-                  ofBeginShape();
-                  ofVertex(cable.start.x, cable.start.y);
-                  for (float i = 1; i < wireLength - 1; i += cableStepSize)
-                  {
-                     ofVec2f pos = MathUtils::Bezier(i / wireLength, cable.start, bezierControl1, bezierControl2, cable.plug);
-                     ofVertex(pos.x, pos.y);
-                  }
-                  ofVertex(cable.plug.x, cable.plug.y);
-                  ofEndShape();
+                  if (half == 0)
+                     DrawCablePoints(fade, half, cable.start, cableFadeOut);
+                  else
+                     DrawCablePoints(fade, half, cableFadeIn, cable.end);
 
-                  if (!UserPrefs.fade_cable_middle.Get() || wireLength < 100)
+                  if (!fade)
                      break;
                }
 
@@ -407,27 +452,24 @@ void PatchCable::Render()
       {
          ofSetLineWidth(lineWidth);
          float cableStepSize = ofClamp(wireLength / (60 * cableQuality), 1, 1000);
+         BuildCablePoints(cable, bezierControl1, bezierControl2, wireLength, cableStepSize);
+         bool fade = UserPrefs.fade_cable_middle.Get() && wireLength >= 100;
 
          for (int half = 0; half < 2; ++half)
          {
-            if (!UserPrefs.fade_cable_middle.Get() || wireLength < 100)
+            if (!fade)
                ofSetColor(lineColorAlphaed);
             else if (half == 0)
                ofSetColorGradient(lineColorAlphaed, ofColor::clear, cable.start, cableFadeOut);
             else
                ofSetColorGradient(ofColor::clear, lineColorAlphaed, cableFadeIn, cable.end);
 
-            ofBeginShape();
-            ofVertex(cable.start.x, cable.start.y);
-            for (float i = 1; i < wireLength - 1; i += cableStepSize)
-            {
-               ofVec2f pos = MathUtils::Bezier(i / wireLength, cable.start, bezierControl1, bezierControl2, cable.plug);
-               ofVertex(pos.x, pos.y);
-            }
-            ofVertex(cable.plug.x, cable.plug.y);
-            ofEndShape();
+            if (half == 0)
+               DrawCablePoints(fade, half, cable.start, cableFadeOut);
+            else
+               DrawCablePoints(fade, half, cableFadeIn, cable.end);
 
-            if (!UserPrefs.fade_cable_middle.Get() || wireLength < 100)
+            if (!fade)
                break;
          }
 
