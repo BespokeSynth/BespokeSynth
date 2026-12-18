@@ -42,7 +42,19 @@ float Oscillator::Value(float phase) const
          phase = (phase - shufflePoint) / (1 - mShuffle);
    }
 
-   phase = fmod(phase, FTWO_PI);
+   //skip the fmod when the phase is already in range or one cycle past it (the usual cases). both give exactly what
+   //fmod would: no change below FTWO_PI, and an exact subtraction below FTWO_PI * 2
+   if (phase >= 0 && phase < FTWO_PI)
+   {
+   }
+   else if (phase >= FTWO_PI && phase < FTWO_PI * 2)
+   {
+      phase -= FTWO_PI;
+   }
+   else
+   {
+      phase = fmod(phase, FTWO_PI);
+   }
 
    float sample = 0;
    switch (mType)
