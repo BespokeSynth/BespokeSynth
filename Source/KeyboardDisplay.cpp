@@ -397,16 +397,26 @@ void KeyboardDisplay::DrawInputExpression()
       return;
 
    GetKeys(mDrawOptions, mKeys);
-   float keyboardY = GetKeyboardYOffset();
-   std::array<bool, 128> drawn{}; //isomorphic layouts repeat pitches, only show each once
+
+   //many layouts repeat pitches, so show each on the key closest to the keyboard's center
+   ofVec2f center(mDrawOptions.mWidth * .5f, mDrawOptions.mHeight * .5f);
+   std::array<const Key*, 128> closestKeys{};
    for (const auto& key : mKeys)
    {
-      if (key.mPitch < 0 || key.mPitch >= 128 || drawn[key.mPitch])
+      if (key.mPitch < 0 || key.mPitch >= 128 || mInputModulation[key.mPitch].pitchBend == nullptr)
          continue;
+      const Key*& closest = closestKeys[key.mPitch];
+      if (closest == nullptr || key.mRect.getCenter().distanceSquared(center) < closest->mRect.getCenter().distanceSquared(center))
+         closest = &key;
+   }
+
+   float keyboardY = GetKeyboardYOffset();
+   for (const Key* closest : closestKeys)
+   {
+      if (closest == nullptr)
+         continue;
+      const Key& key = *closest;
       const ModulationParameters& modulation = mInputModulation[key.mPitch];
-      if (modulation.pitchBend == nullptr)
-         continue;
-      drawn[key.mPitch] = true;
 
       ofVec2f origin = GetHighlight(key, mDrawOptions).mRect.getCenter() + ofVec2f(0, keyboardY);
       ofVec2f offset(modulation.pitchBend->GetValue(0) / GetSemitonesPerPixel(key), 0);
