@@ -1294,6 +1294,25 @@ static void glnvg__renderFlush(void* uptr)
 		for (i = 0; i < gl->ncalls; i++) {
 			GLNVGcall* call = &gl->calls[i];
 			glnvg__blendFuncSeparate(gl,&call->blendFunc);
+			if (call->type == GLNVG_TRIANGLES) {
+				// bespoke: merge following triangle lists drawn the same way, whose vertices come right after these, into
+				// one draw call. drawing them together draws exactly the same triangles in the same order
+				int count = call->triangleCount;
+				while (i + 1 < gl->ncalls) {
+					GLNVGcall* next = &gl->calls[i + 1];
+					if (next->type != GLNVG_TRIANGLES || next->image != call->image ||
+						next->triangleOffset != call->triangleOffset + count ||
+						memcmp(&next->blendFunc, &call->blendFunc, sizeof(GLNVGblend)) != 0 ||
+						memcmp(nvg__fragUniformPtr(gl, next->uniformOffset), nvg__fragUniformPtr(gl, call->uniformOffset), sizeof(GLNVGfragUniforms)) != 0)
+						break;
+					count += next->triangleCount;
+					i++;
+				}
+				glnvg__setUniforms(gl, call->uniformOffset, call->image);
+				glnvg__checkError(gl, "triangles fill");
+				glDrawArrays(GL_TRIANGLES, call->triangleOffset, count);
+				continue;
+			}
 			if (call->type == GLNVG_FILL)
 				glnvg__fill(gl, call);
 			else if (call->type == GLNVG_CONVEXFILL)
@@ -1430,8 +1449,36 @@ static void glnvg__renderFill(void* uptr, NVGpaint* paint, NVGcompositeOperation
 
 	if (npaths == 1 && paths[0].convex)
 	{
-		call->type = GLNVG_CONVEXFILL;
-		call->triangleCount = 0;	// Bounding box fill quad not needed for convex fill
+		// bespoke: draw a convex fill as one triangle list (its fan, then its anti-aliased fringe strip, in the same order
+		// and orientation as before) rather than two draw calls, since per-draw-call overhead dominates. consecutive
+		// triangle lists with the same paint also get merged into a single draw call, see glnvg__renderFlush()
+		const NVGpath* path = &paths[0];
+		int nfillTris = path->nfill >= 3 ? path->nfill - 2 : 0;
+		int nstrokeTris = path->nstroke >= 3 ? path->nstroke - 2 : 0;
+		NVGvertex* dst;
+		int k;
+
+		call->type = GLNVG_TRIANGLES;
+		call->triangleCount = (nfillTris + nstrokeTris) * 3;
+		call->triangleOffset = glnvg__allocVerts(gl, call->triangleCount);
+		if (call->triangleOffset == -1) goto error;
+		dst = &gl->verts[call->triangleOffset];
+		for (k = 0; k < nfillTris; k++) {
+			*dst++ = path->fill[0];
+			*dst++ = path->fill[k + 1];
+			*dst++ = path->fill[k + 2];
+		}
+		for (k = 0; k < nstrokeTris; k++) {
+			// odd triangles of a strip have their first two vertices swapped, to keep the same facing
+			*dst++ = path->stroke[(k & 1) ? k + 1 : k];
+			*dst++ = path->stroke[(k & 1) ? k : k + 1];
+			*dst++ = path->stroke[k + 2];
+		}
+
+		call->uniformOffset = glnvg__allocFragUniforms(gl, 1);
+		if (call->uniformOffset == -1) goto error;
+		glnvg__convertPaint(gl, nvg__fragUniformPtr(gl, call->uniformOffset), paint, scissor, fringe, fringe, -1.0f);
+		return;
 	}
 
 	// Allocate vertices for all the paths.
