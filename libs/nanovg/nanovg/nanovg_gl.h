@@ -263,6 +263,7 @@ struct GLNVGcontext {
 #endif
 	int fragSize;
 	int flags;
+	int stencilless; // bespoke: the framebuffer this frame is drawn to has no stencil buffer, see glnvg__framebufferHasStencil()
 
 	// Per frame buffers
 	GLNVGcall* calls;
@@ -1102,12 +1103,15 @@ static void glnvg__setUniforms(GLNVGcontext* gl, int uniformOffset, int image)
 	glnvg__checkError(gl, "tex paint tex");
 }
 
+static int glnvg__framebufferHasStencil(GLNVGcontext* gl);
+
 static void glnvg__renderViewport(void* uptr, float width, float height, float devicePixelRatio)
 {
 	NVG_NOTUSED(devicePixelRatio);
 	GLNVGcontext* gl = (GLNVGcontext*)uptr;
 	gl->view[0] = width;
 	gl->view[1] = height;
+	gl->stencilless = !glnvg__framebufferHasStencil(gl); // a frame begins with its framebuffer bound
 }
 
 static void glnvg__fill(GLNVGcontext* gl, GLNVGcall* call)
@@ -1374,7 +1378,7 @@ static void glnvg__renderFlush(void* uptr)
 		// Set view and texture just once per frame.
 		glUniform1i(gl->shader.loc[GLNVG_LOC_TEX], 0);
 		glUniform2fv(gl->shader.loc[GLNVG_LOC_VIEWSIZE], 1, gl->view);
-		glUniform1f(gl->shader.loc[GLNVG_LOC_STENCILLESS], glnvg__framebufferHasStencil(gl) ? 0.0f : 1.0f);
+		glUniform1f(gl->shader.loc[GLNVG_LOC_STENCILLESS], gl->stencilless ? 1.0f : 0.0f);
 
 #if NANOVG_GL_USE_UNIFORMBUFFER
 		glBindBuffer(GL_UNIFORM_BUFFER, gl->fragBuf);
@@ -1754,6 +1758,11 @@ static void glnvg__renderStroke(void* uptr, NVGpaint* paint, NVGcompositeOperati
 		// segment would be overlapped) doesn't overlap itself unless the line itself crosses over, so any paint looks
 		// the same drawn in one pass. (like the long, gently curving lines of patch cables)
 		if (npaths == 1 && paths[0].nstrokeBevel == 0)
+			call->singlePass = 1;
+		// without a stencil buffer, the stencil passes blend every bit of the stroke's solid middle twice and the rest
+		// once, overlaps and all, which one pass does the same (see the shader). the order doesn't matter, since every
+		// bit of a stroke that lands on a pixel has the same color there
+		if (gl->stencilless)
 			call->singlePass = 1;
 	}
 
