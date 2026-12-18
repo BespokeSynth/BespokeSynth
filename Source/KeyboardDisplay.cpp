@@ -115,6 +115,7 @@ void KeyboardDisplay::CreateUIControls()
    DROPDOWN(mModWheelSelector, "modwheel", (int*)&mModWheelMode, 60);
    DROPDOWN(mPressureSelector, "pressure", (int*)&mPressureMode, 40);
    ENDUIBLOCK0();
+
    mGlideTimeSlider->SetMode(FloatSlider::kSquare);
 
    mColorModeSelector->AddLabel("none", (int)ColorMode::None);
@@ -140,28 +141,36 @@ void KeyboardDisplay::CreateUIControls()
    mLayoutSelector->AddLabel("gerhard scale", (int)Layout::GerhardScale);
    mLayoutSelector->AddLabel("gerhard vertical", (int)Layout::GerhardVertical);
    mLayoutSelector->AddLabel("gerhard vertical scale", (int)Layout::GerhardVerticalScale);
+   mLayoutSelector->AddLabel("beeboard", (int)Layout::Beeboard);
+   mLayoutSelector->AddLabel("beeboard scale", (int)Layout::BeeboardScale);
+
    for (int i = 0; i < kMaxOctave; ++i)
       mRootOctaveSelector->AddLabel(NoteName(i * 12, false, true), i);
    for (int i = 1; i <= kMaxOctave; ++i)
       mNumOctavesSelector->AddLabel(ofToString(i), i);
+
    mLatchModeSelector->AddLabel("off", (int)LatchMode::Off);
    mLatchModeSelector->AddLabel("mono", (int)LatchMode::Mono);
    mLatchModeSelector->AddLabel("poly", (int)LatchMode::Poly);
+
    mDragModeSelector->AddLabel("stay", (int)DragMode::Stay);
    mDragModeSelector->AddLabel("horizontal", (int)DragMode::Horizontal);
    mDragModeSelector->AddLabel("all", (int)DragMode::All);
    mDragModeSelector->AddLabel("glide to horizontal", (int)DragMode::GlideToHorizontal);
    mDragModeSelector->AddLabel("glide to all", (int)DragMode::GlideToAll);
+
    mVelocityModeSelector->AddLabel("fixed", (int)VelocityMode::Fixed);
    mVelocityModeSelector->AddLabel("click height", (int)VelocityMode::ClickHeight);
    mVelocityModeSelector->AddLabel("touch size", (int)VelocityMode::TouchSize);
    mVelocityModeSelector->AddLabel("accelerometer", (int)VelocityMode::Accelerometer);
    mVelocityModeSelector->AddLabel("center", (int)VelocityMode::Center);
+
    for (auto* selector : { mPitchBendSelector, mPressureSelector })
    {
       selector->AddLabel("off", (int)OffOn::Off);
       selector->AddLabel("on", (int)OffOn::On);
    }
+
    mModWheelSelector->AddLabel("off", (int)ModWheelMode::Off);
    mModWheelSelector->AddLabel("up", (int)ModWheelMode::Up);
    mModWheelSelector->AddLabel("down", (int)ModWheelMode::Down);
@@ -1300,9 +1309,11 @@ void KeyboardDisplay::GetKeys(const KeyboardDrawOptions& options, std::vector<Ke
       case Layout::Janko: GetGridKeys(options, 2, 1, KeyShape::PointyHex, false, keys); break; //rows of whole tones, the rows in between are a half step up
       case Layout::Accordion: GetGridKeys(options, 3, 1, KeyShape::PointyHex, false, keys); break; //c-system button accordion
       case Layout::GerhardVertical: GetGridKeys(options, 1, 4, KeyShape::PointyHex, false, keys); break; //semitones across, major thirds up and to the right, minor thirds up and to the left
-      case Layout::GerhardVerticalScale:
-         GetGridKeys(options, 1, 3, KeyShape::PointyHex, true, keys);
-         break; //steps across, fourths up and to the right, thirds up and to the left
+      case Layout::GerhardVerticalScale: GetGridKeys(options, 1, 3, KeyShape::PointyHex, true, keys); break; //steps across, fourths up and to the right, thirds up and to the left
+      case Layout::Beeboard: GetGridKeys(options, 5, 2, KeyShape::PointyHex, false, keys); break; //perfect fourths across, whole tones up and to the right
+      case Layout::BeeboardScale:
+         GetGridKeys(options, 3, 1, KeyShape::PointyHex, true, keys);
+         break; //fourths across, steps up and to the right
 
       //for the flat hex layouts, the column step is up and the row step is up and to the right
       case Layout::Gerhard: GetGridKeys(options, 1, 4, KeyShape::FlatHex, false, keys); break; //semitones up, major thirds up and to the right, minor thirds down and to the right, fifths across

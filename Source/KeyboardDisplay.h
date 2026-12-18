@@ -140,7 +140,9 @@ public:
       Gerhard, //flat-topped hexes, semitones up each column
       GerhardScale,
       GerhardVertical, //the gerhard layout turned so semitones go across
-      GerhardVerticalScale
+      GerhardVerticalScale,
+      Beeboard,
+      BeeboardScale
    };
 
    enum class KeyShape
