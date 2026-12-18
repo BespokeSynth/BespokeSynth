@@ -1709,7 +1709,10 @@ static void nvg__calculateJoins(NVGcontext* ctx, float w, int lineJoin, float mi
 
 			// Check to see if the corner needs to be beveled.
 			if (p1->flags & NVG_PT_CORNER) {
-				if ((dmr2 * miterLimit*miterLimit) < 1.0f || lineJoin == NVG_BEVEL || lineJoin == NVG_ROUND) {
+				// bespoke: a round join on a corner that barely turns (under ~8 degrees, like the many small corners of
+				// a curve drawn with lineTo) looks the same as a miter join, which is far cheaper to build
+				int nearlyStraight = lineJoin == NVG_ROUND && (p0->dx * p1->dx + p0->dy * p1->dy) > 0.99f;
+				if ((dmr2 * miterLimit*miterLimit) < 1.0f || lineJoin == NVG_BEVEL || (lineJoin == NVG_ROUND && !nearlyStraight)) {
 					p1->flags |= NVG_PT_BEVEL;
 				}
 			}
