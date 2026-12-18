@@ -134,7 +134,12 @@ void EffectChain::Process(double time)
 
       for (int i = 0; i < mEffects.size(); ++i)
       {
-         mDryBuffer.CopyFrom(GetBuffer());
+         //the usual case is a fully wet effect, which needs no dry signal mixed back in
+         bool fullyWet = i < (int)mEffectControls.size() && mEffectControls[i].mDryWetSlider != nullptr &&
+                         !mEffectControls[i].mDryWetSlider->NeedsCompute() && mDryWetLevels[i] == 1;
+
+         if (!fullyWet)
+            mDryBuffer.CopyFrom(GetBuffer());
 
          mEffects[i]->ProcessAudio(time, GetBuffer());
 
@@ -147,11 +152,14 @@ void EffectChain::Process(double time)
             invDryWetBuffer[j] = 1.0f - mDryWetLevels[i];
          }
 
-         for (int ch = 0; ch < GetBuffer()->NumActiveChannels(); ++ch)
+         if (!fullyWet)
          {
-            Mult(mDryBuffer.GetChannel(ch), invDryWetBuffer, bufferSize);
-            Mult(GetBuffer()->GetChannel(ch), dryWetBuffer, bufferSize);
-            Add(GetBuffer()->GetChannel(ch), mDryBuffer.GetChannel(ch), bufferSize);
+            for (int ch = 0; ch < GetBuffer()->NumActiveChannels(); ++ch)
+            {
+               Mult(mDryBuffer.GetChannel(ch), invDryWetBuffer, bufferSize);
+               Mult(GetBuffer()->GetChannel(ch), dryWetBuffer, bufferSize);
+               Add(GetBuffer()->GetChannel(ch), mDryBuffer.GetChannel(ch), bufferSize);
+            }
          }
       }
 
