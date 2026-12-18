@@ -48,6 +48,8 @@ private:
 
    const RampData* GetCurrentRampData(double time) const;
 
-   std::array<RampData, 10> mRampDatas;
+   static constexpr int kNumRampDatas = 10;
+   std::array<RampData, kNumRampDatas> mRampDatas;
    int mRampDataPointer{ 0 };
+   int mInOrderCount{ kNumRampDatas }; //how many of the newest ramps have non-decreasing start times, in the order they were started
 };

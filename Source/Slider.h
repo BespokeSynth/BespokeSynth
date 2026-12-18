@@ -72,9 +72,10 @@ public:
    void Compute(int samplesIn = 0)
    {
       mComputeHasBeenCalledOnce = true; //mark this slider as one whose owner calls compute on it
-      if (mIsSmoothing || mModulator != nullptr)
+      if (NeedsCompute())
          DoCompute(samplesIn);
    }
+   bool NeedsCompute() const { return mIsSmoothing || mModulator != nullptr; }
    void DisplayLFOControl();
    void DisableLFO();
    FloatSliderLFOControl* GetLFO() { return mLFOControl; }

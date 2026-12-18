@@ -19,6 +19,8 @@
 //#include <CoreServices/CoreServices.h>
 #include "fenv.h"
 #include <stdlib.h>
+#include <numeric>
+#include <thread>
 #include "GridController.h"
 #include "FileStream.h"
 #include "PatchCable.h"
@@ -63,6 +65,10 @@ ModularSynth* TheSynth = nullptr;
 namespace
 {
    juce::String TheClipboard;
+
+   //developer benchmarking: with BESPOKE_BENCH_AUDIO set, see ModularSynth::RunAudioBenchmark()
+   const bool kAudioBenchmarkMode = getenv("BESPOKE_BENCH_AUDIO") != nullptr;
+   thread_local bool sIsBenchmarkThread = false;
 }
 
 //static
@@ -368,6 +374,8 @@ void ModularSynth::Poll()
             if (!juce::File::isAbsolutePath(mStartupSaveStateFile))
                mStartupSaveStateFile = ofToDataPath(mStartupSaveStateFile);
             LoadState(mStartupSaveStateFile);
+            if (kAudioBenchmarkMode)
+               RunAudioBenchmark();
          }
          else
             LoadLayoutFromFile(ofToDataPath(UserPrefs.layout.Get()));
@@ -2487,8 +2495,90 @@ void ModularSynth::MouseReleased(int intX, int intY, int button, const juce::Mou
    Prefab::sJustReleasedModule = nullptr;
 }
 
+//renders BESPOKE_BENCH_AUDIO seconds of audio from the startup patch as fast as possible, on a thread standing in
+//for the audio thread, then prints the timing and quits. the device's own callbacks output silence the whole time in
+//this mode, so the patch starts from the same state each run. if BESPOKE_BENCH_OUT is set, the rendered audio is
+//written there as raw interleaved 32-bit floats, for comparing output between builds
+void ModularSynth::RunAudioBenchmark()
+{
+   double seconds = atof(getenv("BESPOKE_BENCH_AUDIO"));
+   if (seconds <= 0)
+      seconds = 10;
+   const char* outPath = getenv("BESPOKE_BENCH_OUT");
+   const char* repeatsEnv = getenv("BESPOKE_BENCH_REPEATS");
+   const int repeats = repeatsEnv != nullptr ? jmax(1, atoi(repeatsEnv)) : 1; //not std::max, which windows.h's max macro breaks
+
+   int oversampling = UserPrefs.oversampling.Get();
+   int bufferSize = gBufferSize / oversampling;
+   int nChannels = (int)mOutputBuffers.size();
+   int numBlocks = (int)(seconds * gSampleRate / oversampling / bufferSize);
+
+   std::thread benchThread([&]()
+                           {
+                              sIsBenchmarkThread = true;
+                              FloatVectorOperations::disableDenormalisedNumberSupport();
+                              gRandom = bespoke::core::Xoshiro256ss(1234);
+
+                              std::vector<std::vector<float>> channels(nChannels, std::vector<float>(bufferSize));
+                              std::vector<float*> outputs(nChannels);
+                              for (int ch = 0; ch < nChannels; ++ch)
+                                 outputs[ch] = channels[ch].data();
+                              std::vector<float> interleaved;
+                              if (outPath != nullptr)
+                                 interleaved.reserve((size_t)numBlocks * bufferSize * nChannels);
+
+                              std::vector<double> blockTimes;
+                              blockTimes.reserve((size_t)numBlocks * repeats);
+                              for (int block = 0; block < numBlocks * repeats; ++block)
+                              {
+                                 double start = Time::getMillisecondCounterHiRes();
+                                 AudioOut(outputs.data(), bufferSize, nChannels);
+                                 double elapsed = Time::getMillisecondCounterHiRes() - start;
+                                 blockTimes.push_back(elapsed);
+                                 if (outPath != nullptr && block < numBlocks)
+                                 {
+                                    for (int i = 0; i < bufferSize; ++i)
+                                    {
+                                       for (int ch = 0; ch < nChannels; ++ch)
+                                          interleaved.push_back(outputs[ch][i]);
+                                    }
+                                 }
+                              }
+
+                              double totalMs = std::accumulate(blockTimes.begin(), blockTimes.end(), 0.0);
+                              std::sort(blockTimes.begin(), blockTimes.end());
+                              double blockDurationMs = bufferSize * 1000.0 / (gSampleRate / oversampling);
+                              double meanMs = totalMs / blockTimes.size();
+                              fprintf(stderr, "BENCH_AUDIO blocks=%d buffer=%d rate=%d total_ms=%.2f mean_ms=%.4f median_ms=%.4f p99_ms=%.4f max_ms=%.4f dsp_load=%.2f%%\n",
+                                      (int)blockTimes.size(), bufferSize, gSampleRate / oversampling, totalMs, meanMs,
+                                      blockTimes[blockTimes.size() / 2], blockTimes[(size_t)(blockTimes.size() * .99)], blockTimes.back(),
+                                      meanMs / blockDurationMs * 100);
+
+                              if (outPath != nullptr)
+                              {
+                                 FILE* f = fopen(outPath, "wb");
+                                 if (f != nullptr)
+                                 {
+                                    fwrite(interleaved.data(), sizeof(float), interleaved.size(), f);
+                                    fclose(f);
+                                 }
+                              }
+                           });
+   benchThread.join();
+
+   fflush(stderr);
+   std::_Exit(0);
+}
+
 void ModularSynth::AudioOut(float* const* output, int bufferSize, int nChannels)
 {
+   if (kAudioBenchmarkMode && !sIsBenchmarkThread)
+   {
+      for (int ch = 0; ch < nChannels; ++ch)
+         Clear(output[ch], bufferSize);
+      return;
+   }
+
    PROFILER(audioOut_total);
 
    sAudioThreadId = std::this_thread::get_id();
@@ -2582,7 +2672,7 @@ void ModularSynth::AudioOut(float* const* output, int bufferSize, int nChannels)
 
 void ModularSynth::AudioIn(const float* const* input, int bufferSize, int nChannels)
 {
-   if (mAudioPaused)
+   if (mAudioPaused || kAudioBenchmarkMode)
       return;
 
    ScopedMutex mutex(&mAudioThreadMutex, "audioIn()");

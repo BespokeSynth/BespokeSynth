@@ -81,14 +81,7 @@ void SpectralDisplay::Process(double time)
       }
 
       mRollingInputBuffer.WriteChunk(gWorkBuffer, GetBuffer()->BufferSize(), 0);
-
-      //copy rolling input buffer into working buffer and window it
-      mRollingInputBuffer.ReadChunk(mFFTData.mTimeDomain, kNumFFTBins, 0, 0);
-      Mult(mFFTData.mTimeDomain, mWindower, kNumFFTBins);
-
-      mFFT.Forward(mFFTData.mTimeDomain,
-                   mFFTData.mRealValues,
-                   mFFTData.mImaginaryValues);
+      mHasNewInput = true;
    }
 
    IAudioReceiver* target = GetTarget();
@@ -109,6 +102,19 @@ void SpectralDisplay::DrawModule()
 {
    if (Minimized() || IsVisible() == false || !mEnabled)
       return;
+
+   //the spectrum is only for display, so analyze it here when it's drawn (and there's new input), rather than for
+   //every audio buffer
+   if (mHasNewInput.exchange(false))
+   {
+      //copy rolling input buffer into working buffer and window it
+      mRollingInputBuffer.ReadChunk(mFFTData.mTimeDomain, kNumFFTBins, 0, 0);
+      Mult(mFFTData.mTimeDomain, mWindower, kNumFFTBins);
+
+      mFFT.Forward(mFFTData.mTimeDomain,
+                   mFFTData.mRealValues,
+                   mFFTData.mImaginaryValues);
+   }
 
    ofPushStyle();
    ofPushMatrix();

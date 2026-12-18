@@ -68,7 +68,7 @@ void ChannelBuffer::Setup(int bufferSize)
    Clear();
 }
 
-float* ChannelBuffer::GetChannel(int channel)
+float* ChannelBuffer::GetOrAllocateChannel(int channel)
 {
    if (channel >= mActiveChannels)
       ofLog() << "error: requesting a higher channel index than we have active";

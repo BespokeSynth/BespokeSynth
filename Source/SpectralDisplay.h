@@ -33,6 +33,8 @@
 #include "FFT.h"
 #include "RollingBuffer.h"
 
+#include <atomic>
+
 class SpectralDisplay : public IAudioProcessor, public IDrawableModule, public IFloatSliderListener
 {
 public:
@@ -69,4 +71,5 @@ private:
    ::FFT mFFT;
    FFTData mFFTData;
    RollingBuffer mRollingInputBuffer;
+   std::atomic<bool> mHasNewInput{ false }; //set when audio is written to mRollingInputBuffer, so drawing knows to analyze it again
 };

@@ -144,7 +144,10 @@ public:
          sHasGrabbedFocus = true;
       }
 
+      double pollStart = sBenchRenderFrames != nullptr ? Time::getMillisecondCounterHiRes() : 0;
       mSynth.Poll();
+      if (sBenchRenderFrames != nullptr)
+         mBenchPollMs += Time::getMillisecondCounterHiRes() - pollStart;
 
 #if BESPOKE_IOS
       if (auto* peer = getPeer())
@@ -746,6 +749,8 @@ public:
       else
          glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
+      double renderStart = sBenchRenderFrames != nullptr ? Time::getMillisecondCounterHiRes() : 0;
+
       nvgBeginFrame(gNanoVG, width, height, mPixelRatio);
 
       if (drawMotionTrails)
@@ -768,6 +773,9 @@ public:
       nvgEndFrame(gNanoVG);
 
       mSynth.PostRender();
+
+      if (sBenchRenderFrames != nullptr)
+         UpdateRenderBenchmark(Time::getMillisecondCounterHiRes() - renderStart);
 
       mSynth.LockRender(false);
 
@@ -797,6 +805,63 @@ public:
    }
 
 private:
+   //developer benchmarking: with BESPOKE_BENCH_RENDER=<frames> set, measures the cpu time of rendering (and of polling)
+   //for that many frames once the startup patch has been running for a few seconds, prints it, and quits
+   void UpdateRenderBenchmark(double renderMs)
+   {
+      const int kWarmupFrames = 300;
+      int benchFrames = jmax(1, atoi(sBenchRenderFrames)); //not std::max, which windows.h's max macro breaks
+      ++mBenchFrame;
+      if (mBenchFrame <= kWarmupFrames)
+      {
+         mBenchPollMs = 0;
+         mBenchStartTime = Time::getMillisecondCounterHiRes();
+         return;
+      }
+
+      mBenchRenderTimes.push_back(renderMs);
+      if ((int)mBenchRenderTimes.size() >= benchFrames)
+      {
+         double total = 0;
+         for (double t : mBenchRenderTimes)
+            total += t;
+         std::sort(mBenchRenderTimes.begin(), mBenchRenderTimes.end());
+         double wallSeconds = (Time::getMillisecondCounterHiRes() - mBenchStartTime) / 1000.0;
+         fprintf(stderr, "BENCH_RENDER frames=%d mean_ms=%.4f median_ms=%.4f p95_ms=%.4f max_ms=%.4f poll_mean_ms=%.4f fps=%.1f\n",
+                 (int)mBenchRenderTimes.size(), total / mBenchRenderTimes.size(), mBenchRenderTimes[mBenchRenderTimes.size() / 2],
+                 mBenchRenderTimes[(size_t)(mBenchRenderTimes.size() * .95)], mBenchRenderTimes.back(),
+                 mBenchPollMs / mBenchRenderTimes.size(), mBenchRenderTimes.size() / wallSeconds);
+         fflush(stderr);
+
+         //BESPOKE_BENCH_SCREENSHOT=<file.ppm> also saves the last frame, to check what was drawn
+         if (const char* screenshotPath = getenv("BESPOKE_BENCH_SCREENSHOT"))
+         {
+            int pixelWidth = (int)(getWidth() * mPixelRatio);
+            int pixelHeight = (int)(getHeight() * mPixelRatio);
+            std::vector<unsigned char> pixels((size_t)pixelWidth * pixelHeight * 4);
+            glReadPixels(0, 0, pixelWidth, pixelHeight, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+            if (FILE* f = fopen(screenshotPath, "wb"))
+            {
+               fprintf(f, "P6\n%d %d\n255\n", pixelWidth, pixelHeight);
+               for (int y = pixelHeight - 1; y >= 0; --y)
+               {
+                  for (int x = 0; x < pixelWidth; ++x)
+                     fwrite(&pixels[((size_t)y * pixelWidth + x) * 4], 1, 3, f);
+               }
+               fclose(f);
+            }
+         }
+
+         std::_Exit(0);
+      }
+   }
+
+   static inline const char* const sBenchRenderFrames = getenv("BESPOKE_BENCH_RENDER");
+   int mBenchFrame{ 0 };
+   double mBenchPollMs{ 0 };
+   double mBenchStartTime{ 0 };
+   std::vector<double> mBenchRenderTimes;
+
    //motion trails draw each frame over the last one instead of clearing it. android doesn't keep the last frame's
    //pixels after a swap unless the surface is asked to, which not every GPU can do, and drawing over whatever is left
    //in the buffer leaves ghost images of old frames

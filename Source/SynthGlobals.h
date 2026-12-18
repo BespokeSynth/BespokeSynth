@@ -236,6 +236,23 @@ const ofColor kMutablePortCyan(0x00, 0x97, 0x97);
 //small square icon, marking modules that are ports of open source Mutable Instruments modules (see libs/eurorack)
 void DrawMutablePortIcon(float x, float y, float size, float alpha = 255);
 void AssertIfDenormal(float input);
+//where GetInterpolatedSample() reads between two samples, so several channels can be read at the same offset with one lookup
+struct InterpolationPoint
+{
+   int pos;
+   int posNext;
+   float a;
+};
+InterpolationPoint GetInterpolationPoint(double offset, int bufferSize);
+inline float GetInterpolatedSample(const float* buffer, const InterpolationPoint& point)
+{
+   return (1 - point.a) * buffer[point.pos] + point.a * buffer[point.posNext];
+}
+//mixes two channels' samples, as GetInterpolatedSample() does for a channelBlend between them
+inline float BlendSamples(float sampleA, float sampleB, float blend)
+{
+   return (1 - blend) * sampleA + blend * sampleB;
+}
 float GetInterpolatedSample(double offset, const float* buffer, int bufferSize);
 float GetInterpolatedSample(double offset, ChannelBuffer* buffer, int bufferSize, float channelBlend);
 void WriteInterpolatedSample(double offset, float* buffer, int bufferSize, float sample);

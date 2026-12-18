@@ -359,6 +359,7 @@ public:
    static constexpr int kSaveStateRev = 427;
 
 private:
+   void RunAudioBenchmark();
    void SaveState(std::string file, bool autosave);
    void SaveState(const SaveTarget& target, bool autosave);
    void CompleteQueuedSaveState();
