@@ -467,7 +467,7 @@ audiotocv~use an audio signal to modulate a control. allow for audio-rate modula
 
 
 
-addcentered~outputs the result of value 1 plus value 2, multiplied by range 2. optimized for using to modulation value 1 by range 2 at a frequency. value 1 or value 2 are intended to be patch targets for modulators.
+addcentered~value 1 + (value 2 * range 2). outputs the result of value 1 plus value 2, multiplied by range 2. optimized for using to modulation value 1 by range 2 at a frequency. value 1 or value 2 are intended to be patch targets for modulators.
 ~value 1~center value
 ~value 2~modulation value
 ~range 2~modulation amount
@@ -969,7 +969,7 @@ looper~loop input audio. use with a "looperrecorder" for full functionality.
 ~clear~clear the loop audio
 ~volume~output volume
 ~b~bake current volume into waveform
-~ m ~take the contents of this looper and merge it into another. click this button on the merge source, then on the merge target.
+~merge~take the contents of this looper and merge it into another. click this button on the merge source, then on the merge target.
 ~decay~amount to lower volume each loop
 ~save~save this loop to a wav file
 ~mute~silence this looper
@@ -1035,6 +1035,12 @@ fftvocoder~FFT-based vocoder
 
 feedback~feed delayed audio back into earlier in the signal chain. use the "feedback out" connector for sending the audio back up the chain, and the primary output connector for sending the resulting audio forward. using feedback can often lead to extreme and difficult-to-control results!
 ~limit~clip the feedback audio to this range, to avoid issues with feedback blowing out too intensely.
+~delay~delay in milliseconds
+~amount~amount of delay that returns
+~interval~sets delay length to a musical duration
+~short~shortcut to shrink the range of the delay slider, to allow for audible-rate delays and comb filter sounds
+~input~should we accept input into the delay?
+~invert~should the delayed audio have its signal inverted? this can give a different sound, and also cancel out DC offset to prevent it from accumulating with feedback.
 
 
 

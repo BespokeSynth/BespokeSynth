@@ -802,7 +802,7 @@ looper~giriş sesini loop’a alır. tam işlevsellik için "looperrecorder" ile
 ~clear~loop sesini temizleyin
 ~volume~çıkış ses düzeyi
 ~b~geçerli sesi dalga şekline dönüştürür
-~ m ~bu looper’daki kaydı alın ve başka bir kayıtla birleştirin, önce birleştirilecek kaynakta sonra birleştirme hedefinde bu düğmeye basın.
+~merge~bu looper’daki kaydı alın ve başka bir kayıtla birleştirin, önce birleştirilecek kaynakta sonra birleştirme hedefinde bu düğmeye basın.
 ~decay~her loop’un ses düzeyini düşürme miktarı
 ~save~wav dosyasına bu loop’u kaydedin
 ~mute~bu looper’ı sessize alın

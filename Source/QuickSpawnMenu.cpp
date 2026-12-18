@@ -210,6 +210,8 @@ void QuickSpawnMenu::Hide()
    {
       if (mMainContainerFollower->mTempConnectionCable->IsShowing())
          mFilterForCable->SetTempDrawTarget(nullptr);
+      else if (mFilterForCable->GetOwner()->GetPatchCables().size() > 1 && mFilterForCable->GetTarget() == GetMainContainerFollower())
+         mFilterForCable->Destroy(true); //cancelled an extra cable (e.g. shift-clicked off an output that's already connected), so don't leave an empty one behind
       else
          mFilterForCable->GetOwner()->SetPatchCableTarget(mFilterForCable, nullptr, true);
    }
