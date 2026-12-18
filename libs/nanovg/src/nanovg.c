@@ -2163,6 +2163,50 @@ void nvgRoundedRect(NVGcontext* ctx, float x, float y, float w, float h, float r
 	nvgRoundedRectVarying(ctx, x, y, w, h, r, r, r, r);
 }
 
+// bespoke: rounded corners and ellipses are made of points on the arc rather than of bezier curves, as many as it takes to
+// look round at the size they're drawn (each segment strays from the arc by under an eighth of a pixel, more finely
+// than nanovg's own tolerance), since tessellating the beziers of the many small rounded rectangles and circles that are
+// drawn every frame took more time than anything else in drawing them, and made more points than they needed
+#define NVG__MAX_QUARTER_ARC_DIVS 64
+
+static int nvg__quarterArcDivs(NVGcontext* ctx, float r, float* cs, float* sn)
+{
+	NVGstate* state = nvg__getState(ctx);
+	float screenR = r * nvg__getAverageScale(state->xform);
+	int n = 1, k;
+	if (screenR > 0.0f)
+		n = nvg__clampi(nvg__curveDivs(screenR, NVG_PI*0.5f, ctx->tessTol*0.5f), 1, NVG__MAX_QUARTER_ARC_DIVS);
+	for (k = 1; k < n; k++) {
+		float a = (NVG_PI*0.5f) * k / n;
+		cs[k] = cosf(a);
+		sn[k] = sinf(a);
+	}
+	// the last point of a quarter is exactly at its end
+	cs[n] = 0.0f;
+	sn[n] = 1.0f;
+	return n;
+}
+
+// append the points of a quarter of an ellipse after its first point, turning from the angle quadrant*-90+180 degrees to
+// 90 degrees less than that (the way nvgRoundedRectVarying() and nvgEllipse() go around)
+static float* nvg__appendQuarterArc(float* dst, float cx, float cy, float rx, float ry, int quadrant, int n, const float* cs, const float* sn)
+{
+	int k;
+	for (k = 1; k <= n; k++) {
+		float c = cs[k], s = sn[k], ux, uy;
+		switch (quadrant) {
+		case 0: ux = -c; uy = s; break;
+		case 1: ux = s; uy = c; break;
+		case 2: ux = c; uy = -s; break;
+		default: ux = -s; uy = -c; break;
+		}
+		*dst++ = NVG_LINETO;
+		*dst++ = cx + ux * rx;
+		*dst++ = cy + uy * ry;
+	}
+	return dst;
+}
+
 void nvgRoundedRectVarying(NVGcontext* ctx, float x, float y, float w, float h, float radTopLeft, float radTopRight, float radBottomRight, float radBottomLeft)
 {
 	if(radTopLeft < 0.1f && radTopRight < 0.1f && radBottomRight < 0.1f && radBottomLeft < 0.1f) {
@@ -2175,33 +2219,38 @@ void nvgRoundedRectVarying(NVGcontext* ctx, float x, float y, float w, float h, 
 		float rxBR = nvg__minf(radBottomRight, halfw) * nvg__signf(w), ryBR = nvg__minf(radBottomRight, halfh) * nvg__signf(h);
 		float rxTR = nvg__minf(radTopRight, halfw) * nvg__signf(w), ryTR = nvg__minf(radTopRight, halfh) * nvg__signf(h);
 		float rxTL = nvg__minf(radTopLeft, halfw) * nvg__signf(w), ryTL = nvg__minf(radTopLeft, halfh) * nvg__signf(h);
-		float vals[] = {
-			NVG_MOVETO, x, y + ryTL,
-			NVG_LINETO, x, y + h - ryBL,
-			NVG_BEZIERTO, x, y + h - ryBL*(1 - NVG_KAPPA90), x + rxBL*(1 - NVG_KAPPA90), y + h, x + rxBL, y + h,
-			NVG_LINETO, x + w - rxBR, y + h,
-			NVG_BEZIERTO, x + w - rxBR*(1 - NVG_KAPPA90), y + h, x + w, y + h - ryBR*(1 - NVG_KAPPA90), x + w, y + h - ryBR,
-			NVG_LINETO, x + w, y + ryTR,
-			NVG_BEZIERTO, x + w, y + ryTR*(1 - NVG_KAPPA90), x + w - rxTR*(1 - NVG_KAPPA90), y, x + w - rxTR, y,
-			NVG_LINETO, x + rxTL, y,
-			NVG_BEZIERTO, x + rxTL*(1 - NVG_KAPPA90), y, x, y + ryTL*(1 - NVG_KAPPA90), x, y + ryTL,
-			NVG_CLOSE
-		};
-		nvg__appendCommands(ctx, vals, NVG_COUNTOF(vals));
+		float maxR = nvg__maxf(nvg__maxf(nvg__maxf(nvg__absf(rxBL), nvg__absf(ryBL)), nvg__maxf(nvg__absf(rxBR), nvg__absf(ryBR))),
+		                       nvg__maxf(nvg__maxf(nvg__absf(rxTR), nvg__absf(ryTR)), nvg__maxf(nvg__absf(rxTL), nvg__absf(ryTL))));
+		float cs[NVG__MAX_QUARTER_ARC_DIVS + 1], sn[NVG__MAX_QUARTER_ARC_DIVS + 1];
+		float vals[3 + 4 * (3 + 3 * NVG__MAX_QUARTER_ARC_DIVS) + 1];
+		float* dst = vals;
+		int n = nvg__quarterArcDivs(ctx, maxR, cs, sn);
+		*dst++ = NVG_MOVETO; *dst++ = x; *dst++ = y + ryTL;
+		*dst++ = NVG_LINETO; *dst++ = x; *dst++ = y + h - ryBL;
+		dst = nvg__appendQuarterArc(dst, x + rxBL, y + h - ryBL, rxBL, ryBL, 0, n, cs, sn);
+		*dst++ = NVG_LINETO; *dst++ = x + w - rxBR; *dst++ = y + h;
+		dst = nvg__appendQuarterArc(dst, x + w - rxBR, y + h - ryBR, rxBR, ryBR, 1, n, cs, sn);
+		*dst++ = NVG_LINETO; *dst++ = x + w; *dst++ = y + ryTR;
+		dst = nvg__appendQuarterArc(dst, x + w - rxTR, y + ryTR, rxTR, ryTR, 2, n, cs, sn);
+		*dst++ = NVG_LINETO; *dst++ = x + rxTL; *dst++ = y;
+		dst = nvg__appendQuarterArc(dst, x + rxTL, y + ryTL, rxTL, ryTL, 3, n, cs, sn);
+		*dst++ = NVG_CLOSE;
+		nvg__appendCommands(ctx, vals, (int)(dst - vals));
 	}
 }
 
 void nvgEllipse(NVGcontext* ctx, float cx, float cy, float rx, float ry)
 {
-	float vals[] = {
-		NVG_MOVETO, cx-rx, cy,
-		NVG_BEZIERTO, cx-rx, cy+ry*NVG_KAPPA90, cx-rx*NVG_KAPPA90, cy+ry, cx, cy+ry,
-		NVG_BEZIERTO, cx+rx*NVG_KAPPA90, cy+ry, cx+rx, cy+ry*NVG_KAPPA90, cx+rx, cy,
-		NVG_BEZIERTO, cx+rx, cy-ry*NVG_KAPPA90, cx+rx*NVG_KAPPA90, cy-ry, cx, cy-ry,
-		NVG_BEZIERTO, cx-rx*NVG_KAPPA90, cy-ry, cx-rx, cy-ry*NVG_KAPPA90, cx-rx, cy,
-		NVG_CLOSE
-	};
-	nvg__appendCommands(ctx, vals, NVG_COUNTOF(vals));
+	float cs[NVG__MAX_QUARTER_ARC_DIVS + 1], sn[NVG__MAX_QUARTER_ARC_DIVS + 1];
+	float vals[3 + 4 * 3 * NVG__MAX_QUARTER_ARC_DIVS + 1];
+	float* dst = vals;
+	int n = nvg__quarterArcDivs(ctx, nvg__maxf(nvg__absf(rx), nvg__absf(ry)), cs, sn);
+	int q;
+	*dst++ = NVG_MOVETO; *dst++ = cx - rx; *dst++ = cy;
+	for (q = 0; q < 4; q++)
+		dst = nvg__appendQuarterArc(dst, cx, cy, rx, ry, q, n, cs, sn);
+	*dst++ = NVG_CLOSE;
+	nvg__appendCommands(ctx, vals, (int)(dst - vals));
 }
 
 void nvgCircle(NVGcontext* ctx, float cx, float cy, float r)
