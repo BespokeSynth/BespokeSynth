@@ -146,7 +146,7 @@ void EffectChain::Process(double time)
          float* dryWetBuffer = gWorkBuffer;
          float* invDryWetBuffer = gWorkBuffer + bufferSize;
          ComputeSliders(0);
-         if (SlidersAreStaticThisBuffer()) //no slider changes over this buffer, so skip the per-sample work
+         if (ShouldSkipComputeSliders()) //no slider changes over this buffer, so skip the per-sample work
          {
             if (!fullyWet)
             {

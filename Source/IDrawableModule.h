@@ -164,11 +164,11 @@ public:
    virtual void DoSpecialDelete() {}
    void ComputeSliders(int samplesIn)
    {
-      if (samplesIn != 0 && mComputeSlidersCacheTime == gTime && mComputeSlidersCacheCount == 0)
+      if (samplesIn != 0 && ShouldSkipComputeSliders())
          return; //nothing to compute for the rest of this buffer (see DoComputeSliders())
       DoComputeSliders(samplesIn);
    }
-   bool SlidersAreStaticThisBuffer() const { return mComputeSlidersCacheTime == gTime && mComputeSlidersCacheCount == 0; } //true when ComputeSliders(0) found no sliders to compute this buffer
+   bool ShouldSkipComputeSliders() const { return mComputeSlidersCacheTime == gTime && mComputeSlidersCacheCount == 0; } //true when ComputeSliders(0) found no sliders to compute this buffer
    void SetOwningContainer(ModuleContainer* container) { mOwningContainer = container; }
    ModuleContainer* GetOwningContainer() const { return mOwningContainer; }
    virtual ModuleContainer* GetContainer() { return nullptr; }
