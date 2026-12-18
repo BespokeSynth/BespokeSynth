@@ -145,11 +145,24 @@ void EffectChain::Process(double time)
 
          float* dryWetBuffer = gWorkBuffer;
          float* invDryWetBuffer = gWorkBuffer + bufferSize;
-         for (int j = 0; j < bufferSize; ++j)
+         ComputeSliders(0);
+         if (SlidersAreStaticThisBuffer()) //no slider changes over this buffer, so skip the per-sample work
          {
-            ComputeSliders(j);
-            dryWetBuffer[j] = mDryWetLevels[i];
-            invDryWetBuffer[j] = 1.0f - mDryWetLevels[i];
+            if (!fullyWet)
+            {
+               std::fill(dryWetBuffer, dryWetBuffer + bufferSize, mDryWetLevels[i]);
+               std::fill(invDryWetBuffer, invDryWetBuffer + bufferSize, 1.0f - mDryWetLevels[i]);
+            }
+         }
+         else
+         {
+            for (int j = 0; j < bufferSize; ++j)
+            {
+               if (j > 0)
+                  ComputeSliders(j);
+               dryWetBuffer[j] = mDryWetLevels[i];
+               invDryWetBuffer[j] = 1.0f - mDryWetLevels[i];
+            }
          }
 
          if (!fullyWet)

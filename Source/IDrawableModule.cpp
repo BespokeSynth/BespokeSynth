@@ -1058,7 +1058,7 @@ void IDrawableModule::AddUIGrid(UIGrid* grid)
    mUIGrids.push_back(grid);
 }
 
-void IDrawableModule::ComputeSliders(int samplesIn)
+void IDrawableModule::DoComputeSliders(int samplesIn)
 {
    //mSliderMutex.lock(); TODO(Ryan) mutex acquisition is slow, how can I do this faster?
 
