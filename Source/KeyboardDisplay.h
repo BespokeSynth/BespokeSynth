@@ -175,6 +175,7 @@ public:
 
    static void DrawKeyboard(int x, int y, const KeyboardDrawOptions& options, std::array<double, 128>* lastOnTimes = nullptr, std::array<double, 128>* lastOffTimes = nullptr);
    static ofRectangle GetKeyboardKeyRect(int pitch, bool& isBlackKey, const KeyboardDrawOptions& options); //for Layout::Keyboard
+   static Key GetHighlight(const Key& key, const KeyboardDrawOptions& options);
    static void GetKeys(const KeyboardDrawOptions& options, std::vector<Key>& keys); //in drawing order, so later keys are on top
 
 private:
@@ -218,7 +219,12 @@ private:
    struct Drag;
    ofVec2f GetDragOffset(const Drag& drag) const; //how far a drag has moved, along the axes that have expression on
    float GetDragBend(const Drag& drag) const; //semitones a drag bends its note by
+   float GetSemitonesPerPixel(const Key& key) const;
+   static float GetModulationRange(const Key& key);
    void DrawDrags();
+   void DrawInputExpression();
+   void DrawDrag(ofVec2f origin, ofVec2f offset, float radius);
+   void OutputNote(NoteMessage note);
 
    static constexpr int kMousePressId = -1; //touch ids are >= 0
    static constexpr float kDragDeadZone = 8; //how far an expression drag goes before it bends or modulates, the size of the cross drawn at its start
@@ -321,6 +327,7 @@ private:
    Modulations mModulation{ false }; //per voice, for MPE. pitch bends here are from gliding
    Modulations mDragBends{ false }; //pitch bends from dragging, added onto mModulation's
    std::array<int, 128> mPitchVoices{}; //the voice each sounding pitch was sent with, for MPE. -1 for none
+   std::array<ModulationParameters, 128> mInputModulation{}; //the expression of each MPE note coming in, to draw like a drag. no pitch bend chain for none
    int mNextVoice{ 0 };
    std::array<float, kNumVoices> mPressureTargets{};
    float mPressureSmoothing{ 150 }; //ms to glide between pressures, since touch sizes change in coarse steps
