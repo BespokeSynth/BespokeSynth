@@ -1554,23 +1554,6 @@ static void glnvg__renderStroke(void* uptr, NVGpaint* paint, NVGcompositeOperati
 	call->image = paint->image;
 	call->blendFunc = glnvg__blendCompositeOperation(compositeOperation);
 
-	// Allocate vertices for all the paths.
-	maxverts = glnvg__maxVertCount(paths, npaths);
-	offset = glnvg__allocVerts(gl, maxverts);
-	if (offset == -1) goto error;
-
-	for (i = 0; i < npaths; i++) {
-		GLNVGpath* copy = &gl->paths[call->pathOffset + i];
-		const NVGpath* path = &paths[i];
-		memset(copy, 0, sizeof(GLNVGpath));
-		if (path->nstroke) {
-			copy->strokeOffset = offset;
-			copy->strokeCount = path->nstroke;
-			memcpy(&gl->verts[offset], path->stroke, sizeof(NVGvertex) * path->nstroke);
-			offset += path->nstroke;
-		}
-	}
-
 	if (gl->flags & NVG_STENCIL_STROKES) {
 		// Fill shader
 		call->uniformOffset = glnvg__allocFragUniforms(gl, 2);
@@ -1588,7 +1571,8 @@ static void glnvg__renderStroke(void* uptr, NVGpaint* paint, NVGcompositeOperati
 
 	// bespoke: stencil strokes keep a translucent stroke from darkening where it overlaps itself. a stroke whose paint is
 	// fully opaque everywhere (colors with full alpha, and no texture or one with full alpha, drawn with normal blending)
-	// looks the same drawn in one pass, since drawing it over itself changes nothing, so it can skip the extra passes
+	// looks the same drawn in one pass, since drawing it over itself changes nothing, so it can skip the extra passes.
+	// and like a convex fill, it can be drawn as one triangle list, which can be merged with matching neighbors
 	{
 		GLNVGfragUniforms* frag = nvg__fragUniformPtr(gl, call->uniformOffset);
 		GLNVGtexture* tex = paint->image != 0 ? glnvg__findTexture(gl, paint->image) : NULL;
@@ -1596,6 +1580,46 @@ static void glnvg__renderStroke(void* uptr, NVGpaint* paint, NVGcompositeOperati
 		               (paint->image == 0 || (tex != NULL && tex->opaque && tex->type == NVG_TEXTURE_RGBA)) &&
 		               call->blendFunc.srcRGB == GL_ONE && call->blendFunc.dstRGB == GL_ONE_MINUS_SRC_ALPHA &&
 		               call->blendFunc.srcAlpha == GL_ONE && call->blendFunc.dstAlpha == GL_ONE_MINUS_SRC_ALPHA;
+	}
+
+	if (call->opaque) {
+		NVGvertex* dst;
+		int k, ntris = 0;
+		for (i = 0; i < npaths; i++)
+			ntris += paths[i].nstroke >= 3 ? paths[i].nstroke - 2 : 0;
+
+		call->type = GLNVG_TRIANGLES;
+		call->triangleCount = ntris * 3;
+		call->triangleOffset = glnvg__allocVerts(gl, call->triangleCount);
+		if (call->triangleOffset == -1) goto error;
+		dst = &gl->verts[call->triangleOffset];
+		for (i = 0; i < npaths; i++) {
+			const NVGpath* path = &paths[i];
+			for (k = 0; k + 2 < path->nstroke; k++) {
+				// odd triangles of a strip have their first two vertices swapped, to keep the same facing
+				*dst++ = path->stroke[(k & 1) ? k + 1 : k];
+				*dst++ = path->stroke[(k & 1) ? k : k + 1];
+				*dst++ = path->stroke[k + 2];
+			}
+		}
+		return;
+	}
+
+	// Allocate vertices for all the paths.
+	maxverts = glnvg__maxVertCount(paths, npaths);
+	offset = glnvg__allocVerts(gl, maxverts);
+	if (offset == -1) goto error;
+
+	for (i = 0; i < npaths; i++) {
+		GLNVGpath* copy = &gl->paths[call->pathOffset + i];
+		const NVGpath* path = &paths[i];
+		memset(copy, 0, sizeof(GLNVGpath));
+		if (path->nstroke) {
+			copy->strokeOffset = offset;
+			copy->strokeCount = path->nstroke;
+			memcpy(&gl->verts[offset], path->stroke, sizeof(NVGvertex) * path->nstroke);
+			offset += path->nstroke;
+		}
 	}
 
 	return;
