@@ -136,6 +136,10 @@ void KeyboardDisplay::CreateUIControls()
    mLayoutSelector->AddLabel("harmonic table scale", (int)Layout::HarmonicTableScale);
    mLayoutSelector->AddLabel("janko", (int)Layout::Janko);
    mLayoutSelector->AddLabel("accordion", (int)Layout::Accordion);
+   mLayoutSelector->AddLabel("gerhard", (int)Layout::Gerhard);
+   mLayoutSelector->AddLabel("gerhard scale", (int)Layout::GerhardScale);
+   mLayoutSelector->AddLabel("gerhard vertical", (int)Layout::GerhardVertical);
+   mLayoutSelector->AddLabel("gerhard vertical scale", (int)Layout::GerhardVerticalScale);
    for (int i = 0; i < kMaxOctave; ++i)
       mRootOctaveSelector->AddLabel(NoteName(i * 12, false, true), i);
    for (int i = 1; i <= kMaxOctave; ++i)
@@ -152,6 +156,7 @@ void KeyboardDisplay::CreateUIControls()
    mVelocityModeSelector->AddLabel("click height", (int)VelocityMode::ClickHeight);
    mVelocityModeSelector->AddLabel("touch size", (int)VelocityMode::TouchSize);
    mVelocityModeSelector->AddLabel("accelerometer", (int)VelocityMode::Accelerometer);
+   mVelocityModeSelector->AddLabel("center", (int)VelocityMode::Center);
    for (auto* selector : { mPitchBendSelector, mPressureSelector })
    {
       selector->AddLabel("off", (int)OffOn::Off);
@@ -558,6 +563,8 @@ int KeyboardDisplay::GetPitchAt(float x, float y, int& velocity)
    velocity = int(kVelocityNormal * 127);
    if (mVelocityMode == VelocityMode::ClickHeight)
       velocity = (int)ofMap(keyboardY, key->mVelocityMinY, key->mVelocityMaxY, 20, 127, K(clamp));
+   if (mVelocityMode == VelocityMode::Center)
+      velocity = (int)ofMap(key->GetDistanceFromCenter(x, keyboardY), 0, 1, 127, 20, K(clamp));
    return key->mPitch;
 }
 
@@ -975,14 +982,26 @@ void KeyboardDisplay::SetPitchColor(int pitch, const KeyboardDrawOptions& option
 //static
 void KeyboardDisplay::DrawKeyShape(const Key& key)
 {
-   if (!key.mIsHex)
+   const ofRectangle& r = key.mRect;
+   if (key.mShape == KeyShape::Rect)
    {
-      ofRect(key.mRect);
+      ofRect(r);
       return;
    }
 
-   const ofRectangle& r = key.mRect;
    ofBeginShape();
+   if (key.mShape == KeyShape::FlatHex)
+   {
+      ofVertex(r.x + r.width / 4, r.y);
+      ofVertex(r.x + r.width * 3 / 4, r.y);
+      ofVertex(r.getMaxX(), r.y + r.height / 2);
+      ofVertex(r.x + r.width * 3 / 4, r.getMaxY());
+      ofVertex(r.x + r.width / 4, r.getMaxY());
+      ofVertex(r.x, r.y + r.height / 2);
+      ofVertex(r.x + r.width / 4, r.y);
+      ofEndShape();
+      return;
+   }
    ofVertex(r.x + r.width / 2, r.y);
    ofVertex(r.getMaxX(), r.y + r.height / 4);
    ofVertex(r.getMaxX(), r.y + r.height * 3 / 4);
@@ -1027,7 +1046,7 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
          if (label.empty())
             continue;
 
-         float maxWidth = key.mRect.width - (key.mIsHex ? 4 : 2);
+         float maxWidth = key.mRect.width - (key.mShape != KeyShape::Rect ? 4 : 2);
          float size = 12;
          float width = GetStringWidth(label, size);
          if (width > maxWidth) //shrink to fit narrow keys
@@ -1049,7 +1068,7 @@ void KeyboardDisplay::DrawKeyboard(int x, int y, const KeyboardDrawOptions& opti
             else
                ofSetColor(108, 37, 62, 255);
          }
-         float textY = key.mIsHex ? key.mRect.getCenter().y + size / 3 : key.mRect.getMaxY() - 8;
+         float textY = key.mShape != KeyShape::Rect ? key.mRect.getCenter().y + size / 3 : key.mRect.getMaxY() - 8;
          DrawTextNormal(label, key.mRect.x + (key.mRect.width - width) / 2, textY, size);
       }
    }
@@ -1094,13 +1113,28 @@ bool KeyboardDisplay::Key::Contains(float x, float y) const
 {
    if (!mRect.contains(x, y))
       return false;
-   if (!mIsHex)
+   if (mShape == KeyShape::Rect)
       return true;
 
-   //below the slanted top and bottom edges
    float dx = fabsf(x - mRect.getCenter().x);
    float dy = fabsf(y - mRect.getCenter().y);
+   if (mShape == KeyShape::FlatHex) //inside the slanted left and right edges
+      return dx <= mRect.width / 2 - dy * mRect.width / (2 * mRect.height);
+   //below the slanted top and bottom edges
    return dy <= mRect.height / 2 - dx * mRect.height / (2 * mRect.width);
+}
+
+float KeyboardDisplay::Key::GetDistanceFromCenter(float x, float y) const
+{
+   float dx = fabsf(x - mRect.getCenter().x) * 2 / std::max(mRect.width, 1.0f); //1 at the left and right edges of the rect
+   float dy = fabsf(y - mRect.getCenter().y) * 2 / std::max(mRect.height, 1.0f);
+   switch (mShape)
+   {
+      case KeyShape::Rect: return std::max(dx, dy);
+      case KeyShape::PointyHex: return std::max(dx, dy + dx / 2); //the slanted edges go from halfway up the sides to the top and bottom points
+      case KeyShape::FlatHex: return std::max(dy, dx + dy / 2);
+   }
+   return 0;
 }
 
 //static
@@ -1115,7 +1149,7 @@ void KeyboardDisplay::GetKeys(const KeyboardDrawOptions& options, std::vector<Ke
 
    auto addRectKey = [&keys](int pitch, ofRectangle rect)
    {
-      keys.push_back({ pitch, rect, false, rect.y, rect.y + rect.height * .9f });
+      keys.push_back({ pitch, rect, KeyShape::Rect, rect.y, rect.y + rect.height * .9f });
    };
 
    switch (options.mLayout)
@@ -1132,9 +1166,9 @@ void KeyboardDisplay::GetKeys(const KeyboardDrawOptions& options, std::vector<Ke
                if (isBlackKey != (pass == 1))
                   continue;
                if (isBlackKey) //the parts of the keys that can be clicked
-                  keys.push_back({ rootKey + i, rect, false, 0, height / 2 * .9f });
+                  keys.push_back({ rootKey + i, rect, KeyShape::Rect, 0, height / 2 * .9f });
                else
-                  keys.push_back({ rootKey + i, rect, false, height / 2, height * .9f });
+                  keys.push_back({ rootKey + i, rect, KeyShape::Rect, height / 2, height * .9f });
             }
          }
          break;
@@ -1166,33 +1200,45 @@ void KeyboardDisplay::GetKeys(const KeyboardDrawOptions& options, std::vector<Ke
          }
          break;
       }
-      case Layout::FourthsGrid: GetGridKeys(options, 1, 5, false, false, keys); break;
-      case Layout::FourthsScaleGrid: GetGridKeys(options, 1, 3, false, true, keys); break;
-      case Layout::FifthsGrid: GetGridKeys(options, 1, 7, false, false, keys); break;
-      case Layout::TritoneGrid: GetGridKeys(options, 1, 6, false, false, keys); break;
+      case Layout::FourthsGrid: GetGridKeys(options, 1, 5, KeyShape::Rect, false, keys); break;
+      case Layout::FourthsScaleGrid: GetGridKeys(options, 1, 3, KeyShape::Rect, true, keys); break;
+      case Layout::FifthsGrid: GetGridKeys(options, 1, 7, KeyShape::Rect, false, keys); break;
+      case Layout::TritoneGrid: GetGridKeys(options, 1, 6, KeyShape::Rect, false, keys); break;
       case Layout::Harpejji:
-         GetGridKeys(options, 2, 1, false, false, keys);
+         GetGridKeys(options, 2, 1, KeyShape::Rect, false, keys);
          break; //each column is a string
+
       //for the hex layouts, the row step is up and to the right
-      case Layout::WickiHayden: GetGridKeys(options, 2, 7, true, false, keys); break; //up and to the left is a fourth
-      case Layout::WickiHaydenScale: GetGridKeys(options, 1, 4, true, true, keys); break; //steps across, fifths up and to the right, fourths up and to the left
-      case Layout::HarmonicTable: GetGridKeys(options, 4, 7, true, false, keys); break; //major thirds across, up and to the left is a minor third, so each triangle of keys is a triad
-      case Layout::HarmonicTableScale: GetGridKeys(options, 2, 5, true, true, keys); break; //thirds across, sixths up and to the right, fourths up and to the left. each triangle is a triad in the scale, inverted. (thirds and fifths would only ever reach every other scale step)
-      case Layout::Janko: GetGridKeys(options, 2, 1, true, false, keys); break; //rows of whole tones, the rows in between are a half step up
-      case Layout::Accordion: GetGridKeys(options, 3, 1, true, false, keys); break; //c-system button accordion
+      case Layout::WickiHayden: GetGridKeys(options, 2, 7, KeyShape::PointyHex, false, keys); break; //up and to the left is a fourth
+      case Layout::WickiHaydenScale: GetGridKeys(options, 1, 4, KeyShape::PointyHex, true, keys); break; //steps across, fifths up and to the right, fourths up and to the left
+      case Layout::HarmonicTable: GetGridKeys(options, 4, 7, KeyShape::PointyHex, false, keys); break; //major thirds across, up and to the left is a minor third, so each triangle of keys is a triad
+      case Layout::HarmonicTableScale: GetGridKeys(options, 2, 5, KeyShape::PointyHex, true, keys); break; //thirds across, sixths up and to the right, fourths up and to the left. each triangle is a triad in the scale, inverted. (thirds and fifths would only ever reach every other scale step)
+      case Layout::Janko: GetGridKeys(options, 2, 1, KeyShape::PointyHex, false, keys); break; //rows of whole tones, the rows in between are a half step up
+      case Layout::Accordion: GetGridKeys(options, 3, 1, KeyShape::PointyHex, false, keys); break; //c-system button accordion
+      case Layout::GerhardVertical: GetGridKeys(options, 1, 4, KeyShape::PointyHex, false, keys); break; //semitones across, major thirds up and to the right, minor thirds up and to the left
+      case Layout::GerhardVerticalScale:
+         GetGridKeys(options, 1, 3, KeyShape::PointyHex, true, keys);
+         break; //steps across, fourths up and to the right, thirds up and to the left
+
+      //for the flat hex layouts, the column step is up and the row step is up and to the right
+      case Layout::Gerhard: GetGridKeys(options, 1, 4, KeyShape::FlatHex, false, keys); break; //semitones up, major thirds up and to the right, minor thirds down and to the right, fifths across
+      case Layout::GerhardScale: GetGridKeys(options, 1, 3, KeyShape::FlatHex, true, keys); break; //steps up, fourths up and to the right, thirds down and to the right, sixths across. each up-then-down zigzag is a triad in the scale, inverted
    }
 }
 
 //a grid where each column steps up by columnStep and each row by rowStep (in semitones, or scale tones)
 //picks the number of rows that gets the keys' range closest to the number of octaves, keeping keys roughly square
+//flat hexes are the pointy hex grid mirrored across its diagonal: its columns run up, and its rows run to the right
 //static
-void KeyboardDisplay::GetGridKeys(const KeyboardDrawOptions& options, int columnStep, int rowStep, bool hex, bool inScaleTones, std::vector<Key>& keys)
+void KeyboardDisplay::GetGridKeys(const KeyboardDrawOptions& options, int columnStep, int rowStep, KeyShape shape, bool inScaleTones, std::vector<Key>& keys)
 {
    int pitchesPerOctave = TheScale->GetPitchesPerOctave();
    int rootKey = pitchesPerOctave * options.mRootOctave;
    int numTones = MAX(1, TheScale->NumTonesInScale());
-   float width = options.mWidth;
-   float height = options.mHeight;
+   bool hex = shape != KeyShape::Rect;
+   bool flat = shape == KeyShape::FlatHex;
+   float width = flat ? options.mHeight : options.mWidth; //laid out as pointy hexes, then mirrored
+   float height = flat ? options.mWidth : options.mHeight;
 
    auto getStep = [&](int col, int row)
    {
@@ -1216,6 +1262,7 @@ void KeyboardDisplay::GetGridKeys(const KeyboardDrawOptions& options, int column
    int minRows = (hex && getKeyHeight(2) >= 12) ? 2 : 1; //a single row of hexes loses what makes them useful
    int numRows = minRows;
    int bestRangeError = INT_MAX;
+   bool bestIsSingleColumn = true;
    for (int rows = minRows; rows <= 32 && getKeyHeight(rows) >= 12; ++rows)
    {
       int numColumns = getNumColumns(rows);
@@ -1231,9 +1278,11 @@ void KeyboardDisplay::GetGridKeys(const KeyboardDrawOptions& options, int column
          }
       }
       int rangeError = abs(maxStep - minStep - targetRange);
-      if (rangeError < bestRangeError) //ties go to fewer, bigger keys
+      bool singleColumn = hex && numColumns < 2; //a single column of hexes is just a zigzag of the row steps, avoid it if anything else fits
+      if ((bestIsSingleColumn && !singleColumn) || (singleColumn == bestIsSingleColumn && rangeError < bestRangeError)) //ties go to fewer, bigger keys
       {
          bestRangeError = rangeError;
+         bestIsSingleColumn = singleColumn;
          numRows = rows;
       }
    }
@@ -1252,7 +1301,9 @@ void KeyboardDisplay::GetGridKeys(const KeyboardDrawOptions& options, int column
          int step = getStep(col, row);
          int pitch = inScaleTones ? TheScale->GetPitchFromTone(step) + rootKey : step + rootKey;
          ofRectangle rect(rowX + col * keyWidth, rowY, keyWidth, keyHeight);
-         keys.push_back({ pitch, rect, hex, rect.y, rect.y + rect.height * .9f });
+         if (flat) //mirror: distance from the left becomes distance from the bottom, distance from the bottom becomes distance from the left
+            rect.set(height - rect.getMaxY(), width - rect.getMaxX(), rect.height, rect.width);
+         keys.push_back({ pitch, rect, shape, rect.y, rect.y + rect.height * .9f });
       }
    }
 }

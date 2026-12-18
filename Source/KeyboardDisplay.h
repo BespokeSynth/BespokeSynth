@@ -136,17 +136,29 @@ public:
       Janko,
       Accordion,
       FifthsGrid, //chromatic grid, rows go up a fifth
-      TritoneGrid //chromatic grid, rows go up a tritone
+      TritoneGrid, //chromatic grid, rows go up a tritone
+      Gerhard, //flat-topped hexes, semitones up each column
+      GerhardScale,
+      GerhardVertical, //the gerhard layout turned so semitones go across
+      GerhardVerticalScale
+   };
+
+   enum class KeyShape
+   {
+      Rect,
+      PointyHex, //a pointy-topped hexagon filling mRect
+      FlatHex //a flat-topped hexagon filling mRect
    };
 
    struct Key
    {
       int mPitch{ 0 }; //can be outside of midi's range, those keys draw empty
       ofRectangle mRect; //the bounds, for hex keys
-      bool mIsHex{ false }; //a pointy-topped hexagon filling mRect
+      KeyShape mShape{ KeyShape::Rect };
       float mVelocityMinY{ 0 }; //for velocity from click height
       float mVelocityMaxY{ 0 };
       bool Contains(float x, float y) const;
+      float GetDistanceFromCenter(float x, float y) const; //0 at the center, 1 at the edge of the shape
    };
 
    struct KeyboardDrawOptions
@@ -213,7 +225,7 @@ private:
 
    static void SetPitchColor(int pitch, const KeyboardDrawOptions& options);
    static void DrawKeyShape(const Key& key);
-   static void GetGridKeys(const KeyboardDrawOptions& options, int columnStep, int rowStep, bool hex, bool inScaleTones, std::vector<Key>& keys);
+   static void GetGridKeys(const KeyboardDrawOptions& options, int columnStep, int rowStep, KeyShape shape, bool inScaleTones, std::vector<Key>& keys);
    static std::string GetKeyLabel(int pitch, LabelMode mode);
 
    enum class LatchMode
@@ -251,7 +263,8 @@ private:
       Fixed,
       ClickHeight,
       TouchSize,
-      Accelerometer
+      Accelerometer,
+      Center
    };
 
    Layout mLayout{ Layout::Keyboard };
