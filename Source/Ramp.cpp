@@ -34,6 +34,12 @@ void Ramp::Start(double curTime, float end, double endTime)
 
 void Ramp::Start(double curTime, float start, float end, double endTime)
 {
+   int newest = (mRampDataPointer + kNumRampDatas - 1) % kNumRampDatas;
+   if (curTime >= mRampDatas[newest].mStartTime)
+      mInOrderCount = std::min(mInOrderCount + 1, kNumRampDatas);
+   else
+      mInOrderCount = 1;
+
    mRampDatas[mRampDataPointer].mStartTime = curTime;
    mRampDatas[mRampDataPointer].mStartValue = start;
    mRampDatas[mRampDataPointer].mEndValue = end;
@@ -49,6 +55,7 @@ void Ramp::SetValue(float val)
       mRampDatas[i].mEndValue = val;
       mRampDatas[i].mStartTime = 0;
    }
+   mInOrderCount = kNumRampDatas;
 }
 
 bool Ramp::HasValue(double time) const
@@ -76,11 +83,26 @@ float Ramp::Value(double time) const
 
 const Ramp::RampData* Ramp::GetCurrentRampData(double time) const
 {
+   if (mInOrderCount == kNumRampDatas)
+   {
+      //ramps were all started in time order (the usual case), so the newest one that started before this time is the
+      //latest-starting one, same as the full search below would find
+      for (int offset = 1; offset <= kNumRampDatas; ++offset)
+      {
+         int i = mRampDataPointer - offset;
+         if (i < 0)
+            i += kNumRampDatas;
+         if (mRampDatas[i].mStartTime < time)
+            return mRampDatas[i].mStartTime >= -1 ? &(mRampDatas[i]) : &(mRampDatas[0]);
+      }
+      return &(mRampDatas[0]);
+   }
+
    int ret = 0;
    double latestTime = -1;
-   for (int offset = 0; offset < (int)mRampDatas.size(); ++offset) //oldest first, so a later ramp started at the same time wins
+   for (int offset = 0; offset < kNumRampDatas; ++offset) //oldest first, so a later ramp started at the same time wins
    {
-      int i = (mRampDataPointer + offset) % (int)mRampDatas.size();
+      int i = (mRampDataPointer + offset) % kNumRampDatas;
       if (mRampDatas[i].mStartTime < time && mRampDatas[i].mStartTime >= latestTime)
       {
          ret = i;
