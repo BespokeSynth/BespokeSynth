@@ -41,7 +41,7 @@ public:
       //inline fast path, since this gets called a lot from per-sample loops
       if ((unsigned)channel < (unsigned)mActiveChannels && mBuffers[channel] != nullptr)
          return mBuffers[channel];
-      return GetChannelSlow(channel);
+      return GetOrAllocateChannel(channel);
    }
 
    void Clear() const;
@@ -76,7 +76,7 @@ public:
 
 private:
    void Setup(int bufferSize);
-   float* GetChannelSlow(int channel);
+   float* GetOrAllocateChannel(int channel);
 
    int mActiveChannels{ 1 };
    int mNumChannels{ 1 };
