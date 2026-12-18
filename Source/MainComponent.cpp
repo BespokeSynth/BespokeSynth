@@ -810,7 +810,7 @@ private:
    void UpdateRenderBenchmark(double renderMs)
    {
       const int kWarmupFrames = 300;
-      int benchFrames = std::max(1, atoi(sBenchRenderFrames));
+      int benchFrames = jmax(1, atoi(sBenchRenderFrames)); //not std::max, which windows.h's max macro breaks
       ++mBenchFrame;
       if (mBenchFrame <= kWarmupFrames)
       {

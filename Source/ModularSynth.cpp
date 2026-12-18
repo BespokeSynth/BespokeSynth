@@ -2504,7 +2504,7 @@ void ModularSynth::RunAudioBenchmark()
       seconds = 10;
    const char* outPath = getenv("BESPOKE_BENCH_OUT");
    const char* repeatsEnv = getenv("BESPOKE_BENCH_REPEATS");
-   const int repeats = repeatsEnv != nullptr ? std::max(1, atoi(repeatsEnv)) : 1;
+   const int repeats = repeatsEnv != nullptr ? jmax(1, atoi(repeatsEnv)) : 1; //not std::max, which windows.h's max macro breaks
 
    int oversampling = UserPrefs.oversampling.Get();
    int bufferSize = gBufferSize / oversampling;
