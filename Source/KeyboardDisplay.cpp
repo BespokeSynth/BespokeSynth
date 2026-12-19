@@ -89,6 +89,9 @@ void KeyboardDisplay::CreateUIControls()
    DROPDOWN(mRootOctaveSelector, "octave", &mRootOctave, 40);
    mRootOctaveSelector->DrawLabel(true);
    UIBLOCK_SHIFTRIGHT();
+   TEXTENTRY_NUM(mPitchOffsetEntry, "offset", 3, &mPitchOffset, -48, 48);
+   mPitchOffsetEntry->DrawLabel(true);
+   UIBLOCK_SHIFTRIGHT();
    DROPDOWN(mNumOctavesSelector, "range", &mNumOctaves, 30);
    mNumOctavesSelector->DrawLabel(true);
    UIBLOCK_SHIFTRIGHT();
@@ -176,7 +179,7 @@ void KeyboardDisplay::CreateUIControls()
    mModWheelSelector->AddLabel("down", (int)ModWheelMode::Down);
    mModWheelSelector->AddLabel("bipolar", (int)ModWheelMode::Bipolar);
 
-   mControls = { mLayoutSelector, mRootOctaveSelector, mNumOctavesSelector, mColorModeSelector, mBehaviorButton };
+   mControls = { mLayoutSelector, mRootOctaveSelector, mPitchOffsetEntry, mNumOctavesSelector, mColorModeSelector, mBehaviorButton };
    mBehaviorControls = { mLatchModeSelector, mVelocityModeSelector, mDragModeSelector, mGlideTimeSlider, mPitchBendSelector, mModWheelSelector, mPressureSelector };
    for (auto* control : mBehaviorControls)
    {
@@ -555,6 +558,7 @@ void KeyboardDisplay::UpdateDrawOptions()
    mDrawOptions.mHeight = mHeight - GetKeyboardYOffset();
    mDrawOptions.mNumOctaves = mNumOctaves;
    mDrawOptions.mRootOctave = mRootOctave;
+   mDrawOptions.mPitchOffset = mPitchOffset;
    mDrawOptions.mLabelMode = mLabelMode;
    mDrawOptions.mColorMode = mColorMode;
    mDrawOptions.mEnabled = IsEnabled();
@@ -1235,7 +1239,7 @@ void KeyboardDisplay::GetKeys(const KeyboardDrawOptions& options, std::vector<Ke
 {
    keys.clear();
    int pitchesPerOctave = TheScale->GetPitchesPerOctave();
-   int rootKey = pitchesPerOctave * options.mRootOctave;
+   int rootKey = pitchesPerOctave * options.mRootOctave + options.mPitchOffset;
    int numTones = MAX(1, TheScale->NumTonesInScale());
    float width = options.mWidth;
    float height = options.mHeight;
@@ -1276,20 +1280,22 @@ void KeyboardDisplay::GetKeys(const KeyboardDrawOptions& options, std::vector<Ke
       }
       case Layout::Scale:
       {
+         int startTone = GetScaleStartTone(options, rootKey);
          int numKeys = numTones * options.mNumOctaves + 1;
          float keyWidth = width / numKeys;
          for (int i = 0; i < numKeys; ++i)
-            addRectKey(TheScale->GetPitchFromTone(i) + rootKey, ofRectangle(i * keyWidth, 0, keyWidth, height));
+            addRectKey(TheScale->GetPitchFromTone(startTone + i) + rootKey, ofRectangle(i * keyWidth, 0, keyWidth, height));
          break;
       }
       case Layout::ScaleGrid:
       {
+         int startTone = GetScaleStartTone(options, rootKey);
          float keyWidth = width / numTones;
          float keyHeight = height / options.mNumOctaves;
          for (int row = 0; row < options.mNumOctaves; ++row)
          {
             for (int col = 0; col < numTones; ++col)
-               addRectKey(TheScale->GetPitchFromTone(row * numTones + col) + rootKey, ofRectangle(col * keyWidth, height - (row + 1) * keyHeight, keyWidth, keyHeight));
+               addRectKey(TheScale->GetPitchFromTone(startTone + row * numTones + col) + rootKey, ofRectangle(col * keyWidth, height - (row + 1) * keyHeight, keyWidth, keyHeight));
          }
          break;
       }
@@ -1321,6 +1327,23 @@ void KeyboardDisplay::GetKeys(const KeyboardDrawOptions& options, std::vector<Ke
    }
 }
 
+//the scale layouts only have keys for notes in the scale, so they start on the first scale note at or above the offset
+//returns the tone to start from, and sets rootKey to the octave it's relative to
+//static
+int KeyboardDisplay::GetScaleStartTone(const KeyboardDrawOptions& options, int& rootKey)
+{
+   int pitchesPerOctave = TheScale->GetPitchesPerOctave();
+   int numTones = MAX(1, TheScale->NumTonesInScale());
+   int offsetOctaves = (int)floorf(options.mPitchOffset / (float)pitchesPerOctave);
+   int offsetInOctave = options.mPitchOffset - offsetOctaves * pitchesPerOctave;
+   rootKey = pitchesPerOctave * (options.mRootOctave + offsetOctaves);
+
+   int startTone = 0;
+   while (startTone < numTones && TheScale->GetPitchFromTone(startTone) - TheScale->GetPitchFromTone(0) < offsetInOctave)
+      ++startTone;
+   return startTone;
+}
+
 //a grid where each column steps up by columnStep and each row by rowStep (in semitones, or scale tones)
 //picks the number of rows that gets the keys' range closest to the number of octaves, keeping keys roughly square
 //flat hexes are the pointy hex grid mirrored across its diagonal: its columns run up, and its rows run to the right
@@ -1328,7 +1351,8 @@ void KeyboardDisplay::GetKeys(const KeyboardDrawOptions& options, std::vector<Ke
 void KeyboardDisplay::GetGridKeys(const KeyboardDrawOptions& options, int columnStep, int rowStep, KeyShape shape, bool inScaleTones, std::vector<Key>& keys)
 {
    int pitchesPerOctave = TheScale->GetPitchesPerOctave();
-   int rootKey = pitchesPerOctave * options.mRootOctave;
+   int rootKey = pitchesPerOctave * options.mRootOctave + options.mPitchOffset;
+   int startTone = inScaleTones ? GetScaleStartTone(options, rootKey) : 0;
    int numTones = MAX(1, TheScale->NumTonesInScale());
    bool hex = shape != KeyShape::Rect;
    bool flat = shape == KeyShape::FlatHex;
@@ -1394,7 +1418,7 @@ void KeyboardDisplay::GetGridKeys(const KeyboardDrawOptions& options, int column
       for (int col = 0; col < numColumns; ++col)
       {
          int step = getStep(col, row);
-         int pitch = inScaleTones ? TheScale->GetPitchFromTone(step) + rootKey : step + rootKey;
+         int pitch = inScaleTones ? TheScale->GetPitchFromTone(startTone + step) + rootKey : step + rootKey;
          ofRectangle rect(rowX + col * keyWidth, rowY, keyWidth, keyHeight);
          if (flat) //mirror: distance from the left becomes distance from the bottom, distance from the bottom becomes distance from the left
             rect.set(height - rect.getMaxY(), width - rect.getMaxX(), rect.height, rect.width);
@@ -1423,27 +1447,29 @@ std::string KeyboardDisplay::GetKeyLabel(int pitch, LabelMode mode)
 //static
 ofRectangle KeyboardDisplay::GetKeyboardKeyRect(int pitch, bool& isBlackKey, const KeyboardDrawOptions& options)
 {
-   float extraKeyWidth = options.mWidth / (options.mNumOctaves * 7 + 1);
-   float octaveWidth = (options.mWidth - extraKeyWidth) / options.mNumOctaves;
-   int rootKey = TheScale->GetPitchesPerOctave() * options.mRootOctave;
+   const float kBlackKeyWidth = .8f;
 
-   pitch -= rootKey;
-
-   float offset = pitch / TheScale->GetPitchesPerOctave() * (octaveWidth);
-   pitch %= 12;
-
-   if ((pitch <= 4 && pitch % 2 == 0) || (pitch >= 5 && pitch % 2 == 1)) //white key
+   //where a key sits, in white key widths from the C of the root octave. the pitch is relative to that C
+   auto getKeyX = [](int relativePitch, bool& isBlack)
    {
-      int whiteKey = (pitch + 1) / 2;
-      isBlackKey = false;
-      return ofRectangle(offset + whiteKey * octaveWidth / 7, 0, octaveWidth / 7, options.mHeight);
-   }
-   else //black key
-   {
-      int blackKey = pitch / 2;
-      isBlackKey = true;
-      return ofRectangle(offset + blackKey * octaveWidth / 7 + octaveWidth / 16 + octaveWidth / 7 * .1f, 0, octaveWidth / 7 * .8f, options.mHeight * .6f);
-   }
+      int pitchesPerOctave = TheScale->GetPitchesPerOctave();
+      int octave = (int)floorf(relativePitch / (float)pitchesPerOctave);
+      int key = ((relativePitch % 12) + 12) % 12;
+      isBlack = IsBlackKey(key);
+      if (isBlack)
+         return octave * 7 + key / 2 + 7 / 16.0f + .1f;
+      return octave * 7 + (key + 1) / 2 + 0.0f;
+   };
+
+   //stretch the keys to fill the width, from the left of the first key to the right of the last
+   bool isFirstKeyBlack;
+   float startX = getKeyX(options.mPitchOffset, isFirstKeyBlack);
+   float whiteKeyWidth = options.mWidth / (options.mNumOctaves * 7 + (isFirstKeyBlack ? kBlackKeyWidth : 1));
+
+   float x = (getKeyX(pitch - TheScale->GetPitchesPerOctave() * options.mRootOctave, isBlackKey) - startX) * whiteKeyWidth;
+   if (isBlackKey)
+      return ofRectangle(x, 0, whiteKeyWidth * kBlackKeyWidth, options.mHeight * .6f);
+   return ofRectangle(x, 0, whiteKeyWidth, options.mHeight);
 }
 
 bool KeyboardDisplay::ShouldConsumeKey(int key)
