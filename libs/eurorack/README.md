@@ -92,7 +92,10 @@ upstream:
   remembers the strength of each voice and applies it to the modal impulse,
   the plucker (`plucker.h`, which gained an amplitude), and the fm voice's
   internal envelope (`fm_voice.h`). `string_synth_part.*` applies it to the
-  level and registration of each chord group.
+  level and registration of each chord group. Voices can also be released:
+  `Patch` gained a `release_damping` amount (with helpers in `patch.h`), and
+  `part.*` and `string_synth_part.*` gained `active_voice()` and
+  `set_released()`. Released voices decay faster, and never sustain forever.
 - `clouds/dsp/window.h`: `Start()` marks the window as playing, without
   which the "stretch" mode is silent. `clouds/dsp/correlator.cc` avoids a
   shift by 32 bits, which behaves differently off the original hardware.

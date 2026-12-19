@@ -106,14 +106,7 @@ int PolyphonyMgr::Start(double time, int pitch, float amount, int voiceIdx, Modu
    if (!voice.IsDone(time) && (!preserveVoice || modulation.pan != voice.GetPan()))
    {
       //ofLog() << "fading stolen voice " << voiceIdx << " at " << time;
-      mFadeOutWorkBuffer.Clear();
-      voice.Process(time, &mFadeOutWorkBuffer, mOversampling);
-      for (int i = 0; i < kVoiceFadeSamples; ++i)
-      {
-         float fade = 1 - (float(i) / kVoiceFadeSamples);
-         for (int ch = 0; ch < mFadeOutBuffer.NumActiveChannels(); ++ch)
-            mFadeOutBuffer.GetChannel(ch)[(i + mFadeOutBufferPos) % kVoiceFadeSamples] += mFadeOutWorkBuffer.GetChannel(ch)[i] * fade;
-      }
+      FadeOutVoice(time, voice);
    }
    if (!preserveVoice)
       voice.ClearVoice();
@@ -129,6 +122,18 @@ int PolyphonyMgr::Start(double time, int pitch, float amount, int voiceIdx, Modu
    mVoices[voiceIdx].mNoteVoiceIdx = noteVoiceIdx;
 
    return voiceIdx;
+}
+
+void PolyphonyMgr::FadeOutVoice(double time, IMidiVoice& voice)
+{
+   mFadeOutWorkBuffer.Clear();
+   voice.Process(time, &mFadeOutWorkBuffer, mOversampling);
+   for (int i = 0; i < kVoiceFadeSamples; ++i)
+   {
+      float fade = 1 - (float(i) / kVoiceFadeSamples);
+      for (int ch = 0; ch < mFadeOutBuffer.NumActiveChannels(); ++ch)
+         mFadeOutBuffer.GetChannel(ch)[(i + mFadeOutBufferPos) % kVoiceFadeSamples] += mFadeOutWorkBuffer.GetChannel(ch)[i] * fade;
+   }
 }
 
 void PolyphonyMgr::Stop(double time, int pitch, int voiceIdx)
@@ -182,6 +187,21 @@ void PolyphonyMgr::Process(double time, ChannelBuffer* out, int bufferSize)
 
    mFadeOutBuffer.SetNumActiveChannels(out->NumActiveChannels());
    mFadeOutWorkBuffer.SetNumActiveChannels(out->NumActiveChannels());
+
+   //free any voices that are beyond the voice limit, which happens when the limit is lowered while they're playing
+   for (int i = mVoiceLimit; i < kNumVoices; ++i)
+   {
+      if (mVoices[i].mPitch != -1)
+      {
+         if (!mVoices[i].mVoice->IsDone(time))
+            FadeOutVoice(time, *mVoices[i].mVoice);
+         mVoices[i].mVoice->ClearVoice();
+         mVoices[i].mPitch = -1;
+         mVoices[i].mNoteOn = false;
+         mVoices[i].mActivity = 0;
+         mVoices[i].mNoteVoiceIdx = -1;
+      }
+   }
 
    float debugRef = 0;
    for (int i = 0; i < mVoiceLimit; ++i)

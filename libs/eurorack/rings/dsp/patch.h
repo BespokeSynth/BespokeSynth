@@ -29,6 +29,8 @@
 #ifndef RINGS_DSP_PATCH_H_
 #define RINGS_DSP_PATCH_H_
 
+#include <algorithm>
+
 namespace rings {
 
 struct Patch {
@@ -36,7 +38,35 @@ struct Patch {
   float brightness;
   float damping;
   float position;
+
+  // Added for BespokeSynth: how much shorter released voices ring (0 to 1).
+  float release_damping = 0.0f;
 };
+
+// Added for BespokeSynth: the damping setting for a voice, given how far it is
+// into being released (0: held, 1: released). As in the rest of this code, a
+// lower damping setting decays faster. The range above 0.9 sustains forever in
+// some models, so a released voice is kept below it.
+inline float ReleasedDamping(
+    float damping,
+    float release_damping,
+    float release) {
+  if (release_damping <= 0.0f) {
+    return damping;
+  }
+  float target = std::min(damping, 0.9f) * (1.0f - release_damping);
+  return damping + (target - damping) * release;
+}
+
+// Added for BespokeSynth: per-block step of the ramp between held and released,
+// to prevent clicks (20 blocks, or 10ms).
+const float kReleaseIncrement = 0.05f;
+
+inline float UpdateRelease(float release, bool released) {
+  return released
+      ? std::min(release + kReleaseIncrement, 1.0f)
+      : std::max(release - kReleaseIncrement, 0.0f);
+}
 
 }  // namespace rings
 

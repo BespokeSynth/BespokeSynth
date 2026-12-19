@@ -50,6 +50,8 @@ void StringSynthPart::Init(uint16_t* reverb_buffer) {
     group_[i].tonic = 0.0f;
     group_[i].envelope.Init();
     group_[i].strength = 1.0f;
+    group_[i].released = false;
+    group_[i].release = 0.0f;
   }
   
   for (int32_t i = 0; i < kNumFormants; ++i) {
@@ -227,32 +229,40 @@ const float chords[kMaxStringSynthPolyphony][kNumChords][kMaxChordSize] = {
 
 #endif  // BRYAN_CHORDS
 
+// Modified for BespokeSynth: computes the envelope settings for each group,
+// since released groups decay faster.
 void StringSynthPart::ProcessEnvelopes(
-    float shape,
+    const Patch& patch,
     uint8_t* flags,
     float* values) {
-  float decay = shape;
-  float attack = 0.0f;
-  if (shape < 0.5f) {
-    attack = 0.0f;
-  } else {
-    attack = (shape - 0.5f) * 2.0f;
-  }
-  
-  // Convert the arbitrary values to actual units.
   float period = kSampleRate / kMaxBlockSize;
-  float attack_time = SemitonesToRatio(attack * 96.0f) * 0.005f * period;
-  // float decay_time = SemitonesToRatio(decay * 96.0f) * 0.125f * period;
-  float decay_time = SemitonesToRatio(decay * 84.0f) * 0.180f * period;
-  float attack_rate = 1.0f / attack_time;
-  float decay_rate = 1.0f / decay_time;
   
   for (int32_t i = 0; i < polyphony_; ++i) {
+    VoiceGroup& group = group_[i];
+    group.release = UpdateRelease(group.release, group.released);
+    float shape = ReleasedDamping(
+        patch.damping, patch.release_damping, group.release);
+    
+    float decay = shape;
+    float attack = 0.0f;
+    if (shape < 0.5f) {
+      attack = 0.0f;
+    } else {
+      attack = (shape - 0.5f) * 2.0f;
+    }
+    
+    // Convert the arbitrary values to actual units.
+    float attack_time = SemitonesToRatio(attack * 96.0f) * 0.005f * period;
+    // float decay_time = SemitonesToRatio(decay * 96.0f) * 0.125f * period;
+    float decay_time = SemitonesToRatio(decay * 84.0f) * 0.180f * period;
+    float attack_rate = 1.0f / attack_time;
+    float decay_rate = 1.0f / decay_time;
+    
     float drone = shape < 0.98f ? 0.0f : (shape - 0.98f) * 55.0f;
     if (drone >= 1.0f) drone = 1.0f;
 
-    group_[i].envelope.set_ad(attack_rate, decay_rate);
-    float value = group_[i].envelope.Process(flags[i]);
+    group.envelope.set_ad(attack_rate, decay_rate);
+    float value = group.envelope.Process(flags[i]);
     values[i] = value + (1.0f - value) * drone;
   }
 }
@@ -324,6 +334,8 @@ void StringSynthPart::Process(
     envelope_flags[active_group_] = ENVELOPE_FLAG_RISING_EDGE;
     // Added for BespokeSynth: remember how hard the new group was struck.
     group_[active_group_].strength = performance_state.strength;
+    group_[active_group_].released = false;
+    group_[active_group_].release = 0.0f;
     acquisition_delay_ = 3;
   }
   if (acquisition_delay_) {
@@ -337,7 +349,7 @@ void StringSynthPart::Process(
 
   // Process envelopes.
   float envelope_values[kMaxStringSynthPolyphony];
-  ProcessEnvelopes(patch.damping, envelope_flags, envelope_values);
+  ProcessEnvelopes(patch, envelope_flags, envelope_values);
   
   copy(&in[0], &in[size], &aux[0]);
   copy(&in[0], &in[size], &out[0]);

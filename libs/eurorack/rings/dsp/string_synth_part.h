@@ -68,6 +68,8 @@ struct VoiceGroup {
   int32_t chord;
   float structure;
   float strength;  // Added for BespokeSynth
+  bool released;  // Added for BespokeSynth
+  float release;  // Added for BespokeSynth
 };
 
 class StringSynthPart {
@@ -103,8 +105,17 @@ class StringSynthPart {
     fx_type_ = fx_type;
   }
   
+  // Added for BespokeSynth: voices can be released, to damp them.
+  inline int32_t active_voice() const { return active_group_; }
+  inline void set_released(int32_t voice, bool released) {
+    group_[voice].released = released;
+  }
+  
  private:
-  void ProcessEnvelopes(float shape, uint8_t* flags, float* values);
+  void ProcessEnvelopes(
+      const Patch& patch,
+      uint8_t* flags,
+      float* values);
   void ComputeRegistration(float gain, float registration, float* amplitudes);
 
   void ProcessFormantFilter(float vowel, float shift, float resonance,
