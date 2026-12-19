@@ -50,8 +50,6 @@
 #define NVG_MAX_STATES 32
 #endif
 
-#define NVG_KAPPA90 0.5522847493f	// Length proportional to radius of a cubic bezier handle for 90deg arcs.
-
 #define NVG_COUNTOF(arr) (sizeof(arr) / sizeof(0[arr]))
 
 
@@ -61,6 +59,7 @@ enum NVGcommands {
 	NVG_BEZIERTO = 2,
 	NVG_CLOSE = 3,
 	NVG_WINDING = 4,
+	NVG_CURVEPOINT = 5, // bespoke: like NVG_LINETO, but to a point along a smooth curve rather than to a corner
 };
 
 enum NVGpointFlags
@@ -1105,6 +1104,7 @@ static void nvg__appendCommands(NVGcontext* ctx, float* vals, int nvals)
 			nvgTransformPoint(&vals[i+1],&vals[i+2], state->xform, vals[i+1],vals[i+2]);
 			i += 3;
 			break;
+		case NVG_CURVEPOINT:
 		case NVG_LINETO:
 			nvgTransformPoint(&vals[i+1],&vals[i+2], state->xform, vals[i+1],vals[i+2]);
 			i += 3;
@@ -1358,6 +1358,11 @@ static void nvg__flattenPaths(NVGcontext* ctx)
 		case NVG_LINETO:
 			p = &ctx->commands[i+1];
 			nvg__addPoint(ctx, p[0], p[1], NVG_PT_CORNER);
+			i += 3;
+			break;
+		case NVG_CURVEPOINT:
+			p = &ctx->commands[i+1];
+			nvg__addPoint(ctx, p[0], p[1], 0);
 			i += 3;
 			break;
 		case NVG_BEZIERTO:
@@ -1712,7 +1717,7 @@ static void nvg__calculateJoins(NVGcontext* ctx, float w, int lineJoin, float mi
 			if (p1->flags & NVG_PT_CORNER) {
 				// bespoke: a round join on a corner that barely turns (under ~8 degrees, like the many small corners of
 				// a curve drawn with lineTo) looks the same as a miter join, which is far cheaper to build
-				int nearlyStraight = lineJoin == NVG_ROUND && (p0->dx * p1->dx + p0->dy * p1->dy) > 0.99f;
+				int nearlyStraight = (p0->dx * p1->dx + p0->dy * p1->dy) > 0.99f;
 				if ((dmr2 * miterLimit*miterLimit) < 1.0f || lineJoin == NVG_BEVEL || (lineJoin == NVG_ROUND && !nearlyStraight)) {
 					p1->flags |= NVG_PT_BEVEL;
 				}
@@ -2200,7 +2205,7 @@ static float* nvg__appendQuarterArc(float* dst, float cx, float cy, float rx, fl
 		case 2: ux = c; uy = -s; break;
 		default: ux = -s; uy = -c; break;
 		}
-		*dst++ = NVG_LINETO;
+		*dst++ = k < n ? NVG_CURVEPOINT : NVG_LINETO;
 		*dst++ = cx + ux * rx;
 		*dst++ = cy + uy * ry;
 	}
