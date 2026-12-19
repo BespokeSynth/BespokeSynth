@@ -106,7 +106,7 @@ void ModalSynth::CreateUIControls()
    UIBLOCK(3, mHeight + 5, 120);
    FLOATSLIDER(mGeometrySlider, "geometry", &mGeometry, 0, 1);
    FLOATSLIDER(mBrightnessSlider, "brightness", &mBrightness, 0, 1);
-   FLOATSLIDER(mDampingSlider, "damping", &mDamping, 0, 1);
+   FLOATSLIDER(mRingSlider, "ring", &mRing, 0, 1);
    UIBLOCK_NEWCOLUMN();
    FLOATSLIDER(mPositionSlider, "position", &mPosition, 0, 1);
    FLOATSLIDER(mSpaceSlider, "space", &mSpace, 0, 2);
@@ -241,7 +241,7 @@ void ModalSynth::ProcessBlock(const float* const* input, float* const* output, i
    patch->exciter_strike_timbre = std::min(mStrikeTimbre, .995f);
    patch->resonator_geometry = modulated(mGeometry, kModTarget_Geometry);
    patch->resonator_brightness = modulated(mBrightness, kModTarget_Brightness);
-   patch->resonator_damping = std::min(mDamping, .9995f);
+   patch->resonator_damping = std::min(mRing, .9995f);
    patch->resonator_position = modulated(mPosition, kModTarget_Position);
    patch->space = mSpace;
 
@@ -299,7 +299,7 @@ void ModalSynth::DrawModule()
    mPressureTargetSelector->Draw();
    mGeometrySlider->Draw();
    mBrightnessSlider->Draw();
-   mDampingSlider->Draw();
+   mRingSlider->Draw();
    mPositionSlider->Draw();
    mSpaceSlider->Draw();
    mVolumeSlider->Draw();

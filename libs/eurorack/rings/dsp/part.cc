@@ -52,6 +52,8 @@ void Part::Init(uint16_t* reverb_buffer) {
     plucker_[i].Init();
     dc_blocker_[i].Init(1.0f - 10.0f / kSampleRate);
     strength_[i] = 1.0f;
+    released_[i] = false;
+    release_[i] = 0.0f;
   }
   
   reverb_.Init(reverb_buffer);
@@ -321,7 +323,8 @@ void Part::RenderModalVoice(
   r.set_structure(patch.structure);
   r.set_brightness(patch.brightness * patch.brightness);
   r.set_position(patch.position);
-  r.set_damping(patch.damping);
+  r.set_damping(ReleasedDamping(
+      patch.damping, patch.release_damping, release_[voice]));
   r.Process(resonator_input_, out_buffer_, aux_buffer_, size);
 }
 
@@ -344,7 +347,8 @@ void Part::RenderFMVoice(
   v.set_brightness(patch.brightness);
   v.set_feedback_amount(patch.position);
   v.set_position(/*patch.position*/ 0.0f);
-  v.set_damping(patch.damping);
+  v.set_damping(ReleasedDamping(
+      patch.damping, patch.release_damping, release_[voice]));
   v.Process(resonator_input_, out_buffer_, aux_buffer_, size);
 }
 
@@ -444,7 +448,12 @@ void Part::RenderStringVoice(
     s.set_frequency(frequencies[string], glide);
     s.set_brightness(brightness);
     s.set_position(position);
-    s.set_damping(damping + string_index * (0.95f - damping));
+    // Modified for BespokeSynth: released voices are damped. This applies to the
+    // final value, since the sympathetic strings ring long at any setting.
+    s.set_damping(ReleasedDamping(
+        damping + string_index * (0.95f - damping),
+        patch.release_damping,
+        release_[voice]));
     s.Process(input, out_buffer_, aux_buffer_, size);
     
     if (string == 0) {
@@ -493,6 +502,16 @@ void Part::Process(
     }
     // Added for BespokeSynth: remember how hard the new voice was struck.
     strength_[active_voice_] = performance_state.strength;
+    released_[active_voice_] = false;
+    release_[active_voice_] = 0.0f;
+  }
+  
+  // Added for BespokeSynth: the reverb tail is shared, so it is only damped once
+  // all of the voices are released.
+  float reverb_release = 1.0f;
+  for (int32_t voice = 0; voice < polyphony_; ++voice) {
+    release_[voice] = UpdateRelease(release_[voice], released_[voice]);
+    reverb_release = min(reverb_release, release_[voice]);
   }
   
   note_[active_voice_] = note_filter_.note();
@@ -563,7 +582,8 @@ void Part::Process(
     }
     reverb_.set_amount(0.1f + patch.damping * 0.5f);
     reverb_.set_diffusion(0.625f);
-    reverb_.set_time(0.35f + 0.63f * patch.damping);
+    reverb_.set_time(0.35f + 0.63f * ReleasedDamping(
+        patch.damping, patch.release_damping, reverb_release));
     reverb_.set_input_gain(0.2f);
     reverb_.set_lp(0.3f + patch.brightness * 0.6f);
     reverb_.Process(out, aux, size);

@@ -122,7 +122,7 @@ private:
    float mStrikeTimbre{ .5f };
    float mGeometry{ .25f };
    float mBrightness{ .5f };
-   float mDamping{ .5f };
+   float mRing{ .5f };
    float mPosition{ .3f };
    float mSpace{ .3f };
    float mVolume{ 1 };
@@ -143,7 +143,7 @@ private:
    FloatSlider* mStrikeTimbreSlider{ nullptr };
    FloatSlider* mGeometrySlider{ nullptr };
    FloatSlider* mBrightnessSlider{ nullptr };
-   FloatSlider* mDampingSlider{ nullptr };
+   FloatSlider* mRingSlider{ nullptr };
    FloatSlider* mPositionSlider{ nullptr };
    FloatSlider* mSpaceSlider{ nullptr };
    FloatSlider* mVolumeSlider{ nullptr };

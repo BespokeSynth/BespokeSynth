@@ -99,6 +99,12 @@ class Part {
     }
   }
 
+  // Added for BespokeSynth: voices can be released, to damp them.
+  inline int32_t active_voice() const { return active_voice_; }
+  inline void set_released(int32_t voice, bool released) {
+    released_[voice] = released;
+  }
+
  private:
   void ConfigureResonators();
   void RenderModalVoice(
@@ -171,6 +177,8 @@ class Part {
 
   float note_[kMaxPolyphony];
   float strength_[kMaxPolyphony];  // Added for BespokeSynth
+  bool released_[kMaxPolyphony];  // Added for BespokeSynth
+  float release_[kMaxPolyphony];  // Added for BespokeSynth
   NoteFilter note_filter_;
   
   float resonator_input_[kMaxBlockSize];

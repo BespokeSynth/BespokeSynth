@@ -69,6 +69,8 @@ public:
    const VoiceInfo& GetVoiceInfo(int voiceIdx) const { return mVoices[voiceIdx]; }
 
 private:
+   void FadeOutVoice(double time, IMidiVoice& voice);
+
    VoiceInfo mVoices[kNumVoices];
    bool mAllowStealing{ true };
    int mLastVoice{ -1 };

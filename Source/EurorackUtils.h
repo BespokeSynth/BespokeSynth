@@ -115,7 +115,8 @@ inline float GetPressureAmount(const ModulationParameters& modulation, int sampl
    return modulation.pressure ? modulation.pressure->GetValue(samplesIn) : 0;
 }
 
-//base for polyphonic voices that render mono audio in fixed-size blocks at a fixed internal sample rate.
+//base for polyphonic voices that render audio in fixed-size blocks at a fixed internal sample rate.
+//voices are mono by default, but can have stereo output (with pan acting as balance), and audio input.
 //handles note start/stop timing within the buffer, sample rate conversion, panning, and ending the voice once it falls silent.
 class EurorackNoteVoice : public IMidiVoice
 {
@@ -128,8 +129,12 @@ public:
    bool IsDone(double time) override { return !mActive; }
 
 protected:
-   void InitBlockProcessor(double internalSampleRate, int blockSize);
-   virtual void RenderBlock(float* output, int blockSize) = 0;
+   void InitBlockProcessor(double internalSampleRate, int blockSize, int numInputChannels = 0, int numOutputChannels = 1);
+   //voices override one of these, depending on if they are mono or have multiple channels
+   virtual void RenderBlock(float* output, int blockSize) {}
+   virtual void RenderMultichannelBlock(const float* const* input, float* const* output, int blockSize) { RenderBlock(output[0], blockSize); }
+   //for voices with input channels, get the input for the current buffer. returning null means silence.
+   virtual const float* GetInput(int channel, int& numFrames) { return nullptr; }
    virtual void OnNoteOn(bool retrigger) {}
    virtual void OnNoteOff() {}
    virtual void OnClear() {}
@@ -138,19 +143,25 @@ protected:
    bool mGate{ false };
    float mVelocity{ 0 };
    float mPitch{ 60 }; //pitch (including bend) at the start of the current render segment
+   float mPitchBend{ 0 }; //the part of mPitch that comes from bend
    float mModWheel{ 0 }; //modwheel at the start of the current render segment
    float mPressure{ 0 }; //pressure at the start of the current render segment
+   EurorackBlockProcessor mBlockProcessor;
 
 private:
-   void RenderSegment(float* output, int numFrames, int samplesIn);
+   static constexpr int kMaxChannels = 2;
 
-   EurorackBlockProcessor mBlockProcessor;
+   void RenderSegment(int numFrames, int samplesIn);
+
+   int mNumInputChannels{ 0 };
+   int mNumOutputChannels{ 1 };
    double mStartTime{ -1 };
    double mStopTime{ -1 };
    float mPendingVelocity{ 0 };
    bool mActive{ false };
    int mSilentSamples{ 0 };
-   std::vector<float> mOutputBuffer;
+   std::vector<float> mInputBuffers[kMaxChannels];
+   std::vector<float> mOutputBuffers[kMaxChannels];
 };
 
 //collects pulse/note/gate events that arrive during a buffer and converts them to sample offsets

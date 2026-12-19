@@ -248,9 +248,12 @@ void EurorackBlockProcessor::Process(const float* const* input, float* const* ou
    }
 }
 
-void EurorackNoteVoice::InitBlockProcessor(double internalSampleRate, int blockSize)
+void EurorackNoteVoice::InitBlockProcessor(double internalSampleRate, int blockSize, int numInputChannels, int numOutputChannels)
 {
-   mBlockProcessor.Init(0, 1, internalSampleRate, blockSize);
+   assert(numInputChannels <= kMaxChannels && numOutputChannels >= 1 && numOutputChannels <= kMaxChannels);
+   mNumInputChannels = numInputChannels;
+   mNumOutputChannels = numOutputChannels;
+   mBlockProcessor.Init(numInputChannels, numOutputChannels, internalSampleRate, blockSize);
 }
 
 void EurorackNoteVoice::Start(double time, float amount)
@@ -291,8 +294,22 @@ bool EurorackNoteVoice::Process(double time, ChannelBuffer* out, int oversamplin
    const float kSilenceTimeMs = 100;
 
    int bufferSize = out->BufferSize();
-   if ((int)mOutputBuffer.size() < bufferSize)
-      mOutputBuffer.resize(bufferSize);
+   for (int ch = 0; ch < mNumOutputChannels; ++ch)
+   {
+      if ((int)mOutputBuffers[ch].size() < bufferSize)
+         mOutputBuffers[ch].resize(bufferSize);
+   }
+   for (int ch = 0; ch < mNumInputChannels; ++ch)
+   {
+      if ((int)mInputBuffers[ch].size() < bufferSize)
+         mInputBuffers[ch].resize(bufferSize);
+      int inputFrames = 0;
+      const float* input = GetInput(ch, inputFrames);
+      inputFrames = input != nullptr ? std::min(inputFrames, bufferSize) : 0; //there can be less input than we need, when fading out a stolen voice
+      if (inputFrames > 0)
+         std::copy(input, input + inputFrames, mInputBuffers[ch].begin());
+      std::fill(mInputBuffers[ch].begin() + inputFrames, mInputBuffers[ch].begin() + bufferSize, 0.0f);
+   }
 
    //split the buffer at note on/off times
    int pos = 0;
@@ -322,17 +339,24 @@ bool EurorackNoteVoice::Process(double time, ChannelBuffer* out, int oversamplin
       }
 
       int segmentEnd = std::min(bufferSize, std::min(startOffset, stopOffset));
-      RenderSegment(mOutputBuffer.data() + pos, segmentEnd - pos, pos);
+      RenderSegment(segmentEnd - pos, pos);
       pos = segmentEnd;
    }
 
    float peak = 0;
-   for (int i = 0; i < bufferSize; ++i)
-      peak = std::max(peak, std::abs(mOutputBuffer[i]));
+   for (int ch = 0; ch < mNumOutputChannels; ++ch)
+   {
+      for (int i = 0; i < bufferSize; ++i)
+         peak = std::max(peak, std::abs(mOutputBuffers[ch][i]));
+   }
+
+   const float* outputLeft = mOutputBuffers[0].data();
+   const float* outputRight = mOutputBuffers[mNumOutputChannels - 1].data();
 
    if (out->NumActiveChannels() == 1)
    {
-      Add(out->GetChannel(0), mOutputBuffer.data(), bufferSize);
+      for (int i = 0; i < bufferSize; ++i)
+         out->GetChannel(0)[i] += (outputLeft[i] + outputRight[i]) * .5f;
    }
    else
    {
@@ -340,8 +364,8 @@ bool EurorackNoteVoice::Process(double time, ChannelBuffer* out, int oversamplin
       float rightGain = GetRightPanGain(GetPan());
       for (int i = 0; i < bufferSize; ++i)
       {
-         out->GetChannel(0)[i] += mOutputBuffer[i] * leftGain;
-         out->GetChannel(1)[i] += mOutputBuffer[i] * rightGain;
+         out->GetChannel(0)[i] += outputLeft[i] * leftGain;
+         out->GetChannel(1)[i] += outputRight[i] * rightGain;
       }
    }
 
@@ -362,15 +386,21 @@ bool EurorackNoteVoice::Process(double time, ChannelBuffer* out, int oversamplin
    return true;
 }
 
-void EurorackNoteVoice::RenderSegment(float* output, int numFrames, int samplesIn)
+void EurorackNoteVoice::RenderSegment(int numFrames, int samplesIn)
 {
    mPitch = GetPitch(samplesIn);
+   mPitchBend = GetModulators().pitchBend ? GetModulators().pitchBend->GetValue(samplesIn) : ModulationParameters::kDefaultPitchBend;
    mModWheel = GetModWheelAmount(GetModulators(), samplesIn);
    mPressure = GetPressureAmount(GetModulators(), samplesIn);
-   float* outputs[1] = { output };
-   mBlockProcessor.Process(nullptr, outputs, numFrames, [this](const float* const*, float* const* blockOut, int blockSize)
+   const float* inputs[kMaxChannels]{};
+   float* outputs[kMaxChannels]{};
+   for (int ch = 0; ch < mNumInputChannels; ++ch)
+      inputs[ch] = mInputBuffers[ch].data() + samplesIn;
+   for (int ch = 0; ch < mNumOutputChannels; ++ch)
+      outputs[ch] = mOutputBuffers[ch].data() + samplesIn;
+   mBlockProcessor.Process(inputs, outputs, numFrames, [this](const float* const* blockIn, float* const* blockOut, int blockSize)
                            {
-                              RenderBlock(blockOut[0], blockSize);
+                              RenderMultichannelBlock(blockIn, blockOut, blockSize);
                            });
 }
 
