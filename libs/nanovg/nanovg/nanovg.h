@@ -654,6 +654,7 @@ struct NVGpath {
 	int nstroke;
 	int winding;
 	int convex;
+	int nstrokeBevel; // bespoke: like nbevel, but only counting the joins a stroke draws (not the ends of an open path)
 };
 typedef struct NVGpath NVGpath;
 
