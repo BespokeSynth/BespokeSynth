@@ -32,6 +32,7 @@
 #include "Checkbox.h"
 #include "ClickButton.h"
 #include "Slider.h"
+#include "TextEntry.h"
 #include "ModulationChain.h"
 #include <unordered_map>
 
@@ -58,7 +59,7 @@ private:
    KeyboardDisplay* mOwner{ nullptr };
 };
 
-class KeyboardDisplay : public IDrawableModule, public NoteEffectBase, public IKeyboardFocusListener, public ITouchListener, public IDropdownListener, public IButtonListener, public IFloatSliderListener
+class KeyboardDisplay : public IDrawableModule, public NoteEffectBase, public IKeyboardFocusListener, public ITouchListener, public IDropdownListener, public IButtonListener, public IFloatSliderListener, public ITextEntryListener
 {
    friend class KeyboardDisplayBehaviorPopup;
 
@@ -95,6 +96,7 @@ public:
    void DropdownUpdated(DropdownList* list, int oldVal, double time) override;
    void ButtonClicked(ClickButton* button, double time) override;
    void FloatSliderUpdated(FloatSlider* slider, float oldVal, double time) override {}
+   void TextEntryComplete(TextEntry* entry) override {}
 
    void LoadLayout(const ofxJSONElement& moduleInfo) override;
    void SetUpFromSaveData() override;
@@ -170,6 +172,7 @@ public:
       float mHeight{ 100 };
       int mNumOctaves{ 3 };
       int mRootOctave{ 3 };
+      int mPitchOffset{ 0 }; //semitones from the root octave to the first key. scale layouts start on the next scale note from there
       LabelMode mLabelMode{ LabelMode::All };
       ColorMode mColorMode{ ColorMode::BlackWhite };
       bool mEnabled{ true };
@@ -234,6 +237,7 @@ private:
    static void SetPitchColor(int pitch, const KeyboardDrawOptions& options);
    static void DrawKeyShape(const Key& key);
    static void GetGridKeys(const KeyboardDrawOptions& options, int columnStep, int rowStep, KeyShape shape, bool inScaleTones, std::vector<Key>& keys);
+   static int GetScaleStartTone(const KeyboardDrawOptions& options, int& rootKey);
    static std::string GetKeyLabel(int pitch, LabelMode mode);
 
    enum class LatchMode
@@ -279,11 +283,13 @@ private:
    DropdownList* mLayoutSelector{ nullptr };
    int mRootOctave{ 3 };
    DropdownList* mRootOctaveSelector{ nullptr };
+   int mPitchOffset{ 0 };
+   TextEntry* mPitchOffsetEntry{ nullptr };
    int mNumOctaves{ 2 };
    DropdownList* mNumOctavesSelector{ nullptr };
    DropdownList* mColorModeSelector{ nullptr };
    ClickButton* mBehaviorButton{ nullptr };
-   std::array<IUIControl*, 5> mControls{}; //the row of controls above the keyboard
+   std::array<IUIControl*, 6> mControls{}; //the row of controls above the keyboard
 
    //in the behavior popup
    LatchMode mLatchMode{ LatchMode::Off };
