@@ -45,6 +45,7 @@ class PatchCable;
 class MidiController;
 class QuickSpawnMenu;
 class TouchInterfacePanel;
+class NavigationJoystick;
 class ITouchListener;
 class ADSRDisplay;
 class UserPrefsEditor;
@@ -332,6 +333,7 @@ public:
    void LoadStatePopup();
    void ToggleQuickSpawn();
    QuickSpawnMenu* GetQuickSpawn() { return mQuickSpawn; }
+   Minimap* GetMinimap() { return mMinimap.get(); } //null if it's turned off
    std::string GetLastSavePath() { return mCurrentSaveStatePath; }
    RollingBuffer* GetGlobalRecordBuffer() const { return mGlobalRecordBuffer; }
    void ResetLayout();
@@ -366,6 +368,7 @@ private:
    void ReconnectMidiDevices();
    void DrawConsole();
    void CheckClick(IDrawableModule* clickedModule, float x, float y, bool rightButton);
+   bool JoystickTouchPressed(int touchId, float screenX, float screenY);
    bool IsCableCoveredBy(PatchCable* cable, IDrawableModule* module);
    ofVec2f ScreenToModuleLocal(IDrawableModule* module, float screenX, float screenY);
    void UpdateUserPrefsLayout();
@@ -434,6 +437,7 @@ private:
    LocationZoomer mZoomer;
    QuickSpawnMenu* mQuickSpawn{ nullptr };
    TouchInterfacePanel* mTouchInterfacePanel{ nullptr };
+   NavigationJoystick* mNavigationJoystick{ nullptr };
    std::vector<ITouchListener*> mTouchListeners;
    std::map<int, ITouchListener*> mClaimedTouches; //touch id -> the listener it belongs to, null if that listener is gone
    std::unique_ptr<Minimap> mMinimap{ nullptr };

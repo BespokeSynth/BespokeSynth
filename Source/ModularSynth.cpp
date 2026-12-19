@@ -27,6 +27,7 @@
 #include "ADSRDisplay.h"
 #include "QuickSpawnMenu.h"
 #include "TouchInterfacePanel.h"
+#include "NavigationJoystick.h"
 #include "ITouchListener.h"
 #include "AudioToCV.h"
 #include "ScriptModule.h"
@@ -2010,6 +2011,9 @@ bool ModularSynth::TouchPressed(int touchId, float screenX, float screenY)
 {
    TouchReleased(touchId); //in case we missed the release
 
+   if (JoystickTouchPressed(touchId, screenX, screenY))
+      return true;
+
    if (GetTopModalFocusItem() != nullptr || mMoveModule != nullptr) //leave these to the usual mouse handling
       return false;
 
@@ -2050,6 +2054,25 @@ bool ModularSynth::TouchPressed(int touchId, float screenX, float screenY)
    return true;
 }
 
+//the navigation joystick stays usable while other touches are dragging modules, cables, etc
+bool ModularSynth::JoystickTouchPressed(int touchId, float screenX, float screenY)
+{
+   if (mNavigationJoystick == nullptr)
+      return false;
+
+   IDrawableModule* module = GetModuleAtScreenPos(screenX, screenY);
+   if (module != mNavigationJoystick && module != nullptr && module->GetOwningContainer() == &mUILayerModuleContainer) //something is on top of it
+      return false;
+
+   ofVec2f pos = ScreenToModuleLocal(mNavigationJoystick, screenX, screenY);
+   if (!mNavigationJoystick->WantsTouch(pos.x, pos.y))
+      return false;
+
+   mClaimedTouches[touchId] = mNavigationJoystick;
+   mNavigationJoystick->TouchPressed(touchId, pos.x, pos.y);
+   return true;
+}
+
 bool ModularSynth::TouchMoved(int touchId, float screenX, float screenY)
 {
    auto it = mClaimedTouches.find(touchId);
@@ -2080,7 +2103,7 @@ bool ModularSynth::IsCableCoveredBy(PatchCable* cable, IDrawableModule* module)
    if (targetedModule != nullptr && (module == targetedModule || module == targetedModule->GetParent())) //cables are drawn over the modules they connect to
       return false;
 
-   return module == GetTopModalFocusItem() || module->AlwaysOnTop() || mModuleContainer.IsHigherThan(module, cable->GetOwningModule());
+   return module == GetTopModalFocusItem() || module == mNavigationJoystick || module->AlwaysOnTop() || mModuleContainer.IsHigherThan(module, cable->GetOwningModule());
 }
 
 bool ModularSynth::TouchReleased(int touchId)
@@ -2350,7 +2373,7 @@ IDrawableModule* ModularSynth::GetModuleAtCursor(int offsetX /*=0*/, int offsetY
 
 void ModularSynth::CheckClick(IDrawableModule* clickedModule, float x, float y, bool rightButton)
 {
-   if (clickedModule != TheTitleBar)
+   if (clickedModule != TheTitleBar && clickedModule != mNavigationJoystick) //the joystick stays behind the rest of the UI layer
       MoveToFront(clickedModule);
 
    //check to see if we clicked in the move area
@@ -2955,6 +2978,8 @@ void ModularSynth::ResetLayout()
    delete mQuickSpawn;
    delete mTouchInterfacePanel;
    mTouchInterfacePanel = nullptr;
+   delete mNavigationJoystick;
+   mNavigationJoystick = nullptr;
    mInterfaceTapModule = nullptr;
    delete mUserPrefsEditor;
    delete mNoteOutputQueue;
@@ -2981,6 +3006,13 @@ void ModularSynth::ResetLayout()
 
       TitleBar::sShowInitialHelpOverlay = false; //don't show initial help popup, it collides with minimap, and a user who has customized the settings likely doesn't need it
    }
+
+   mNavigationJoystick = new NavigationJoystick();
+   mNavigationJoystick->SetName("navigationjoystick");
+   mNavigationJoystick->SetTypeName("navigationjoystick", kModuleCategory_Other);
+   mNavigationJoystick->CreateUIControls();
+   mNavigationJoystick->Init();
+   mUILayerModuleContainer.AddModule(mNavigationJoystick);
 
    ModuleSaveDataPanel* saveDataPanel = new ModuleSaveDataPanel();
    saveDataPanel->SetPosition(-200, 50);

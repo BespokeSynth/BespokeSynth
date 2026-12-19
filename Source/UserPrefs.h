@@ -374,8 +374,10 @@ public:
    UserPrefTextEntryInt position_y{ "position_y", 200, -10000, 10000, 5, UserPrefCategory::Advanced };
    UserPrefFloat safe_area_margin{ "safe_area_margin", .6f, 0, 1.5f, UserPrefCategory::Advanced }; //how much of the screen's safe area inset (e.g. for rounded corners on phones) to keep the title bar's contents out of
    UserPrefFloat minimap_margin{ "minimap_margin", 10, 0, 50, UserPrefCategory::Advanced };
-   UserPrefDropdownString minimap_corner{ "minimap_corner", "Top right", 150, UserPrefCategory::Advanced };
-   UserPrefDropdownString qwerty_to_pitch_mode{ "qwerty_to_pitch_mode", "Ableton", 150, UserPrefCategory::Advanced };
+   UserPrefDropdownString minimap_corner{ "minimap_corner", "top right", 150, UserPrefCategory::Advanced };
+   UserPrefFloat navigation_joystick_scale{ "navigation_joystick_scale", 1, .5f, 2, UserPrefCategory::Advanced };
+   UserPrefDropdownString navigation_joystick_corner{ "navigation_joystick_corner", "bottom right", 150, UserPrefCategory::Advanced };
+   UserPrefDropdownString qwerty_to_pitch_mode{ "qwerty_to_pitch_mode", "ableton", 150, UserPrefCategory::Advanced };
    UserPrefBool immediate_paste{ "immediate_paste", false, UserPrefCategory::Advanced };
    UserPrefBool force_juce_file_chooser{ "force_juce_file_chooser", false, UserPrefCategory::Advanced };
    UserPrefString plugin_preference_order{ "plugin_preference_order", "VST3;VST;AudioUnit;LV2", 70, UserPrefCategory::Advanced };

@@ -968,6 +968,8 @@ target_sources(BespokeSynth PRIVATE
     WaveformViewer.h
     Waveshaper.cpp
     Waveshaper.h
+    NavigationJoystick.cpp
+    NavigationJoystick.h
     TouchInterfacePanel.cpp
     TouchInterfacePanel.h
     TouchSensing.h
