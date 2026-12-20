@@ -101,7 +101,11 @@ upstream:
   shift by 32 bits, which behaves differently off the original hardware.
 - `plaits/dsp/voice.*`: added `lpg_bypassed()` and `lpg_gain()` accessors,
   so that the host can tell when the low pass gate has closed and a note has
-  finished.
+  finished. Also added `Reset()`, which silences the previous note when a voice
+  is reused.
+- `plaits/dsp/engine/{bass_drum,snare_drum,hi_hat}_engine.cc` and
+  `plaits/dsp/engine2/six_op_engine.cc`: `Reset()`, which was empty, stops the
+  previous note.
 
 Each modified file has a note describing the change.
 

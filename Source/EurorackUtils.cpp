@@ -280,6 +280,7 @@ void EurorackNoteVoice::ClearVoice()
    mStartTime = -1;
    mStopTime = -1;
    mActive = false;
+   mClearPending = true; //handled in Process(), since this can be called from outside of the audio thread
    OnClear();
 }
 
@@ -289,6 +290,14 @@ bool EurorackNoteVoice::Process(double time, ChannelBuffer* out, int oversamplin
 
    if (!mActive)
       return false;
+
+   if (mClearPending)
+   {
+      mClearPending = false;
+      mGate = false;
+      mAwaitingFirstNote = true;
+      mBlockProcessor.Reset();
+   }
 
    const float kSilenceThreshold = 1e-5f;
    const float kSilenceTimeMs = 100;
@@ -331,6 +340,7 @@ bool EurorackNoteVoice::Process(double time, ChannelBuffer* out, int oversamplin
       if (startOffset <= pos)
       {
          mStartTime = -1;
+         mAwaitingFirstNote = false;
          bool retrigger = mGate;
          mGate = true;
          mVelocity = mPendingVelocity;
@@ -339,7 +349,16 @@ bool EurorackNoteVoice::Process(double time, ChannelBuffer* out, int oversamplin
       }
 
       int segmentEnd = std::min(bufferSize, std::min(startOffset, stopOffset));
-      RenderSegment(segmentEnd - pos, pos);
+      if (mAwaitingFirstNote)
+      {
+         //don't let the state of the previous note sound before the new note starts
+         for (int ch = 0; ch < mNumOutputChannels; ++ch)
+            std::fill(mOutputBuffers[ch].begin() + pos, mOutputBuffers[ch].begin() + segmentEnd, 0.0f);
+      }
+      else
+      {
+         RenderSegment(segmentEnd - pos, pos);
+      }
       pos = segmentEnd;
    }
 

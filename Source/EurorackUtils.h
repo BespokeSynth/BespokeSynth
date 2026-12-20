@@ -159,6 +159,8 @@ private:
    double mStopTime{ -1 };
    float mPendingVelocity{ 0 };
    bool mActive{ false };
+   bool mClearPending{ false }; //discard leftover audio from the previous note, the next time we process
+   bool mAwaitingFirstNote{ false }; //cleared, and silent until the next note starts
    int mSilentSamples{ 0 };
    std::vector<float> mInputBuffers[kMaxChannels];
    std::vector<float> mOutputBuffers[kMaxChannels];

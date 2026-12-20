@@ -167,6 +167,9 @@ class Voice {
   };
   
   void Init(stmlib::BufferAllocator* allocator);
+  // Added for BespokeSynth: silences whatever is left of the previous note, so
+  // that the voice can be reused for a new one.
+  void Reset();
   void ReloadUserData() {
     reload_user_data_ = true;
   }

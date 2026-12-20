@@ -88,7 +88,14 @@ void SixOpEngine::Init(BufferAllocator* allocator) {
 }
 
 void SixOpEngine::Reset() {
-  
+  // Added for BespokeSynth: stop the previous note.
+  for (int i = 0; i < kNumSixOpVoices; ++i) {
+    voice_[i].Init(&algorithms_, kCorrectedSampleRate);
+  }
+  fill(
+      &acc_buffer_[0],
+      &acc_buffer_[kMaxBlockSize * kNumSixOpVoices],
+      0.0f);
 }
 
 void SixOpEngine::LoadUserData(const uint8_t* user_data) {

@@ -68,6 +68,14 @@ void MacroSynthVoice::RenderBlock(float* output, int blockSize)
 {
    const MacroSynthVoiceParams& params = *mVoiceParams;
 
+   if (mNeedsReset)
+   {
+      mNeedsReset = false;
+      mVoice->Reset();
+      mGateLevel = 0;
+      mBlocksUntilTrigger = plaits::kTriggerDelay - 1;
+   }
+
    float modOffsets[MacroSynthVoiceParams::kNumModTargets]{};
    modOffsets[params.mModWheelTarget] += mModWheel;
    modOffsets[params.mPressureTarget] += mPressure;
@@ -123,6 +131,14 @@ void MacroSynthVoice::RenderBlock(float* output, int blockSize)
    plaits::Voice::Frame frames[plaits::kMaxBlockSize];
    assert(blockSize <= (int)plaits::kMaxBlockSize);
    mVoice->Render(patch, modulations, frames, blockSize);
+
+   //engines that envelope themselves can still be sounding the previous note until the delayed trigger reaches them
+   if (mBlocksUntilTrigger > 0)
+   {
+      --mBlocksUntilTrigger;
+      if (modulations.trigger_patched && mVoice->lpg_bypassed())
+         gain = 0;
+   }
 
    //in ping and lpg modes, end the voice once the low pass gate has closed. plaits delays triggers by a few blocks, so wait for the trigger to register before checking.
    //engines that envelope themselves bypass the low pass gate, and are ended by EurorackNoteVoice's silence detection instead
