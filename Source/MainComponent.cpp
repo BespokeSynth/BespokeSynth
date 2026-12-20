@@ -973,6 +973,8 @@ private:
       auto mouseScreenPos = Desktop::getInstance().getMainMouseSource().getScreenPosition();
       if (mUseTouchPointer)
       {
+         if (mMainSourceIsListenerTouch)
+            return juce::Point<float>(mTouchPointerX, mTouchPointerY).roundToInt();
          if (mouseScreenPos.x == mMouseScreenXAtTouch && mouseScreenPos.y == mMouseScreenYAtTouch)
             return juce::Point<float>(mTouchPointerX, mTouchPointerY).roundToInt();
          mUseTouchPointer = false; //the mouse moved, so it's the pointer again
@@ -1045,7 +1047,15 @@ private:
          IOSPointerInput::AssociateTouch(e.source.getIndex(), viewPos.x, viewPos.y);
       }
 #endif
-      return mSynth.TouchPressed(e.source.getIndex(), e.position.x, e.position.y);
+      if (!mSynth.TouchPressed(e.source.getIndex(), e.position.x, e.position.y))
+         return false;
+      if (IsMainMouseSource(e))
+      {
+         //on mobile, the first finger down is also the main mouse source. don't let it move the pointer, which another finger might be using
+         mMainSourceIsListenerTouch = true;
+         mUseTouchPointer = true;
+      }
+      return true;
    }
 
    bool UpdateListenerTouch(const MouseEvent& e)
@@ -1055,7 +1065,19 @@ private:
 
    bool EndListenerTouch(const MouseEvent& e)
    {
-      return e.source.isTouch() && mSynth.TouchReleased(e.source.getIndex());
+      if (!e.source.isTouch() || !mSynth.TouchReleased(e.source.getIndex()))
+         return false;
+      if (IsMainMouseSource(e) && mMainSourceIsListenerTouch)
+      {
+         SetTouchPointer({ mTouchPointerX, mTouchPointerY }); //leave the pointer where it was, until the main source moves again
+         mMainSourceIsListenerTouch = false;
+      }
+      return true;
+   }
+
+   static bool IsMainMouseSource(const MouseEvent& e)
+   {
+      return e.source == Desktop::getInstance().getMainMouseSource();
    }
 
    void mouseDown(const MouseEvent& e) override
@@ -1366,6 +1388,7 @@ private:
    //where the last clicking touch was, used as the pointer position instead of the main mouse source until the real mouse moves.
    //on windows the main mouse source is the actual mouse, which doesn't follow touches. written on the message thread, read on the render thread
    std::atomic<bool> mUseTouchPointer{ false };
+   std::atomic<bool> mMainSourceIsListenerTouch{ false }; //the main mouse source is a touch that belongs to a touch listener, so it isn't the pointer
    std::atomic<float> mTouchPointerX{ 0 };
    std::atomic<float> mTouchPointerY{ 0 };
    std::atomic<float> mMouseScreenXAtTouch{ 0 };

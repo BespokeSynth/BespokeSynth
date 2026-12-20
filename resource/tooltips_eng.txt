@@ -2102,7 +2102,9 @@ userprefseditor~settings for bespoke. some settings changes require bespoke to b
 ~autosave~should autosave be enabled on startup
 ~show_tooltips_on_load~should tooltips be enabled on startup
 ~show_minimap~should the minimap be displayed (requires restart)
-~touch_input_mode~replace the title bar's spawn menus with a "spawn" button that opens a grid of buttons, and add controls to switch between click, pan/zoom, repatch, and interface touch modes, plus a delete button for selected modules. on by default on iOS and android
+~touch_input_mode~replace the title bar's spawn menus with a "spawn" button that opens a grid of buttons, and add controls to switch between click, pan/zoom, repatch, and interface touch modes, plus a delete button for selected modules. also adds a navigation joystick to a corner of the screen. on by default on iOS and android
+~navigation_joystick_scale~size of the navigation joystick that touch_input_mode adds. slide one finger on it to pan the canvas, or slide two fingers up and down on it to zoom
+~navigation_joystick_corner~which corner of the screen the navigation joystick should appear in
 ~show_welcome_screen~should we show the welcome screen when you first open bespoke?
 ~immediate_paste~when enabled, pasting values on UI controls will apply immediately instead of requiring you to press enter
 ~record_buffer_length_minutes~length of always-on recording buffer for "write audio" button in the title bar (requires restart)

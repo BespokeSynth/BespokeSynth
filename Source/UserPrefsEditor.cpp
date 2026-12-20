@@ -30,6 +30,7 @@
 #include "SynthGlobals.h"
 #include "UserPrefs.h"
 #include "PatchCable.h"
+#include "NavigationJoystick.h"
 #include "QwertyToPitchMapping.h"
 
 #include "juce_audio_devices/juce_audio_devices.h"
@@ -53,9 +54,9 @@ void UserPrefsEditor::CreateUIControls()
    for (auto* pref : UserPrefs.mUserPrefs)
       pref->SetUpControl(this);
 
-   mSaveButton = new ClickButton(this, "save", 5, 3);
-   mCancelButton = new ClickButton(this, "cancel", mSaveButton, kAnchor_Right_Padded);
-   mCategorySelector = new RadioButton(this, "category", mSaveButton, kAnchor_Below_Padded, (int*)(&mCategory), kRadioHorizontal);
+   mCategorySelector = new RadioButton(this, "category", 5, 10, (int*)(&mCategory), kRadioHorizontal);
+   mSaveButton = new ClickButton(this, "save", -1, -1);
+   mCancelButton = new ClickButton(this, "cancel", -1, -1);
 
    mCategorySelector->AddLabel("general", (int)UserPrefCategory::General);
    mCategorySelector->AddLabel("graphics", (int)UserPrefCategory::Graphics);
@@ -85,29 +86,41 @@ void UserPrefsEditor::CreateUIControls()
 
    for (int i = 0; i < UserPrefs.cable_drop_behavior.GetDropdown()->GetNumValues(); ++i)
    {
-      if (UserPrefs.cable_drop_behavior.GetDropdown()->GetElement(i).mLabel == UserPrefs.cable_drop_behavior.Get())
+      if (juce::String(UserPrefs.cable_drop_behavior.GetDropdown()->GetElement(i).mLabel).toLowerCase() == juce::String(UserPrefs.cable_drop_behavior.Get()).toLowerCase())
          UserPrefs.cable_drop_behavior.GetIndex() = i;
    }
 
-   UserPrefs.qwerty_to_pitch_mode.GetDropdown()->AddLabel("Ableton", (int)QwertyToPitchMappingMode::Ableton);
-   UserPrefs.qwerty_to_pitch_mode.GetDropdown()->AddLabel("Fruity", (int)QwertyToPitchMappingMode::Fruity);
+   UserPrefs.qwerty_to_pitch_mode.GetDropdown()->AddLabel("ableton", (int)QwertyToPitchMappingMode::Ableton);
+   UserPrefs.qwerty_to_pitch_mode.GetDropdown()->AddLabel("fruity", (int)QwertyToPitchMappingMode::Fruity);
 
    for (int i = 0; i < UserPrefs.qwerty_to_pitch_mode.GetDropdown()->GetNumValues(); ++i)
    {
-      if (UserPrefs.qwerty_to_pitch_mode.GetDropdown()->GetElement(i).mLabel == UserPrefs.qwerty_to_pitch_mode.Get())
+      if (juce::String(UserPrefs.qwerty_to_pitch_mode.GetDropdown()->GetElement(i).mLabel).toLowerCase() == juce::String(UserPrefs.qwerty_to_pitch_mode.Get()).toLowerCase())
          UserPrefs.qwerty_to_pitch_mode.GetIndex() = i;
    }
 
    UserPrefs.minimap_corner.GetIndex() = 0;
-   UserPrefs.minimap_corner.GetDropdown()->AddLabel("Top right", (int)MinimapCorner::TopRight);
-   UserPrefs.minimap_corner.GetDropdown()->AddLabel("Top left", (int)MinimapCorner::TopLeft);
-   UserPrefs.minimap_corner.GetDropdown()->AddLabel("Bottom right", (int)MinimapCorner::BottomRight);
-   UserPrefs.minimap_corner.GetDropdown()->AddLabel("Bottom left", (int)MinimapCorner::BottomLeft);
+   UserPrefs.minimap_corner.GetDropdown()->AddLabel("top right", (int)MinimapCorner::TopRight);
+   UserPrefs.minimap_corner.GetDropdown()->AddLabel("top left", (int)MinimapCorner::TopLeft);
+   UserPrefs.minimap_corner.GetDropdown()->AddLabel("bottom right", (int)MinimapCorner::BottomRight);
+   UserPrefs.minimap_corner.GetDropdown()->AddLabel("bottom left", (int)MinimapCorner::BottomLeft);
 
    for (int i = 0; i < UserPrefs.minimap_corner.GetDropdown()->GetNumValues(); ++i)
    {
-      if (UserPrefs.minimap_corner.GetDropdown()->GetElement(i).mLabel == UserPrefs.minimap_corner.Get())
+      if (juce::String(UserPrefs.minimap_corner.GetDropdown()->GetElement(i).mLabel).toLowerCase() == juce::String(UserPrefs.minimap_corner.Get()).toLowerCase())
          UserPrefs.minimap_corner.GetIndex() = i;
+   }
+
+   UserPrefs.navigation_joystick_corner.GetIndex() = (int)NavigationJoystickCorner::BottomRight;
+   UserPrefs.navigation_joystick_corner.GetDropdown()->AddLabel("top right", (int)NavigationJoystickCorner::TopRight);
+   UserPrefs.navigation_joystick_corner.GetDropdown()->AddLabel("top left", (int)NavigationJoystickCorner::TopLeft);
+   UserPrefs.navigation_joystick_corner.GetDropdown()->AddLabel("bottom right", (int)NavigationJoystickCorner::BottomRight);
+   UserPrefs.navigation_joystick_corner.GetDropdown()->AddLabel("bottom left", (int)NavigationJoystickCorner::BottomLeft);
+
+   for (int i = 0; i < UserPrefs.navigation_joystick_corner.GetDropdown()->GetNumValues(); ++i)
+   {
+      if (juce::String(UserPrefs.navigation_joystick_corner.GetDropdown()->GetElement(i).mLabel).toLowerCase() == juce::String(UserPrefs.navigation_joystick_corner.Get()).toLowerCase())
+         UserPrefs.navigation_joystick_corner.GetIndex() = i;
    }
 }
 
@@ -341,7 +354,9 @@ void UserPrefsEditor::DrawModule()
          controlY += 17;
    }
    controlY += 17;
+   mSaveButton->SetPosition(controlX, controlY);
    mSaveButton->Draw();
+   mCancelButton->SetPosition(mSaveButton->GetRect(K(local)).getMaxX() + 10, controlY);
    mCancelButton->Draw();
    mWidth = 1150;
    mHeight = controlY + 20;
