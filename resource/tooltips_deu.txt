@@ -1700,7 +1700,7 @@ linnstrumentcontrol~[work in progress]die Lichter eines Linnstrument-Controllers
 
 
 
-gridnotedisplayer~Verwendung mit einem Gridkeyboard zur Anzeige der aktuell gespielten Noten, zur Visualisierung von Akkorden, Arpeggiation usw.
+notedisplayfeedback~Verwendung mit einem Gridkeyboard zur Anzeige der aktuell gespielten Noten, zur Visualisierung von Akkorden, Arpeggiation usw.
 
 
 

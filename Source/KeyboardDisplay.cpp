@@ -32,6 +32,8 @@
 #include "ModularSynth.h"
 #include "UIControlMacros.h"
 #include "TouchSensing.h"
+#include "NoteDisplayFeedback.h"
+#include "FillSaveDropdown.h"
 
 namespace
 {
@@ -351,11 +353,21 @@ void KeyboardDisplay::DrawModule()
       control->Draw();
 
    UpdateDrawOptions();
-   DrawKeyboard(0, GetKeyboardYOffset(), mDrawOptions, &mLastOnTime, &mLastOffTime);
+   if (mNoteDisplayFeedback)
+      DrawKeyboard(0, GetKeyboardYOffset(), mDrawOptions, mNoteDisplayFeedback->GetLastOnTimes(), mNoteDisplayFeedback->GetLastOffTimes());
+   else
+      DrawKeyboard(0, GetKeyboardYOffset(), mDrawOptions, &mLastOnTime, &mLastOffTime);
 
    if (IsExpressionDragging() || mPressureMode == OffOn::On)
       DrawDrags();
-   DrawInputExpression();
+   if (mNoteDisplayFeedback == nullptr)
+      DrawInputExpression();
+}
+
+void KeyboardDisplay::SetNoteDisplayFeedback(NoteDisplayFeedback* feedback)
+{
+   mNoteDisplayFeedback = feedback;
+   mModuleSaveData.SetString("notedisplayfeedback", mNoteDisplayFeedback ? mNoteDisplayFeedback->Path() : "");
 }
 
 //drags shape each note's MPE expression, measured from where the note started (or slid onto its key)
@@ -1574,6 +1586,7 @@ void KeyboardDisplay::ReleaseLatchedPitches()
 void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
 {
    mModuleSaveData.LoadString("target", moduleInfo);
+   mModuleSaveData.LoadString("notedisplayfeedback", moduleInfo, "", FillDropdown<NoteDisplayFeedback*>);
    //"hide_labels" was replaced by "label_mode"
    LabelMode defaultLabelMode = LabelMode::All;
    if (!moduleInfo["hide_labels"].isNull() && moduleInfo["hide_labels"].asBool())
@@ -1599,9 +1612,15 @@ void KeyboardDisplay::LoadLayout(const ofxJSONElement& moduleInfo)
    SetUpFromSaveData();
 }
 
+void KeyboardDisplay::SaveLayout(ofxJSONElement& moduleInfo)
+{
+   moduleInfo["notedisplayfeedback"] = mNoteDisplayFeedback ? mNoteDisplayFeedback->Path() : "";
+}
+
 void KeyboardDisplay::SetUpFromSaveData()
 {
    SetUpPatchCables(mModuleSaveData.GetString("target"));
+   SetNoteDisplayFeedback(dynamic_cast<NoteDisplayFeedback*>(TheSynth->FindModule(mModuleSaveData.GetString("notedisplayfeedback"), false)));
    mLabelMode = mModuleSaveData.GetEnum<LabelMode>("label_mode");
    mAllowHoverTypingInput = mModuleSaveData.GetBool("allow_hover_typing_input");
    mHideControls = mModuleSaveData.GetBool("hide_controls");

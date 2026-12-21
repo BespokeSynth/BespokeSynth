@@ -30,6 +30,7 @@
 #include "Chorder.h"
 #include "MidiController.h"
 #include "FillSaveDropdown.h"
+#include "NoteDisplayFeedback.h"
 #include "AbletonDeviceShared.h"
 
 #define INVALID_PITCH -999
@@ -311,7 +312,7 @@ void LaunchpadKeyboard::OnGridButton(int x, int y, float velocity, IGridControll
       }
    }
 
-   if (mDisplayer == nullptr) //we don't have a displayer, handle it ourselves
+   if (mNoteDisplayFeedback == nullptr) //we don't have a displayer, handle it ourselves
       UpdateLights();
 }
 
@@ -462,7 +463,11 @@ void LaunchpadKeyboard::UpdateAbletonGridLeds(IAbletonGridDevice* abletonGrid)
       {
          int pitch = GridToPitch(x, y);
          bool isPreviewNote = pitch >= 0 && pitch < 128 && mPreviewNotes[pitch];
-         bool isCurrentNote = pitch >= 0 && pitch < 128 && mCurrentNotes[pitch] > 0;
+         bool isCurrentNote;
+         if (mNoteDisplayFeedback)
+            isCurrentNote = mNoteDisplayFeedback->IsPitchOn(pitch);
+         else
+            isCurrentNote = pitch >= 0 && pitch < 128 && mCurrentNotes[pitch] > 0;
 
          GridColor color = GetGridSquareColor(x, y);
          int pushColor = 0;
@@ -500,11 +505,16 @@ void LaunchpadKeyboard::UpdateAbletonGridLeds(IAbletonGridDevice* abletonGrid)
    }
 }
 
-void LaunchpadKeyboard::DisplayNote(int pitch, int velocity)
+void LaunchpadKeyboard::SetNoteDisplayFeedback(NoteDisplayFeedback* feedback)
 {
-   if (pitch >= 0 && pitch < (int)mCurrentNotes.size())
-      mCurrentNotes[pitch] = velocity;
-
+   if (feedback == mNoteDisplayFeedback)
+      return;
+   if (mNoteDisplayFeedback)
+      mNoteDisplayFeedback->RemoveGridKeyboard(this);
+   mNoteDisplayFeedback = feedback;
+   if (mNoteDisplayFeedback)
+      mNoteDisplayFeedback->AddGridKeyboard(this);
+   mModuleSaveData.SetString("notedisplayfeedback", mNoteDisplayFeedback ? mNoteDisplayFeedback->Path() : "");
    UpdateLights();
 }
 
@@ -523,8 +533,10 @@ void LaunchpadKeyboard::AdjustOctave(int amount)
 
 void LaunchpadKeyboard::DrawModule()
 {
-   if (mChorder)
+   /*if (mChorder)
       DrawConnection(mChorder);
+   if (mNoteDisplayFeedback)
+      DrawConnection(mNoteDisplayFeedback);*/
    if (Minimized() || IsVisible() == false)
       return;
    mLayoutDropdown->Draw();
@@ -997,6 +1009,7 @@ void LaunchpadKeyboard::LoadLayout(const ofxJSONElement& moduleInfo)
 {
    mModuleSaveData.LoadString("target", moduleInfo);
    mModuleSaveData.LoadString("chorder", moduleInfo, "", FillDropdown<Chorder*>);
+   mModuleSaveData.LoadString("notedisplayfeedback", moduleInfo, "", FillDropdown<NoteDisplayFeedback*>);
    mModuleSaveData.LoadEnum<ArrangementMode>("arrangement", moduleInfo, (int)ArrangementMode::kFull, mArrangementModeDropdown);
    mModuleSaveData.LoadEnum<LaunchpadLayout>("layout", moduleInfo, (int)LaunchpadLayout::kChromatic, mLayoutDropdown);
 
@@ -1006,12 +1019,14 @@ void LaunchpadKeyboard::LoadLayout(const ofxJSONElement& moduleInfo)
 void LaunchpadKeyboard::SaveLayout(ofxJSONElement& moduleInfo)
 {
    moduleInfo["chorder"] = mChorder ? mChorder->Path() : "";
+   moduleInfo["notedisplayfeedback"] = mNoteDisplayFeedback ? mNoteDisplayFeedback->Path() : "";
 }
 
 void LaunchpadKeyboard::SetUpFromSaveData()
 {
    SetUpPatchCables(mModuleSaveData.GetString("target"));
    SetChorder(dynamic_cast<Chorder*>(TheSynth->FindModule(mModuleSaveData.GetString("chorder"), false)));
+   SetNoteDisplayFeedback(dynamic_cast<NoteDisplayFeedback*>(TheSynth->FindModule(mModuleSaveData.GetString("notedisplayfeedback"), false)));
    mArrangementMode = mModuleSaveData.GetEnum<ArrangementMode>("arrangement");
    mLayout = mModuleSaveData.GetEnum<LaunchpadLayout>("layout");
 }

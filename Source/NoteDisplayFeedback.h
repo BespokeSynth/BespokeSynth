@@ -16,7 +16,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 **/
 //
-//  LaunchpadNoteDisplayer.h
+//  NoteDisplayFeedback.h
 //  modularSynth
 //
 //  Created by Ryan Challinor on 4/16/13.
@@ -25,40 +25,51 @@
 
 #pragma once
 
+#include <array>
+#include <vector>
+
 #include "NoteEffectBase.h"
 #include "IDrawableModule.h"
 
 class LaunchpadKeyboard;
 
-class LaunchpadNoteDisplayer : public NoteEffectBase, public IDrawableModule
+//collects the notes passing through it, for gridkeyboards and keyboarddisplays that point at it to light up instead of their own presses
+class NoteDisplayFeedback : public NoteEffectBase, public IDrawableModule
 {
 public:
-   LaunchpadNoteDisplayer();
-   static IDrawableModule* Create() { return new LaunchpadNoteDisplayer(); }
+   NoteDisplayFeedback();
+   static IDrawableModule* Create() { return new NoteDisplayFeedback(); }
    static bool AcceptsAudio() { return false; }
    static bool AcceptsNotes() { return true; }
    static bool AcceptsPulses() { return false; }
 
-   void SetLaunchpad(LaunchpadKeyboard* launchpad) { mLaunchpad = launchpad; }
+   void AddGridKeyboard(LaunchpadKeyboard* gridKeyboard);
+   void RemoveGridKeyboard(LaunchpadKeyboard* gridKeyboard);
+   bool IsPitchOn(int pitch) const { return pitch >= 0 && pitch < 128 && mVelocities[pitch] > 0; }
+   std::array<double, 128>* GetLastOnTimes() { return &mLastOnTime; }
+   std::array<double, 128>* GetLastOffTimes() { return &mLastOffTime; }
 
    //INoteReceiver
    void PlayNote(NoteMessage note) override;
 
-   virtual void LoadLayout(const ofxJSONElement& moduleInfo) override;
-   virtual void SaveLayout(ofxJSONElement& moduleInfo) override;
-   virtual void SetUpFromSaveData() override;
+   void Init() override;
+   void LoadLayout(const ofxJSONElement& moduleInfo) override;
+   void SetUpFromSaveData() override;
 
    bool IsEnabled() const override { return true; }
 
 private:
    //IDrawableModule
    void DrawModule() override;
-   void DrawModuleUnclipped() override;
    void GetModuleDimensions(float& width, float& height) override
    {
       width = 80;
       height = 0;
    }
 
-   LaunchpadKeyboard* mLaunchpad{ nullptr };
+   std::array<int, 128> mVelocities{};
+   std::array<double, 128> mLastOnTime{};
+   std::array<double, 128> mLastOffTime{};
+   std::vector<LaunchpadKeyboard*> mGridKeyboards;
+   std::string mLegacyGridKeyboardPath; //from saves where gridnotedisplayer pointed at its gridkeyboard
 };

@@ -456,8 +456,6 @@ target_sources(BespokeSynth PRIVATE
     LaunchpadInterpreter.h
     LaunchpadKeyboard.cpp
     LaunchpadKeyboard.h
-    LaunchpadNoteDisplayer.cpp
-    LaunchpadNoteDisplayer.h
     LevelMeterDisplay.cpp
     LevelMeterDisplay.h
     LinkwitzRileyFilter.cpp
@@ -596,6 +594,8 @@ target_sources(BespokeSynth PRIVATE
     NoteDelayer.h
     NoteDisplayer.cpp
     NoteDisplayer.h
+    NoteDisplayFeedback.cpp
+    NoteDisplayFeedback.h
     NoteEcho.cpp
     NoteEcho.h
     NoteEffectBase.h
