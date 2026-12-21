@@ -45,7 +45,7 @@ namespace
    const float kSecondFingerMargin = 25; //the second finger can land a bit outside, since two fingers barely fit
 
    const float kScreenMargin = 10;
-   const float kPanScreensPerSecond = 1; //when fully pushed
+   const float kPanScreensPerSecond = 0.6f; //when fully pushed
    const float kZoomFactorPerSecond = 4;
    const float kDeadZone = .05f;
 
