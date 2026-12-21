@@ -31,8 +31,8 @@
 #include "ITouchListener.h"
 #include <array>
 
-//on-screen control in the bottom right corner, shown in touch input mode. sliding one finger on it pans the canvas, and
-//sliding two fingers up and down zooms. it claims its own touches, so it works while other fingers do something else
+//on-screen control in a corner of the screen, shown in touch input mode. sliding one finger on it pans the canvas, and
+//sliding two fingers up and down zooms, as does double-tapping and dragging with one finger. it claims its own touches, so it works while other fingers do something else
 enum class NavigationJoystickCorner
 {
    TopRight,
@@ -73,6 +73,14 @@ private:
       int mTouchId{ kNoTouchId };
       ofVec2f mStart;
       ofVec2f mPos;
+      double mPressTime{ 0 };
+   };
+
+   enum class ZoomMode
+   {
+      None,
+      TwoFinger, //one finger left behind doesn't move it
+      DoubleTap //one finger, from double-tapping and dragging
    };
 
    void OnClicked(float x, float y, bool right) override;
@@ -82,12 +90,16 @@ private:
    int GetNumTouches() const;
    void EndAllTouches();
    void UpdatePosition();
+   void StartZoom(ZoomMode mode);
+   bool IsZooming() const { return mZoomMode != ZoomMode::None; }
    ofVec2f GetHandleSize(bool zooming) const;
    ofVec2f GetHandleTravel(bool zooming) const; //how far the handle can move from the center
    ofVec2f GetDeflection() const; //how far the handle is pushed, from -1 to 1 on each axis
 
    std::array<Touch, 2> mTouches;
-   bool mIsZooming{ false }; //stays on until every finger lifts, so that lifting two fingers doesn't end with a pan
+   ZoomMode mZoomMode{ ZoomMode::None }; //stays on until every finger lifts, so that lifting two fingers doesn't end with a pan
+   double mLastTapTime{ -1 };
+   ofVec2f mLastTapPos;
    float mZoomBlend{ 0 }; //animates between the pan and zoom shapes
    double mLastPollTime{ 0 };
 };
