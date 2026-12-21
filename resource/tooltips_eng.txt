@@ -1929,7 +1929,7 @@ linnstrumentcontrol~[work in progress]control the lights of a linnstrument contr
 
 
 
-gridnotedisplayer~use with a gridkeyboard to display currently playing notes, to visualize chords, arpeggiation, etc.
+notedisplayfeedback~patch notes through this, then point a gridkeyboard or keyboarddisplay at it (in its module settings) to have it light up these notes instead of its own presses. to visualize chords, arpeggiation, etc.
 
 
 

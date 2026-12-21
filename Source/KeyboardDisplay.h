@@ -37,6 +37,7 @@
 #include <unordered_map>
 
 class KeyboardDisplay;
+class NoteDisplayFeedback;
 
 //a popup that shows some of keyboarddisplay's controls. the controls still belong to the keyboarddisplay (so they save
 //and load with it), and keep positions relative to it. this sits over them, draws them, and passes them its mouse input
@@ -99,6 +100,7 @@ public:
    void TextEntryComplete(TextEntry* entry) override {}
 
    void LoadLayout(const ofxJSONElement& moduleInfo) override;
+   void SaveLayout(ofxJSONElement& moduleInfo) override;
    void SetUpFromSaveData() override;
    void SaveState(FileStreamOut& out) override;
    void LoadState(FileStreamIn& in, int rev) override;
@@ -106,6 +108,8 @@ public:
    int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
 
    bool IsEnabled() const override { return mEnabled; }
+
+   void SetNoteDisplayFeedback(NoteDisplayFeedback* feedback);
 
    enum class ColorMode
    {
@@ -312,6 +316,7 @@ private:
    KeyboardDisplayBehaviorPopup mBehaviorPopup;
    bool mBehaviorPopupWasOpen{ false }; //as of the last poll
 
+   NoteDisplayFeedback* mNoteDisplayFeedback{ nullptr }; //when set, lights its notes instead of ours
    bool mHideControls{ false };
    float mControlsHeight{ 0 };
    std::unordered_map<int, int> mHeldPitches{}; //press id (a touch, or the mouse) -> pitch it's holding down

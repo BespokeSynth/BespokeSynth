@@ -58,7 +58,7 @@
 #include "NoteRouter.h"
 #include "NoteLooper.h"
 #include "AudioRouter.h"
-#include "LaunchpadNoteDisplayer.h"
+#include "NoteDisplayFeedback.h"
 #include "Vocoder.h"
 #include "VocoderCarrierInput.h"
 #include "FreqDomainBoilerplate.h"
@@ -330,7 +330,7 @@ ModuleFactory::ModuleFactory()
    REGISTER(Metronome, metronome, kModuleCategory_Synth);
    REGISTER(NoteRouter, noterouter, kModuleCategory_Note);
    REGISTER(AudioRouter, audiorouter, kModuleCategory_Audio);
-   REGISTER(LaunchpadNoteDisplayer, gridnotedisplayer, kModuleCategory_Note);
+   REGISTER(NoteDisplayFeedback, notedisplayfeedback, kModuleCategory_Note);
    REGISTER(Vocoder, fftvocoder, kModuleCategory_Audio);
    REGISTER(FreqDelay, freqdelay, kModuleCategory_Audio);
    REGISTER(VelocitySetter, velocitysetter, kModuleCategory_Note);
@@ -930,6 +930,9 @@ std::string ModuleFactory::FixUpTypeName(std::string name)
 
    if (name == "abletonmovecontrol")
       return "controlsurface";
+
+   if (name == "gridnotedisplayer")
+      return "notedisplayfeedback";
 
    return name;
 }

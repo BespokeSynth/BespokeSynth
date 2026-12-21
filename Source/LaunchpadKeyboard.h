@@ -35,7 +35,7 @@
 #include "GridController.h"
 #include "Push2Control.h"
 
-class LaunchpadNoteDisplayer;
+class NoteDisplayFeedback;
 
 class Chorder;
 
@@ -54,8 +54,8 @@ public:
    void SetEnabled(bool enabled) override { mEnabled = enabled; }
    bool HasDebugDraw() const override { return true; }
 
-   void SetDisplayer(LaunchpadNoteDisplayer* displayer) { mDisplayer = displayer; }
-   void DisplayNote(int pitch, int velocity);
+   void SetNoteDisplayFeedback(NoteDisplayFeedback* feedback);
+   void UpdateLights(bool force = false);
    void SetPreviewNotes(const std::function<bool(int)>& IsPreviewNote);
    void SetChorder(Chorder* chorder) { mChorder = chorder; }
    void AdjustOctave(int amount);
@@ -130,7 +130,6 @@ private:
    }
 
    void PlayKeyboardNote(double time, int pitch, int velocity);
-   void UpdateLights(bool force = false);
    GridColor GetGridSquareColor(int x, int y);
    void HandleChordButton(int pitch, bool bOn);
    bool IsChordButtonPressed(int pitch);
@@ -160,7 +159,7 @@ private:
    DropdownList* mLayoutDropdown{ nullptr };
    int mCurrentChord{ 0 };
    std::vector<std::vector<int> > mChords;
-   LaunchpadNoteDisplayer* mDisplayer{ nullptr };
+   NoteDisplayFeedback* mNoteDisplayFeedback{ nullptr }; //when set, lights its notes instead of our presses
    ArrangementMode mArrangementMode{ ArrangementMode::kFull };
    DropdownList* mArrangementModeDropdown{ nullptr };
    std::list<int> mHeldChordTones;

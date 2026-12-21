@@ -1700,7 +1700,7 @@ linnstrumentcontrol~[üzerine çalışılıyor] çeşitli yollarla linnstrument 
 
 
 
-gridnotedisplayer~o an için çalınan notaları görüntülemek, akortları, arpejlerin çalınmasını vb. görselleştirmek için gridkeyboard modülüyle birlikte kullanın
+notedisplayfeedback~o an için çalınan notaları görüntülemek, akortları, arpejlerin çalınmasını vb. görselleştirmek için gridkeyboard modülüyle birlikte kullanın
 
 
 

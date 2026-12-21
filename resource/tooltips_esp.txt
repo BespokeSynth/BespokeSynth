@@ -1688,7 +1688,7 @@ linnstrumentcontrol~[work in progress] controla las luces de un controlador linn
 
 
 
-gridnotedisplayer~úsalo con un  gridkeyboard para mostrar las notas que están siendo tocadas en este momento, para visualizar acordes, arpegios, etc.
+notedisplayfeedback~úsalo con un  gridkeyboard para mostrar las notas que están siendo tocadas en este momento, para visualizar acordes, arpegios, etc.
 
 
 
