@@ -45,9 +45,19 @@ namespace
    const float kSecondFingerMargin = 25; //the second finger can land a bit outside, since two fingers barely fit
 
    const float kScreenMargin = 10;
-   const float kPanScreensPerSecond = 1; //when fully pushed
+   const float kPanScreensPerSecond = 0.6f; //when fully pushed
    const float kZoomFactorPerSecond = 4;
    const float kDeadZone = .05f;
+
+   const double kTapMaxMs = 250; //how long a tap can be held
+   const double kDoubleTapMaxGapMs = 300; //between the first tap lifting and the second landing
+   const float kTapMaxMovement = 10; //gets multiplied by the navigation_joystick_scale pref
+
+   float TapMaxMovementSq()
+   {
+      const float movement = kTapMaxMovement * UserPrefs.navigation_joystick_scale.Get();
+      return movement * movement;
+   }
 
    //finer control near the center
    float ApplyResponse(float deflection)
@@ -132,10 +142,10 @@ void NavigationJoystick::Poll()
 
    UpdatePosition();
 
-   mZoomBlend = ofClamp(mZoomBlend + (mIsZooming ? 1 : -1) * deltaSeconds * 10, 0, 1);
+   mZoomBlend = ofClamp(mZoomBlend + (IsZooming() ? 1 : -1) * deltaSeconds * 10, 0, 1);
 
    ofVec2f deflection = GetDeflection();
-   if (mIsZooming)
+   if (IsZooming())
    {
       float zoom = -ApplyResponse(deflection.y);
       if (zoom != 0)
@@ -171,7 +181,7 @@ ofVec2f NavigationJoystick::GetHandleTravel(bool zooming) const
 ofVec2f NavigationJoystick::GetDeflection() const
 {
    const int numTouches = GetNumTouches();
-   if (numTouches == 0 || (mIsZooming && numTouches < 2))
+   if (numTouches == 0 || (mZoomMode == ZoomMode::TwoFinger && numTouches < 2))
       return ofVec2f(0, 0);
 
    ofVec2f moved(0, 0);
@@ -184,8 +194,8 @@ ofVec2f NavigationJoystick::GetDeflection() const
       }
    }
 
-   ofVec2f travel = GetHandleTravel(mIsZooming);
-   return ofVec2f(mIsZooming ? 0 : ofClamp(moved.x / travel.x, -1, 1), ofClamp(moved.y / travel.y, -1, 1));
+   ofVec2f travel = GetHandleTravel(IsZooming());
+   return ofVec2f(IsZooming() ? 0 : ofClamp(moved.x / travel.x, -1, 1), ofClamp(moved.y / travel.y, -1, 1));
 }
 
 //skips the usual module frame
@@ -218,7 +228,7 @@ void NavigationJoystick::DrawModule()
    ofRect(0, 0, w, h, 18 * scale);
 
    ofVec2f size = GetHandleSize(false) * (1 - mZoomBlend) + GetHandleSize(true) * mZoomBlend;
-   ofVec2f travel = GetHandleTravel(mIsZooming);
+   ofVec2f travel = GetHandleTravel(IsZooming());
    ofVec2f deflection = GetDeflection();
    ofFill();
    ofSetColor(255, 255, 255, active ? 200 : 110);
@@ -252,7 +262,14 @@ void NavigationJoystick::EndAllTouches()
 {
    for (auto& touch : mTouches)
       touch.mTouchId = kNoTouchId;
-   mIsZooming = false;
+   mZoomMode = ZoomMode::None;
+}
+
+void NavigationJoystick::StartZoom(ZoomMode mode)
+{
+   mZoomMode = mode;
+   for (auto& touch : mTouches) //zoom relative to where the fingers are now, rather than where a pan started
+      touch.mStart = touch.mPos;
 }
 
 bool NavigationJoystick::WantsTouch(float x, float y)
@@ -272,16 +289,16 @@ void NavigationJoystick::TouchPressed(int touchId, float x, float y)
    if (touch == nullptr) //already have two, so ignore this one
       return;
 
+   const double now = juce::Time::getMillisecondCounterHiRes();
    touch->mStart.set(x, y);
    touch->mPos.set(x, y);
    touch->mTouchId = touchId;
+   touch->mPressTime = now;
 
    if (GetNumTouches() == 2)
-   {
-      mIsZooming = true;
-      for (auto& other : mTouches) //zoom relative to where the fingers are now, rather than where a pan started
-         other.mStart = other.mPos;
-   }
+      StartZoom(ZoomMode::TwoFinger);
+   else if (mLastTapTime >= 0 && now - mLastTapTime <= kDoubleTapMaxGapMs && mLastTapPos.distanceSquared(ofVec2f(x, y)) <= TapMaxMovementSq() * 4)
+      StartZoom(ZoomMode::DoubleTap); //the second tap lands as a one-finger zoom, until it lifts
 }
 
 void NavigationJoystick::TouchMoved(int touchId, float x, float y)
@@ -297,9 +314,15 @@ void NavigationJoystick::TouchReleased(int touchId)
    if (touch == nullptr)
       return;
 
+   const double now = juce::Time::getMillisecondCounterHiRes();
+   //any zoom (a second finger, or this being the second tap) rules out a tap, since it lasts until every finger lifts
+   const bool isTap = !IsZooming() && now - touch->mPressTime <= kTapMaxMs && touch->mPos.distanceSquared(touch->mStart) <= TapMaxMovementSq();
+   mLastTapTime = isTap ? now : -1;
+   mLastTapPos = touch->mStart;
+
    touch->mTouchId = kNoTouchId;
    if (GetNumTouches() == 0)
-      mIsZooming = false;
+      mZoomMode = ZoomMode::None;
 }
 
 void NavigationJoystick::OnClicked(float x, float y, bool right)
