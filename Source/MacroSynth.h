@@ -101,12 +101,14 @@ private:
       mRetrigger = retrigger;
       mBlocksSinceNoteOn = 0;
    }
-   void OnClear() override { mGateLevel = 0; }
+   void OnClear() override { mNeedsReset = true; }
 
    MacroSynthVoiceParams* mVoiceParams{ nullptr };
    std::unique_ptr<plaits::Voice> mVoice;
    std::unique_ptr<char[]> mSharedBuffer;
+   bool mNeedsReset{ false };
    bool mRetrigger{ false };
+   int mBlocksUntilTrigger{ 0 };
    int mBlocksSinceNoteOn{ 0 };
    float mGateLevel{ 0 };
 };

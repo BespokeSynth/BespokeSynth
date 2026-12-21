@@ -41,7 +41,9 @@ void SnareDrumEngine::Init(BufferAllocator* allocator) {
 }
 
 void SnareDrumEngine::Reset() {
-  
+  // Added for BespokeSynth: stop the previous note.
+  analog_snare_drum_.Init();
+  synthetic_snare_drum_.Init();
 }
 
 void SnareDrumEngine::Render(

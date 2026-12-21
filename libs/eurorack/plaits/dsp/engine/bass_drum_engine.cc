@@ -42,7 +42,10 @@ void BassDrumEngine::Init(BufferAllocator* allocator) {
 }
 
 void BassDrumEngine::Reset() {
-  
+  // Added for BespokeSynth: stop the previous note.
+  analog_bass_drum_.Init();
+  synthetic_bass_drum_.Init();
+  overdrive_.Init();
 }
 
 void BassDrumEngine::Render(

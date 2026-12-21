@@ -40,7 +40,9 @@ void HiHatEngine::Init(BufferAllocator* allocator) {
 }
 
 void HiHatEngine::Reset() {
-  
+  // Added for BespokeSynth: stop the previous note.
+  hi_hat_1_.Init();
+  hi_hat_2_.Init();
 }
 
 void HiHatEngine::Render(

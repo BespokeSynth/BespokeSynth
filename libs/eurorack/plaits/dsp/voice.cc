@@ -88,6 +88,27 @@ void Voice::Init(BufferAllocator* allocator) {
   trigger_delay_.Init(trigger_delay_line_);
 }
 
+// Added for BespokeSynth.
+void Voice::Reset() {
+  if (previous_engine_index_ >= 0) {
+    Engine* e = engines_.get(previous_engine_index_);
+    // Only the engines that ring, or have a reverb or chorus tail. The others
+    // are silenced by the low pass gate, and their oscillators should keep
+    // running freely from one note to the next.
+    if (e->post_processing_settings.already_enveloped ||
+        e == &particle_engine_ ||
+        e == &string_machine_engine_) {
+      e->Reset();
+    }
+  }
+  out_post_processor_.Init();
+  aux_post_processor_.Init();
+  decay_envelope_.Init();
+  lpg_envelope_.Init();
+  trigger_state_ = false;
+  trigger_delay_.Reset();
+}
+
 void Voice::Render(
     const Patch& patch,
     const Modulations& modulations,
