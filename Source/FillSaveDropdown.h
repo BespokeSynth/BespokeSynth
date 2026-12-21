@@ -29,10 +29,23 @@
 #include "DropdownList.h"
 
 template <class T>
+void GatherModulePathsRecursive(ModuleContainer* container, std::vector<std::string>& out)
+{
+   for (auto* module : container->GetModules())
+   {
+      if (dynamic_cast<T>(module))
+         out.push_back(module->Path());
+      if (module->GetContainer())
+         GatherModulePathsRecursive<T>(module->GetContainer(), out);
+   }
+}
+
+template <class T>
 void FillDropdown(DropdownList* list)
 {
    assert(list);
-   std::vector<std::string> modules = TheSynth->GetModuleNames<T>();
+   std::vector<std::string> modules;
+   GatherModulePathsRecursive<T>(TheSynth->GetRootContainer(), modules);
    list->AddLabel("", -1);
    for (int i = 0; i < modules.size(); ++i)
       list->AddLabel(modules[i].c_str(), i);
