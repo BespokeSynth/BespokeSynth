@@ -113,6 +113,9 @@ private:
    void UpdateGridValues();
    void SetGridSize(float w, float h);
    bool IsConnectedToPath(std::string path) const;
+   std::string GetPathForSnapshot(IClickable* target) const;
+   void RememberTargetPaths();
+   void UpdateRenamedTargets();
    void RandomizeTargets();
    void UpdateListGrid();
    void ResizeSnapshotCollection(int size);
@@ -169,6 +172,15 @@ private:
       std::string mLabel;
    };
 
+   //the name a cabled module or control had when we last looked, so we can notice that it (or a prefab it's in) was renamed
+   struct TargetPath
+   {
+      IClickable* mTarget{ nullptr };
+      IDrawableModule* mModule{ nullptr }; //the target itself, or the module that owns the target control
+      std::string mPath; //as in Snapshot::mControlPath
+      std::string mFullPath; //as in SnapshotModuleData::mModulePath
+   };
+
    struct ControlRamp
    {
       IUIControl* mUIControl{ nullptr };
@@ -182,6 +194,7 @@ private:
    int mDrawSetSnapshotCountdown{ 0 };
    std::vector<IDrawableModule*> mSnapshotModules{};
    std::vector<IUIControl*> mSnapshotControls{};
+   std::vector<TargetPath> mTargetPaths{};
    bool mBlending{ false };
    float mBlendTime{ 0 };
    FloatSlider* mBlendTimeSlider{ nullptr };
