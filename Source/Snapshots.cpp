@@ -349,8 +349,10 @@ void Snapshots::AddSnapshotTarget(IDrawableModule* target)
 {
    if (!IsTargetingModule(target))
    {
+      UpdateRenamedTargets();
       mSnapshotModules.push_back(target);
       mModuleCable->AddPatchCable(target);
+      RememberTargetPaths();
    }
 }
 
@@ -446,6 +448,8 @@ void Snapshots::SetSnapshot(int idx, double time)
 
    if (idx < 0 || idx >= (int)mSnapshotCollection.size())
       return;
+
+   UpdateRenamedTargets();
 
    if (mAutoStoreOnSwitch && idx != mCurrentSnapshot)
       StoreSnapshot(mCurrentSnapshot, false);
@@ -586,6 +590,8 @@ void Snapshots::PostRepatch(PatchCableSource* cableSource, bool fromUserClick)
    if (TheSynth->IsLoadingState())
       return;
 
+   UpdateRenamedTargets(); //before we clean up, so we don't remove the snapshots of a target that was only renamed
+
    auto numModules = mSnapshotModules.size();
    auto numControls = mSnapshotControls.size();
 
@@ -611,6 +617,92 @@ void Snapshots::PostRepatch(PatchCableSource* cableSource, bool fromUserClick)
             square.mSnapshots.remove(remove);
       }
    }
+
+   RememberTargetPaths();
+}
+
+namespace
+{
+   //if path is one of the renamed targets, or something inside it, make it use the new name
+   void ApplyRename(std::string& path, const std::vector<std::pair<std::string, std::string>>& renamed)
+   {
+      const std::pair<std::string, std::string>* best = nullptr;
+      for (const auto& rename : renamed)
+      {
+         const std::string& from = rename.first;
+         bool matches = path.compare(0, from.length(), from) == 0 &&
+                        (path.length() == from.length() || path[from.length()] == '~');
+         if (matches && (best == nullptr || from.length() > best->first.length())) //prefer the most specific target
+            best = &rename;
+      }
+
+      if (best != nullptr)
+         path = best->second + path.substr(best->first.length());
+   }
+}
+
+//the same path that Snapshot stores: relative to the prefab we're in, or starting with $ if it's outside of it
+std::string Snapshots::GetPathForSnapshot(IClickable* target) const
+{
+   std::string path = target->Path(true);
+   if (GetParent() == nullptr)
+      return path;
+
+   std::string context = GetParent()->Path(true) + "~";
+   if (path.compare(0, context.length(), context) == 0)
+      return path.substr(context.length());
+   return "$" + path;
+}
+
+void Snapshots::RememberTargetPaths()
+{
+   mTargetPaths.clear();
+   for (auto* module : mSnapshotModules)
+   {
+      if (module != nullptr && !module->IsDeleted())
+         mTargetPaths.push_back({ module, module, GetPathForSnapshot(module), module->Path(true) });
+   }
+   for (auto* control : mSnapshotControls)
+   {
+      if (control != nullptr && !control->GetModuleParent()->IsDeleted())
+         mTargetPaths.push_back({ control, control->GetModuleParent(), GetPathForSnapshot(control), control->Path(true) });
+   }
+}
+
+//snapshots refer to controls by name, but cables follow a module when it's renamed: make the snapshots follow it too
+void Snapshots::UpdateRenamedTargets()
+{
+   std::vector<std::pair<std::string, std::string>> renamed;
+   std::vector<std::pair<std::string, std::string>> renamedFull;
+   for (auto& target : mTargetPaths)
+   {
+      if (target.mModule->IsDeleted())
+         continue;
+
+      std::string fullPath = target.mTarget->Path(true);
+      if (fullPath.empty())
+         continue;
+
+      std::string path = GetPathForSnapshot(target.mTarget);
+      if (path != target.mPath)
+         renamed.push_back({ target.mPath, path });
+      if (fullPath != target.mFullPath)
+         renamedFull.push_back({ target.mFullPath, fullPath });
+      target.mPath = path;
+      target.mFullPath = fullPath;
+   }
+
+   if (renamed.empty() && renamedFull.empty())
+      return;
+
+   //apply all of the renames in one pass, so that targets which swapped names don't get mixed up
+   for (auto& coll : mSnapshotCollection)
+   {
+      for (auto& snapshot : coll.mSnapshots)
+         ApplyRename(snapshot.mControlPath, renamed);
+      for (auto& moduleData : coll.mModuleData)
+         ApplyRename(moduleData.mModulePath, renamedFull);
+   }
 }
 
 bool Snapshots::IsConnectedToPath(std::string path) const
@@ -635,6 +727,8 @@ bool Snapshots::IsConnectedToPath(std::string path) const
 void Snapshots::StoreSnapshot(int idx, bool setAsCurrent)
 {
    assert(idx >= 0 && idx < mSnapshotCollection.size());
+
+   UpdateRenamedTargets();
 
    SnapshotCollection& coll = mSnapshotCollection[idx];
    coll.mSnapshots.clear();
@@ -1032,6 +1126,8 @@ void Snapshots::UpdateListGrid()
 
 void Snapshots::SaveState(FileStreamOut& out)
 {
+   UpdateRenamedTargets();
+
    out << GetModuleSaveStateRev();
 
    IDrawableModule::SaveState(out);
@@ -1176,6 +1272,8 @@ void Snapshots::LoadState(FileStreamIn& in, int rev)
          }
       }
    }
+
+   RememberTargetPaths();
 
    if (rev >= 2)
       in >> mCurrentSnapshot;
