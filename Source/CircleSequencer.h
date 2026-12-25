@@ -51,6 +51,8 @@ public:
    void OnTransportAdvanced(float amount);
    void SaveState(FileStreamOut& out);
    void LoadState(FileStreamIn& in);
+   void SaveAngle(FileStreamOut& out) const;
+   void LoadAngle(FileStreamIn& in);
 
 private:
    float GetRadius() { return 90 - mIndex * 15; }
@@ -108,7 +110,7 @@ public:
    bool ShouldSerializeForSnapshot() const override { return true; }
    void SaveSnapshotData(FileStreamOut& out, int snapshotIndex) override;
    void LoadSnapshotData(FileStreamIn& in, int snapshotIndex) override;
-   static constexpr int kModuleSaveStateRev = 1;
+   static constexpr int kModuleSaveStateRev = 2;
    int GetModuleSaveStateRev() const override { return kModuleSaveStateRev; }
    virtual void LoadLayout(const ofxJSONElement& moduleInfo) override;
    virtual void SetUpFromSaveData() override;
@@ -124,6 +126,9 @@ private:
       height = 200;
    }
    void OnClicked(float x, float y, bool right) override;
+
+   void SaveRingAngles(FileStreamOut& out) const;
+   void LoadRingAngles(FileStreamIn& in);
 
    std::vector<CircleSequencerRing*> mCircleSequencerRings;
 };
