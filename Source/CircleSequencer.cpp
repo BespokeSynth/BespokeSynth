@@ -162,6 +162,8 @@ void CircleSequencer::SaveState(FileStreamOut& out)
    out << (int)mCircleSequencerRings.size();
    for (size_t i = 0; i < mCircleSequencerRings.size(); ++i)
       mCircleSequencerRings[i]->SaveState(out);
+
+   SaveRingAngles(out);
 }
 
 void CircleSequencer::LoadState(FileStreamIn& in, int rev)
@@ -179,6 +181,9 @@ void CircleSequencer::LoadState(FileStreamIn& in, int rev)
    in >> numRings;
    for (size_t i = 0; i < mCircleSequencerRings.size() && i < numRings; ++i)
       mCircleSequencerRings[i]->LoadState(in);
+
+   if (rev >= 2)
+      LoadRingAngles(in);
 }
 
 void CircleSequencer::SaveSnapshotData(FileStreamOut& out, int snapshotIndex)
@@ -186,6 +191,8 @@ void CircleSequencer::SaveSnapshotData(FileStreamOut& out, int snapshotIndex)
    out << (int)mCircleSequencerRings.size();
    for (size_t i = 0; i < mCircleSequencerRings.size(); ++i)
       mCircleSequencerRings[i]->SaveState(out);
+
+   SaveRingAngles(out);
 }
 
 void CircleSequencer::LoadSnapshotData(FileStreamIn& in, int snapshotIndex)
@@ -194,6 +201,24 @@ void CircleSequencer::LoadSnapshotData(FileStreamIn& in, int snapshotIndex)
    in >> numRings;
    for (size_t i = 0; i < mCircleSequencerRings.size() && i < numRings; ++i)
       mCircleSequencerRings[i]->LoadState(in);
+
+   if (!in.Eof()) //snapshots stored before we saved the angles end here
+      LoadRingAngles(in);
+}
+
+void CircleSequencer::SaveRingAngles(FileStreamOut& out) const
+{
+   out << (int)mCircleSequencerRings.size();
+   for (size_t i = 0; i < mCircleSequencerRings.size(); ++i)
+      mCircleSequencerRings[i]->SaveAngle(out);
+}
+
+void CircleSequencer::LoadRingAngles(FileStreamIn& in)
+{
+   int numRings;
+   in >> numRings;
+   for (size_t i = 0; i < mCircleSequencerRings.size() && i < numRings; ++i)
+      mCircleSequencerRings[i]->LoadAngle(in);
 }
 
 
@@ -386,4 +411,14 @@ void CircleSequencerRing::LoadState(FileStreamIn& in)
    in >> numSteps;
    for (size_t i = 0; i < mSteps.size() && i < numSteps; ++i)
       in >> mSteps[i];
+}
+
+void CircleSequencerRing::SaveAngle(FileStreamOut& out) const
+{
+   out << mAngle;
+}
+
+void CircleSequencerRing::LoadAngle(FileStreamIn& in)
+{
+   in >> mAngle;
 }
