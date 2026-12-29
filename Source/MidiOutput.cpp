@@ -100,7 +100,7 @@ void MidiOutputModule::PlayNote(NoteMessage note)
       channel = 1;
    channel = mUseVoiceAsChannel ? channel : mChannel;
 
-   mDevice.SendNote(note.time, note.pitch, note.velocity, false, channel);
+   mDevice.SendNote(note.time, note.pitch, note.velocity, mForceNoteOn, channel);
 
    if (channel >= 1 && channel <= 16 && note.pitch >= 0 && note.pitch < 128)
       mHeldNotes[channel - 1][note.pitch] = note.velocity > 0;
@@ -171,7 +171,7 @@ void MidiOutputModule::FlushHeldNotes()
       {
          if (mHeldNotes[channel][pitch])
          {
-            mDevice.SendNote(gTime, pitch, 0, false, channel + 1);
+            mDevice.SendNote(gTime, pitch, 0, mForceNoteOn, channel + 1);
             mHeldNotes[channel][pitch] = false;
          }
       }
@@ -188,6 +188,7 @@ void MidiOutputModule::LoadLayout(const ofxJSONElement& moduleInfo)
    mModuleSaveData.LoadString("controller", moduleInfo, "", FillDropdown<MidiController*>);
    mModuleSaveData.LoadInt("channel", moduleInfo, 1, 1, 16);
    mModuleSaveData.LoadBool("usevoiceaschannel", moduleInfo, false);
+   mModuleSaveData.LoadBool("forecnoteon", moduleInfo, false);
    mModuleSaveData.LoadFloat("pitchbendrange", moduleInfo, 2, 0, 96, K(isTextField));
    mModuleSaveData.LoadInt("modwheelcc(1or74)", moduleInfo, 1, 0, 127, K(isTextField));
 
@@ -200,6 +201,7 @@ void MidiOutputModule::SetUpFromSaveData()
 
    mChannel = mModuleSaveData.GetInt("channel");
    mUseVoiceAsChannel = mModuleSaveData.GetBool("usevoiceaschannel");
+   mForceNoteOn = mModuleSaveData.GetBool("forecnoteon");
    mPitchBendRange = mModuleSaveData.GetFloat("pitchbendrange");
    mModwheelCC = mModuleSaveData.GetInt("modwheelcc(1or74)");
 }

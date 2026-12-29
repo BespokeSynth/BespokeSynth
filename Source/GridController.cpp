@@ -190,7 +190,7 @@ void GridControllerMidi::SetLightDirect(int x, int y, int color, bool force)
       if (mMidiController)
       {
          if (mMessageType == kMidiMessage_Note)
-            mMidiController->SendNote(mControllerPage, mControls[x][y], color);
+            mMidiController->SendNote(mControllerPage, mControls[x][y], color, true);
          else if (mMessageType == kMidiMessage_Control)
             mMidiController->SendCC(mControllerPage, mControls[x][y], color);
       }
