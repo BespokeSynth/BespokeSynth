@@ -83,6 +83,7 @@ private:
 
    int mChannel{ 1 };
    bool mUseVoiceAsChannel{ false };
+   bool mForceNoteOn{ false };
    float mPitchBendRange{ 2 };
    int mModwheelCC{ 1 }; //or 74 in Multidimensional Polyphonic Expression (MPE) spec
 
